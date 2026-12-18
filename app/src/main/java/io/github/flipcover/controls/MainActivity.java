@@ -730,6 +730,7 @@ public final class MainActivity extends Activity {
         report.append("快捷栏状态：").append(CoverService.status).append("\n显示开关：").append(prefs.enabled()).append("\n系统报告锁屏：").append(getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()).append('\n');
         report.append("面板模糊开关：").append(prefs.panelBlur()).append("\n系统允许跨窗口模糊：").append(android.os.Build.VERSION.SDK_INT >= 31 && getSystemService(android.view.WindowManager.class).isCrossWindowBlurEnabled()).append('\n').append(PowerDiagnostics.local(this));
         for (Display display : Displays.all(this)) report.append(Displays.describe(display)).append("\n物理模式：").append(SafeAreaManager.physicalSize(display).x).append('×').append(SafeAreaManager.physicalSize(display).y).append("\n状态：").append(display.getState()).append("\n缺口：").append(SafeAreaManager.cutout(display)).append('\n');
+        report.append(Displays.selectionDiagnostics(this, prefs));
         CoverService service = CoverService.instance; if (service != null) { report.append(service.windowDiagnostics()).append(service.blurDiagnostics()); if (service.placement != null) report.append("可见区：").append(service.placement.visual()).append("\n触控区：").append(service.placement.touch()).append("\n缺口定位：").append(service.placement.measured()); } report.append(CoverService.lifecycleDiagnostics());
         report.append(SafeAreaManager.windowDiagnostics(this));
         return report.toString();
