@@ -21,10 +21,11 @@ import java.util.List;
 public class MainActivity extends Activity {
     private Switch assistantSwitch;
     private boolean changing;
-    private final AssistantPrefs prefs = new AssistantPrefs(this);
+    private AssistantPrefs prefs;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        prefs = new AssistantPrefs(this);
         getWindow().setStatusBarColor(Color.rgb(7, 24, 47));
         getWindow().setNavigationBarColor(Color.rgb(7, 24, 47));
         buildUi();
