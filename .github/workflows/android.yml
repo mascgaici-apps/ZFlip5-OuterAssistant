@@ -106,7 +106,7 @@ jobs:
             exit 1
           fi
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          grep -Fq "package: name='com.mascgaici.outerassistant' versionCode='3' versionName='0.2.1'" <<< "$BADGING"
+          grep -Fq "package: name='com.mascgaici.outerassistant' versionCode='4' versionName='0.3.0'" <<< "$BADGING"
       - name: Upload organization-signed APK
         uses: actions/upload-artifact@v4
         with:
