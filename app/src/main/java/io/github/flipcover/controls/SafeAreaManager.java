@@ -196,7 +196,7 @@ final class SafeAreaManager {
         Point size = rawDisplaySize(selected);
         if (area != null && area.displayId() == selected.getDisplayId() && area.rotation() == rotation(selected)
             && area.identity().equals(identity(selected)) && area.width() == size.x && area.height() == size.y) return area;
-        Context source = application.createDisplayContext(selected);
+        Context source = CoverDisplayContext.forDisplay(application, selected);
         WindowInsets insets = maximumWindowMetrics(source.getSystemService(WindowManager.class)).getWindowInsets();
         return resolve(source, prefs, selected, size, automaticInsets(insets, cutout(selected)), null);
     }
