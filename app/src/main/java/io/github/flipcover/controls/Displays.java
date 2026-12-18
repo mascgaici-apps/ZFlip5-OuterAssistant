@@ -100,6 +100,45 @@ public final class Displays {
         }
         return tied ? -1 : bestIndex;
     }
+    /** Full selection trace for the single-device diagnostics export. */
+    public static String selectionDiagnostics(Context context, Prefs prefs) {
+        DisplayManager manager = context.getSystemService(DisplayManager.class);
+        StringBuilder out = new StringBuilder("显示器选择诊断：manufacturer=")
+                .append(android.os.Build.MANUFACTURER).append(", model=").append(android.os.Build.MODEL)
+                .append(", savedDisplayId=").append(prefs.displayId()).append('\n');
+        Display preferred = manager.getDisplay(1);
+        Point preferredMode = preferred == null ? new Point() : SafeAreaManager.physicalSize(preferred);
+        out.append("display1 preferredCandidate=").append(isPreferredSamsungCover(
+                android.os.Build.MANUFACTURER, android.os.Build.MODEL,
+                preferred != null && preferred.isValid(), preferredMode.x, preferredMode.y))
+                .append(", exists=").append(preferred != null);
+        if (preferred != null) out.append(", valid=").append(preferred.isValid())
+                .append(", state=").append(preferred.getState())
+                .append(", flags=0x").append(Integer.toHexString(preferred.getFlags()))
+                .append(", mode=").append(preferredMode.x).append('x').append(preferredMode.y)
+                .append(", densityDpi=").append(context.createDisplayContext(preferred).getResources().getDisplayMetrics().densityDpi);
+        out.append('\n');
+        for (Display display : all(context)) {
+            Point mode = SafeAreaManager.physicalSize(display);
+            boolean privateFlag = (display.getFlags() & Display.FLAG_PRIVATE) != 0;
+            boolean privateAllowed = allowPrivateCoverDisplay(android.os.Build.MANUFACTURER,
+                    android.os.Build.MODEL, display.getDisplayId(), mode.x, mode.y);
+            boolean acceptedSize = coverSize(mode.x, mode.y);
+            out.append("candidate id=").append(display.getDisplayId())
+                    .append(", valid=").append(display.isValid())
+                    .append(", state=").append(display.getState())
+                    .append(", flags=0x").append(Integer.toHexString(display.getFlags()))
+                    .append(", private=").append(privateFlag)
+                    .append(", privateAllowed=").append(privateAllowed)
+                    .append(", sizeAllowed=").append(acceptedSize)
+                    .append(", mode=").append(mode.x).append('x').append(mode.y)
+                    .append(", densityDpi=").append(context.createDisplayContext(display).getResources().getDisplayMetrics().densityDpi)
+                    .append(", name=").append(display.getName()).append('\n');
+        }
+        Display selected = selected(context, prefs);
+        out.append("selected=").append(selected == null ? "null" : selected.getDisplayId() + ":" + selected.getName());
+        return out.append('\n').toString();
+    }
     public static String describe(Display display) {
         Point size = SafeAreaManager.rawDisplaySize(display);
         return "屏幕 " + display.getDisplayId() + " · " + size.x + "×" + size.y + " · " + SafeAreaManager.rotation(display) * 90 + "° · " + display.getName();
