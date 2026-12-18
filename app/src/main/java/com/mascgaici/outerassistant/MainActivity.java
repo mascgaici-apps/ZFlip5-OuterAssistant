@@ -1,29 +1,32 @@
 package com.mascgaici.outerassistant;
 
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
-import android.view.View;
+import android.view.accessibility.AccessibilityManager;
+import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import java.util.List;
+
 public class MainActivity extends Activity {
     private Switch assistantSwitch;
-    private boolean updating;
-    private static final int REQUEST_OVERLAY = 701;
+    private boolean changing;
+    private final AssistantPrefs prefs = new AssistantPrefs(this);
 
-    @Override public void onCreate(Bundle state) {
+    @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(8, 25, 48));
-        getWindow().setNavigationBarColor(Color.rgb(8, 25, 48));
-        getWindow().getDecorView().setSystemUiVisibility(0);
+        getWindow().setStatusBarColor(Color.rgb(7, 24, 47));
+        getWindow().setNavigationBarColor(Color.rgb(7, 24, 47));
         buildUi();
     }
 
@@ -32,7 +35,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
         root.setPadding(dp(28), dp(32), dp(28), dp(32));
-        root.setBackgroundColor(Color.rgb(8, 25, 48));
+        root.setBackgroundColor(Color.rgb(7, 24, 47));
 
         TextView title = new TextView(this);
         title.setText("Z Flip5 外屏助手");
@@ -43,63 +46,70 @@ public class MainActivity extends Activity {
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("在外屏缺口位置显示快捷栏");
-        subtitle.setTextColor(Color.rgb(151, 184, 220));
-        subtitle.setTextSize(14);
+        subtitle.setText("自动识别外屏缺口 · 快捷栏跟随屏幕旋转");
+        subtitle.setTextColor(Color.rgb(157, 190, 226));
+        subtitle.setTextSize(13);
         subtitle.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
-        sp.topMargin = dp(10); sp.bottomMargin = dp(42);
-        root.addView(subtitle, sp);
+        LinearLayout.LayoutParams sub = new LinearLayout.LayoutParams(-1, -2);
+        sub.topMargin = dp(12); sub.bottomMargin = dp(48);
+        root.addView(subtitle, sub);
 
         assistantSwitch = new Switch(this);
-        assistantSwitch.setText("启动外屏助手");
+        assistantSwitch.setText("开启外屏助手");
         assistantSwitch.setTextColor(Color.WHITE);
         assistantSwitch.setTextSize(18);
         assistantSwitch.setPadding(dp(4), dp(18), dp(4), dp(18));
-        assistantSwitch.setChecked(AssistantService.isRunning);
-        assistantSwitch.setOnCheckedChangeListener((button, checked) -> {
-            if (updating) return;
-            if (checked) enableAssistant(); else stopAssistant();
-        });
+        assistantSwitch.setChecked(prefs.enabled());
+        assistantSwitch.setOnCheckedChangeListener(this::onToggle);
         root.addView(assistantSwitch, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView hint = new TextView(this);
-        hint.setText("黑色胶囊 · 白色线条图标 · 自动跟随外屏缺口");
-        hint.setTextColor(Color.rgb(125, 158, 196));
-        hint.setTextSize(12);
-        hint.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-        hp.topMargin = dp(24);
-        root.addView(hint, hp);
+        TextView foot = new TextView(this);
+        foot.setText("黑色快捷栏 · 白色线条图标 · 无边框");
+        foot.setTextColor(Color.rgb(121, 153, 190));
+        foot.setTextSize(12);
+        foot.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+        fp.topMargin = dp(28);
+        root.addView(foot, fp);
         setContentView(root);
     }
 
-    private void enableAssistant() {
-        if (!Settings.canDrawOverlays(this)) {
-            updating = true; assistantSwitch.setChecked(false); updating = false;
-            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
-            startActivityForResult(i, REQUEST_OVERLAY);
-            return;
-        }
-        Intent service = new Intent(this, AssistantService.class);
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
+    private void onToggle(CompoundButton button, boolean checked) {
+        if (changing) return;
+        if (!checked) { prefs.setEnabled(false); AssistantService.requestRefresh(this); return; }
+        if (isAccessibilityEnabled()) { prefs.setEnabled(true); AssistantService.requestRefresh(this); return; }
+
+        changing = true; assistantSwitch.setChecked(false); changing = false;
+        new AlertDialog.Builder(this)
+            .setTitle("需要开启无障碍服务")
+            .setMessage("外屏助手需要无障碍服务，才能在外屏显示触控快捷栏并执行返回、主页、最近任务等操作。请在系统设置中找到“Z Flip5 外屏助手”并允许。")
+            .setNegativeButton("取消", (d, w) -> prefs.setEnabled(false))
+            .setPositiveButton("前往设置", (d, w) -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+            .show();
     }
 
-    private void stopAssistant() { stopService(new Intent(this, AssistantService.class)); }
-
-    @Override protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == REQUEST_OVERLAY && Settings.canDrawOverlays(this)) {
-            updating = true; assistantSwitch.setChecked(true); updating = false;
-            enableAssistant();
+    private boolean isAccessibilityEnabled() {
+        AccessibilityManager manager = (AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);
+        if (manager == null || !manager.isEnabled()) return false;
+        List<AccessibilityServiceInfo> enabled = manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
+        String expected = new ComponentName(this, AssistantService.class).flattenToString();
+        for (AccessibilityServiceInfo info : enabled) {
+            if (info.getResolveInfo() != null && info.getResolveInfo().serviceInfo != null) {
+                ComponentName actual = new ComponentName(info.getResolveInfo().serviceInfo.packageName, info.getResolveInfo().serviceInfo.name);
+                if (expected.equals(actual.flattenToString())) return true;
+            }
         }
+        return false;
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (assistantSwitch != null && assistantSwitch.isChecked() != AssistantService.isRunning) {
-            updating = true; assistantSwitch.setChecked(AssistantService.isRunning); updating = false;
-        }
+        if (assistantSwitch == null) return;
+        boolean enabled = prefs.enabled() && isAccessibilityEnabled();
+        if (prefs.enabled() && !enabled) prefs.setEnabled(false);
+        changing = true; assistantSwitch.setChecked(enabled); changing = false;
+        if (enabled) AssistantService.requestRefresh(this);
     }
-    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + .5f); }
 }
