@@ -15,21 +15,21 @@ public final class NotchBarView extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int[] actions;
     private final int count;
-    private final float preferredIconSize;
+    private final int iconSizeLevel;
     private int pressedIndex=-1,downIndex=-1;
     public NotchBarView(Context context){
         super(context);
         AssistantPrefs prefs=new AssistantPrefs(context);int[] order=prefs.actionOrder();boolean[] selected=prefs.selectedActions();
         List<Integer> visible=new ArrayList<>();for(int id:order)if(selected[id]&&visible.size()<prefs.buttonCount())visible.add(id);
         actions=new int[visible.size()];for(int i=0;i<visible.size();i++)actions[i]=visible.get(i);count=actions.length;
-        preferredIconSize=prefs.iconSizeDp()*getResources().getDisplayMetrics().density;
+        iconSizeLevel=prefs.iconSizeDp();
         setLayerType(View.LAYER_TYPE_HARDWARE,null);setClickable(true);setFocusable(false);
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);float w=getWidth(),h=getHeight();
         paint.setStyle(Paint.Style.FILL);paint.setColor(Color.BLACK);canvas.drawRect(0,0,w,h,paint);
         if(count==0)return;
-        float cell=w/count;float minimumSize=Math.min(h*.68f,cell*.58f);float size=Math.min(Math.max(preferredIconSize,minimumSize),Math.min(h*.82f,cell*.72f));
+        float cell=w/count;\n        // The cover panel reports an unusually low logical density (107 dpi on SM-F731N).\n        // Scale the user-selected icon size against the measured cutout-lane pixels,\n        // not dp, otherwise every slider position is clamped to the same oversized icon.\n        float fraction=(iconSizeLevel-8)/14f;\n        float minimumSize=h*.16f;\n        float maximumSize=Math.min(h*.36f,cell*.31f);\n        float preferredSize=h*(.18f+.20f*fraction);\n        float size=Math.max(minimumSize,Math.min(maximumSize,preferredSize));
         for(int i=0;i<count;i++){
             float cx=cell*(i+.5f),cy=h/2f;
             if(i==pressedIndex){paint.setColor(0x28FFFFFF);canvas.drawCircle(cx,cy,Math.min(cell,h)*.36f,paint);}
