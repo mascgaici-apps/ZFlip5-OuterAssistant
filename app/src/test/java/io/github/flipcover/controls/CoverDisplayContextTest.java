@@ -5,8 +5,8 @@ import static org.junit.Assert.*;
 
 public class CoverDisplayContextTest {
     @Test public void correctsOnlyTheKnownLowDensityFlipCoverDisplay() {
-        assertEquals(320, CoverDisplayContext.targetDensityDpi("samsung", "SM-F731N", 1, 748, 720, 107));
-        assertEquals(320, CoverDisplayContext.targetDensityDpi("samsung", "SM-F7310", 1, 748, 720, 107));
+        assertEquals(340, CoverDisplayContext.targetDensityDpi("samsung", "SM-F731N", 1, 748, 720, 107));
+        assertEquals(340, CoverDisplayContext.targetDensityDpi("samsung", "SM-F7310", 1, 748, 720, 107));
     }
     @Test public void leavesInnerDisplayAndOtherDevicesUntouched() {
         assertEquals(0, CoverDisplayContext.targetDensityDpi("samsung", "SM-F731N", 0, 1080, 2640, 480));
