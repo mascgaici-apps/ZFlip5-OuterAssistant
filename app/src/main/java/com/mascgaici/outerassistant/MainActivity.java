@@ -77,14 +77,14 @@ public class MainActivity extends Activity {
     private void onToggle(CompoundButton button, boolean checked) {
         if (changing) return;
         if (!checked) { prefs.setEnabled(false); AssistantService.requestRefresh(this); return; }
-        if (isAccessibilityEnabled()) { prefs.setEnabled(true); AssistantService.requestRefresh(this); return; }
+        if (isAccessibilityEnabled()) { prefs.setEnabled(true); prefs.setPendingEnable(false); AssistantService.requestRefresh(this); return; }
 
         changing = true; assistantSwitch.setChecked(false); changing = false;
         new AlertDialog.Builder(this)
             .setTitle("需要开启无障碍服务")
             .setMessage("外屏助手需要无障碍服务，才能在外屏显示触控快捷栏并执行返回、主页、最近任务等操作。请在系统设置中找到“Z Flip5 外屏助手”并允许。")
-            .setNegativeButton("取消", (d, w) -> prefs.setEnabled(false))
-            .setPositiveButton("前往设置", (d, w) -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+            .setNegativeButton("取消", (d, w) -> { prefs.setPendingEnable(false); prefs.setEnabled(false); })
+            .setPositiveButton("前往设置", (d, w) -> { prefs.setPendingEnable(true); startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); })
             .show();
     }
 
@@ -105,7 +105,12 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (assistantSwitch == null) return;
-        boolean enabled = prefs.enabled() && isAccessibilityEnabled();
+        boolean accessibilityEnabled = isAccessibilityEnabled();
+        if (prefs.pendingEnable()) {
+            prefs.setPendingEnable(false);
+            prefs.setEnabled(accessibilityEnabled);
+        }
+        boolean enabled = prefs.enabled() && accessibilityEnabled;
         if (prefs.enabled() && !enabled) prefs.setEnabled(false);
         changing = true; assistantSwitch.setChecked(enabled); changing = false;
         if (enabled) AssistantService.requestRefresh(this);
