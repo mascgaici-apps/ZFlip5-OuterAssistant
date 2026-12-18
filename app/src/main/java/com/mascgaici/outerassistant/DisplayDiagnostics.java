@@ -1,6 +1,7 @@
 package com.mascgaici.outerassistant;
 
 import android.content.Context;
+import android.app.Activity;
 import android.content.res.Configuration;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -24,6 +25,11 @@ final class DisplayDiagnostics {
         out.append("Android: ").append(Build.VERSION.RELEASE).append(" API ").append(Build.VERSION.SDK_INT).append('\n');
         out.append("App: ").append(context.getPackageName()).append('\n');
         appendMetrics(out,"appDefaultResources",context.getResources().getDisplayMetrics(),context.getResources().getConfiguration());
+        if(context instanceof Activity && Build.VERSION.SDK_INT>=30){
+            Display active=((Activity)context).getDisplay();
+            out.append("currentActivityDisplayId=").append(active==null?"unavailable":active.getDisplayId()).append('\n');
+            out.append("currentActivityDisplayName=").append(active==null?"unavailable":active.getName()).append('\n');
+        }else out.append("currentActivityDisplayId=not_available_on_this_api_or_context\n");
         DisplayManager dm=(DisplayManager)context.getSystemService(Context.DISPLAY_SERVICE);
         if(dm==null)return out.append("DisplayManager unavailable\n").toString();
         Display[] displays=dm.getDisplays();
