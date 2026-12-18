@@ -308,8 +308,8 @@ public final class ShellService extends IShellService.Stub {
                 || display != 1) throw new SecurityException("仅允许在 SM-F731 系列的外屏 Display 1 操作");
         android.view.Display target = ownerContext.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(display);
         if (target == null || !target.isValid()) throw new IllegalStateException("外屏 Display 1 不可用");
-        if (action.equals("set") && (density < 120 || density > 600)) throw new IllegalArgumentException("DPI 必须在 120–600 之间");
-        if (action.equals("restore") && !(restore.equals("reset") || restore.matches("override:[0-9]{3,4}"))) throw new IllegalArgumentException("恢复点无效");
+        if (action.equals("set") && (density < 72 || density > 600)) throw new IllegalArgumentException("DPI 必须在 72–600 之间");
+        if (action.equals("restore") && !(restore.equals("reset") || restore.matches("override:[0-9]{2,4}"))) throw new IllegalArgumentException("恢复点无效");
         Output before = run("wm", "density", "-d", String.valueOf(display));
         if (!before.ok() || !before.text.contains("Physical density:")) return reply(false, "读取外屏 DPI 失败", before.text);
         if (action.equals("read")) return reply(true, "已读取外屏系统 DPI", before.text);
