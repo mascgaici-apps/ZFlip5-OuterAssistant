@@ -34,7 +34,7 @@ public final class NotchBarView extends View {
         canvas.drawRoundRect(0,0,w,h,h/2f,h/2f,paint);
         if(count==0)return;
         float cell=w/count;
-        float size=Math.min(preferredIconSize,Math.min(h*.44f,cell*.34f));
+        float size=Math.min(preferredIconSize,Math.min(h*.72f,cell*.48f));
         for(int i=0;i<count;i++){
             float cx=cell*(i+.5f),cy=h/2f;
             if(i==pressedIndex){paint.setColor(0x28FFFFFF);canvas.drawCircle(cx,cy,Math.min(cell,h)*.34f,paint);}
