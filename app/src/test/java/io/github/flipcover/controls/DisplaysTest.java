@@ -10,6 +10,14 @@ public class DisplaysTest {
         assertFalse(Displays.coverSize(1496, 1440));
         assertFalse(Displays.coverSize(1440, 1496));
     }
+    @Test public void preferredSamsungCoverIsLimitedToValidF731CoverGeometry() {
+        assertTrue(Displays.isPreferredSamsungCover("samsung", "SM-F731N", true, 748, 720));
+        assertTrue(Displays.isPreferredSamsungCover("Samsung", "SM-F7310", true, 720, 748));
+        assertFalse(Displays.isPreferredSamsungCover("samsung", "SM-F731N", false, 748, 720));
+        assertFalse(Displays.isPreferredSamsungCover("samsung", "SM-F731N", true, 1080, 2640));
+        assertFalse(Displays.isPreferredSamsungCover("google", "SM-F731N", true, 748, 720));
+        assertFalse(Displays.isPreferredSamsungCover("samsung", "SM-F721B", true, 748, 720));
+    }
     @Test public void privateCoverExceptionIsLimitedToSamsungF731OuterPanel() {
         assertTrue(Displays.allowPrivateCoverDisplay("samsung", "SM-F731N", 1, 748, 720));
         assertTrue(Displays.allowPrivateCoverDisplay("Samsung", "SM-F7310", 1, 720, 748));
