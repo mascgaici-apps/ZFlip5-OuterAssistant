@@ -29,7 +29,7 @@ public final class NotchBarView extends View {
         super.onDraw(canvas);float w=getWidth(),h=getHeight();
         paint.setStyle(Paint.Style.FILL);paint.setColor(Color.BLACK);canvas.drawRect(0,0,w,h,paint);
         if(count==0)return;
-        float cell=w/count;float size=Math.min(preferredIconSize,Math.min(h*.82f,cell*.72f));
+        float cell=w/count;float minimumSize=Math.min(h*.68f,cell*.58f);float size=Math.min(Math.max(preferredIconSize,minimumSize),Math.min(h*.82f,cell*.72f));
         for(int i=0;i<count;i++){
             float cx=cell*(i+.5f),cy=h/2f;
             if(i==pressedIndex){paint.setColor(0x28FFFFFF);canvas.drawCircle(cx,cy,Math.min(cell,h)*.36f,paint);}
