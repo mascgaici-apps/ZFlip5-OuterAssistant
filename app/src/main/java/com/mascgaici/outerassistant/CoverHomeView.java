@@ -31,6 +31,8 @@ final class CoverHomeView extends View {
     private final List<AppEntry> apps=new ArrayList<>();
     private final int displayId;
     private final float density;
+    private final int[] dockActions;
+    private final int dockIconSize;
     private float downX,downY;
     private int page=0;
     private static final class AppEntry {
@@ -39,6 +41,7 @@ final class CoverHomeView extends View {
     }
     CoverHomeView(Context context,int targetDisplayId){
         super(context);displayId=targetDisplayId;density=getResources().getDisplayMetrics().density;
+        AssistantPrefs prefs=new AssistantPrefs(context);int[] order=prefs.actionOrder();boolean[] selected=prefs.selectedActions();List<Integer> dock=new ArrayList<>();for(int id:order)if(selected[id]&&dock.size()<prefs.buttonCount())dock.add(id);dockActions=new int[dock.size()];for(int i=0;i<dock.size();i++)dockActions[i]=dock.get(i);dockIconSize=prefs.iconSizeDp();
         setLayerType(View.LAYER_TYPE_HARDWARE,null);setClickable(true);setFocusable(false);
         loadApps();setContentDescription("外屏桌面，左右滑动切换应用页");
     }
@@ -82,11 +85,11 @@ final class CoverHomeView extends View {
         postInvalidateDelayed(1000);
     }
     private void drawDock(Canvas c,float w,float h,float d){
-        float y=h-23*d;String[] glyphs={"‹","⌂","▣","☰"};
-        for(int i=0;i<4;i++){
-            float x=w*(i+.5f)/4f;p.setStyle(Paint.Style.FILL);p.setColor(0xff202938);c.drawCircle(x,y,17*d,p);
-            p.setColor(Color.WHITE);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(25*d);
-            c.drawText(glyphs[i],x,y+8*d,p);
+        float y=h-23*d;String[] glyphs={"‹","⌂","▣","☰","⚙"};
+        for(int i=0;i<dockActions.length;i++){
+            float x=w*(i+.5f)/dockActions.length;p.setStyle(Paint.Style.FILL);p.setColor(0xff202938);c.drawCircle(x,y,17*d,p);
+            p.setColor(Color.WHITE);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(Math.max(12,Math.min(25,dockIconSize*1.1f))*d);
+            c.drawText(glyphs[dockActions[i]],x,y+8*d,p);
         }
     }
     private int readBattery(){try{BatteryManager b=(BatteryManager)getContext().getSystemService(Context.BATTERY_SERVICE);return b==null?-1:b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);}catch(RuntimeException e){return -1;}}
@@ -101,8 +104,8 @@ final class CoverHomeView extends View {
                 }
                 float w=getWidth(),h=getHeight(),d=density;
                 if(e.getY()>h-48*d){
-                    int action=Math.min(3,Math.max(0,(int)(e.getX()/(w/4f))));
-                    AssistantService.performShortcut(new int[]{0,1,2,3}[action]);return true;
+                    if(dockActions.length>0){int index=Math.min(dockActions.length-1,Math.max(0,(int)(e.getX()/(w/dockActions.length))));AssistantService.performShortcut(dockActions[index]);}
+                    return true;
                 }
                 float top=111*d,cellW=w/COLUMNS,cellH=61*d,iconSize=34*d;
                 int col=Math.min(COLUMNS-1,Math.max(0,(int)(e.getX()/cellW)));
