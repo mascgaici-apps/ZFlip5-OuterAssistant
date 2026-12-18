@@ -62,10 +62,10 @@ public class MainActivity extends Activity {
             public void onProgressChanged(SeekBar b,int v,boolean u){countLabel.setText("显示数量上限："+(v+2)+" 个");}
             public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){}
         });
-        TextView sizeLabel=label("图标大小："+p.iconSizeDp()+" dp");panel.addView(sizeLabel);
+        TextView sizeLabel=label("图标大小级别："+p.iconSizeDp());panel.addView(sizeLabel);
         SeekBar size=new SeekBar(this);size.setMax(14);size.setProgress(p.iconSizeDp()-8);panel.addView(size);
         size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar b,int v,boolean u){sizeLabel.setText("图标大小："+(v+8)+" dp");}
+            public void onProgressChanged(SeekBar b,int v,boolean u){sizeLabel.setText("图标大小级别："+(v+8));}
             public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){}
         });
         TextView choose=label("选择显示的功能，并用上下箭头调整顺序");choose.setPadding(0,dp(12),0,dp(4));panel.addView(choose);
