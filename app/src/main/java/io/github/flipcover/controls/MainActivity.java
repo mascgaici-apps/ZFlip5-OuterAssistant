@@ -734,14 +734,18 @@ public final class MainActivity extends Activity {
                 }));
         }));
         String restorePoint = prefs.data.getString("cover_density_restore_point", "");
-        View restore = SettingsUi.settingRow(this, 0, "恢复首次修改前的 DPI", restorePoint.isEmpty() ? "尚未保存恢复点" : restorePoint.equals("reset") ? "原先没有系统覆盖值，将恢复设备物理 DPI" : "原先覆盖值：" + restorePoint.substring("override:".length()) + " DPI", () -> confirm("恢复外屏原始 DPI？", "将恢复本功能第一次修改前记录的系统状态，不会改动内屏。", "恢复原值", () ->
-            CoverApp.bridge(this).run("cover_density_restore", 1, 0, restorePoint, result -> {
-                if (isDestroyed()) return;
-                toast(result.message);
-                status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
-                status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                if (result.ok) main.postDelayed(read, 700);
-            })));
+        SettingsUi.ValueRow restore = SettingsUi.valueRow(this, "恢复首次修改前的 DPI", restorePoint.isEmpty() ? "尚未保存恢复点" : restorePoint.equals("reset") ? "原先没有系统覆盖值，将恢复设备物理 DPI" : "原先覆盖值：" + restorePoint.substring("override:".length()) + " DPI", () -> {
+            String savedPoint = prefs.data.getString("cover_density_restore_point", "");
+            if (savedPoint.isEmpty()) { toast("尚未保存恢复点"); return; }
+            confirm("恢复外屏原始 DPI？", "将恢复本功能第一次修改前记录的系统状态，不会改动内屏。", "恢复原值", () ->
+                CoverApp.bridge(this).run("cover_density_restore", 1, 0, savedPoint, result -> {
+                    if (isDestroyed()) return;
+                    toast(result.message);
+                    status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
+                    status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                    if (result.ok) { prefs.data.edit().putBoolean("cover_density_system_override_active", !savedPoint.equals("reset")).apply(); main.postDelayed(read, 700); }
+                }));
+        });
         restore.setEnabled(!restorePoint.isEmpty()); restoreRow[0] = restore; actions.addView(restore);
         note("恢复点会一直保留，直到你清除应用数据；反复调整 DPI 不会覆盖首次保存的原始状态。恢复失败时不要连续尝试不同命令，先复制问题诊断结果。");
         related("权限中心（Shizuku）", "permissions"); related("问题诊断", "diagnostics");
