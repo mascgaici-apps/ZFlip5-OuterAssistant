@@ -23,6 +23,7 @@ public final class AssistantService extends AccessibilityService implements Disp
     private static AssistantService instance;
     private DisplayManager displays; private WindowManager windows; private NotchBarView bar;
     private String geometrySignature="";
+    private long retryDelayMs=250;
     private final Runnable reconcileTask=this::reconcile;
     public static void requestRefresh(Context context){AssistantService s=instance;if(s!=null)MAIN.post(()->{if(instance!=s)return;s.geometrySignature="";s.scheduleReconcile();});}
     public static void performShortcut(int action){
@@ -58,14 +59,15 @@ public final class AssistantService extends AccessibilityService implements Disp
     @Override public void onDisplayRemoved(int id){scheduleReconcile();}
     @Override public void onDisplayChanged(int id){scheduleReconcile();}
     @Override public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);scheduleReconcile();}
-    private void scheduleReconcile(){MAIN.removeCallbacks(reconcileTask);MAIN.postDelayed(reconcileTask,90);}
+    private void scheduleReconcile(){retryDelayMs=250;MAIN.removeCallbacks(reconcileTask);MAIN.postDelayed(reconcileTask,90);}
+    private void scheduleRetry(){MAIN.removeCallbacks(reconcileTask);MAIN.postDelayed(reconcileTask,retryDelayMs);retryDelayMs=Math.min(8000,retryDelayMs*2);}
     private void reconcile(){
         if(instance!=this)return;
         if(!new AssistantPrefs(this).enabled()){removeBar();return;}
         Display d=chooseCoverDisplay();if(d==null||d.getState()!=Display.STATE_ON){removeBar();return;}
         Point size=new Point();d.getRealSize(size);int rotation=d.getRotation();
         Rect lane=chooseCutoutLane(size.x,size.y,readCutouts(d),getDisplayDensity(d));
-        if(lane==null){removeBar();return;}
+        if(lane==null){removeBar();scheduleRetry();return;}
         String sig=d.getDisplayId()+":"+size.x+"x"+size.y+":"+rotation+":"+lane.flattenToString();
         if(sig.equals(geometrySignature)&&bar!=null&&bar.isAttachedToWindow())return;
         removeBar();Context dc=createDisplayContext(d);
@@ -82,7 +84,7 @@ public final class AssistantService extends AccessibilityService implements Disp
         lp.gravity=Gravity.TOP|Gravity.LEFT;lp.x=x;lp.y=y;
         if(Build.VERSION.SDK_INT>=30){lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;lp.setFitInsetsTypes(0);}
         lp.setTitle("Z Flip5 外屏助手快捷栏");
-        try{windows.addView(bar,lp);geometrySignature=sig;}catch(RuntimeException ex){bar=null;geometrySignature="";}
+        try{windows.addView(bar,lp);geometrySignature=sig;retryDelayMs=250;}catch(RuntimeException ex){bar=null;geometrySignature="";scheduleRetry();}
     }
     private Display chooseCoverDisplay(){
         Display[] all=displays.getDisplays();List<Display> candidates=new ArrayList<>();List<Integer> scores=new ArrayList<>();
