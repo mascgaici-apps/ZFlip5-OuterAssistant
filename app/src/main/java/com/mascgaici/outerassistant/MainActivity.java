@@ -66,27 +66,17 @@ public class MainActivity extends Activity {
         });
         TextView choose=label("选择显示的功能，并用上下箭头调整顺序");choose.setPadding(0,dp(12),0,dp(4));panel.addView(choose);
         LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);panel.addView(rows);
-        Runnable rebuild=()->{
-            rows.removeAllViews();
-            for(int pos=0;pos<5;pos++){
-                final int at=pos,action=order[pos];
-                LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
-                CheckBox check=new CheckBox(this);check.setText(ACTION_NAMES[action]);check.setTextColor(Color.WHITE);check.setChecked(selected[action]);
-                check.setOnCheckedChangeListener((b,on)->selected[action]=on);row.addView(check,new LinearLayout.LayoutParams(0,-2,1));
-                Button up=new Button(this);up.setText("↑");up.setMinWidth(dp(42));up.setOnClickListener(v->{if(at>0){int t=order[at-1];order[at-1]=order[at];order[at]=t;rebuildRows(rows,order,selected);}});row.addView(up);
-                Button down=new Button(this);down.setText("↓");down.setMinWidth(dp(42));down.setOnClickListener(v->{if(at<4){int t=order[at+1];order[at+1]=order[at];order[at]=t;rebuildRows(rows,order,selected);}});row.addView(down);
-                rows.addView(row);
-            }
-        };
-        rebuild.run();
+        TextView validation=label("");validation.setTextColor(Color.rgb(255,120,120));panel.addView(validation);
+        rebuildRows(rows,order,selected);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("快捷栏设置").setView(panel)
-            .setNegativeButton("取消",null).setPositiveButton("保存",(d,w)->{
-                int chosen=0;for(boolean b:selected)if(b)chosen++;
-                if(chosen<2){new AlertDialog.Builder(this).setMessage("至少选择两个快捷功能。").setPositiveButton("知道了",null).show();return;}
-                p.setButtonCount(count.getProgress()+2);p.setIconSizeDp(size.getProgress()+8);
-                p.setActionOrder(order);for(int i=0;i<5;i++)p.setActionSelected(i,selected[i]);
-                AssistantService.requestRefresh(this);
-            }).create();
+            .setNegativeButton("取消",null).setPositiveButton("保存",null).create();
+        dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            int chosen=0;for(boolean b:selected)if(b)chosen++;
+            if(chosen<2){validation.setText("至少选择两个快捷功能，当前选择了 "+chosen+" 个。");return;}
+            p.setButtonCount(count.getProgress()+2);p.setIconSizeDp(size.getProgress()+8);
+            p.setActionOrder(order);for(int i=0;i<5;i++)p.setActionSelected(i,selected[i]);
+            AssistantService.requestRefresh(this);dialog.dismiss();
+        }));
         dialog.show();
     }
     private void rebuildRows(LinearLayout rows,int[] order,boolean[] selected){
