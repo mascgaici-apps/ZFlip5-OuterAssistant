@@ -3,6 +3,7 @@ package com.mascgaici.outerassistant;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.Intent;
+import android.app.ActivityOptions;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.PixelFormat;
@@ -21,11 +22,26 @@ import java.util.List;
 public final class AssistantService extends AccessibilityService implements DisplayManager.DisplayListener {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static AssistantService instance;
-    private DisplayManager displays; private WindowManager windows; private NotchBarView bar;
+    private DisplayManager displays; private WindowManager windows; private CoverHomeView bar;
     private String geometrySignature="";
     private long retryDelayMs=250;
     private final Runnable reconcileTask=this::reconcile;
     public static void requestRefresh(Context context){AssistantService s=instance;if(s!=null)MAIN.post(()->{if(instance!=s)return;s.geometrySignature="";s.scheduleReconcile();});}
+    public static void launchOnCover(String packageName,int displayId){
+        AssistantService s=instance;if(s==null)return;
+        try{
+            Intent launch=s.getPackageManager().getLaunchIntentForPackage(packageName);
+            if(launch==null)return;
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ActivityOptions options=ActivityOptions.makeBasic();
+            if(Build.VERSION.SDK_INT>=26)options.setLaunchDisplayId(displayId);
+            Display target=s.displays==null?null:s.displays.getDisplay(displayId);
+            if(target==null)return;
+            s.createDisplayContext(target).startActivity(launch,options.toBundle());
+        }catch(Exception first){
+            try{Intent launch=s.getPackageManager().getLaunchIntentForPackage(packageName);if(launch!=null){launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);s.startActivity(launch);}}catch(Exception ignored){}
+        }
+    }
     public static void performShortcut(int action){
         AssistantService s=instance;if(s==null)return;
         switch(action){
@@ -66,22 +82,19 @@ public final class AssistantService extends AccessibilityService implements Disp
         if(!new AssistantPrefs(this).enabled()){removeBar();return;}
         Display d=chooseCoverDisplay();if(d==null||d.getState()!=Display.STATE_ON){removeBar();return;}
         Point size=new Point();d.getRealSize(size);int rotation=d.getRotation();
-        Rect lane=chooseCutoutLane(size.x,size.y,readCutouts(d),getDisplayDensity(d));
-        if(lane==null){removeBar();scheduleRetry();return;}
-        String sig=d.getDisplayId()+":"+size.x+"x"+size.y+":"+rotation+":"+lane.flattenToString();
+        if(size.x<=0||size.y<=0){removeBar();scheduleRetry();return;}
+        Context base=createDisplayContext(d);
+        float density=base.getResources().getDisplayMetrics().density;
+        List<Rect> cutouts=readCutouts(d);
+        String sig=d.getDisplayId()+":"+size.x+"x"+size.y+":"+rotation+":"+density+":"+cutouts.toString();
         if(sig.equals(geometrySignature)&&bar!=null&&bar.isAttachedToWindow())return;
-        removeBar();Context dc=createDisplayContext(d);
+        removeBar();Context dc=base;
         if(Build.VERSION.SDK_INT>=30)dc=dc.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,null);
         windows=dc.getSystemService(WindowManager.class);
-        float density=dc.getResources().getDisplayMetrics().density;int margin=Math.max(2,Math.round(3*density));
-        int width=Math.min(Math.max(1,lane.width()-margin*2),Math.round(300*density));
-        int height=Math.min(Math.max(1,lane.height()-margin*2),Math.round(32*density));
-        if(width<Math.round(5*25*density))width=Math.max(1,lane.width()-margin*2);
-        int x=lane.centerX()-width/2,y=lane.centerY()-height/2;
-        bar=new NotchBarView(dc);
-        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
-        lp.gravity=Gravity.TOP|Gravity.LEFT;lp.x=x;lp.y=y;
+        bar=new CoverHomeView(dc,d.getDisplayId());
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(size.x,size.y,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS|WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
+        lp.gravity=Gravity.TOP|Gravity.LEFT;lp.x=0;lp.y=0;
         if(Build.VERSION.SDK_INT>=30){lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;lp.setFitInsetsTypes(0);}
         lp.setTitle("Z Flip5 外屏助手快捷栏");
         try{windows.addView(bar,lp);geometrySignature=sig;retryDelayMs=250;}catch(RuntimeException ex){bar=null;geometrySignature="";scheduleRetry();}
