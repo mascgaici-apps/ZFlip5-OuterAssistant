@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(28),dp(32),dp(28),dp(32));root.setBackgroundColor(Color.rgb(7,24,47));
         TextView title=new TextView(this);title.setText("Z Flip5 外屏助手");title.setTextColor(Color.WHITE);title.setTextSize(25);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);title.setGravity(Gravity.CENTER);root.addView(title,new LinearLayout.LayoutParams(-1,-2));
-        TextView subtitle=new TextView(this);subtitle.setText("专为 Z Flip5 外屏优化 · 缺口快捷栏自动定位");
+        TextView subtitle=new TextView(this);subtitle.setText("全屏外屏桌面 · 应用快捷启动与系统操作");
         subtitle.setTextColor(Color.rgb(157,190,226));subtitle.setTextSize(13);subtitle.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams sub=new LinearLayout.LayoutParams(-1,-2);sub.topMargin=dp(12);sub.bottomMargin=dp(38);root.addView(subtitle,sub);
         assistantSwitch=new Switch(this);assistantSwitch.setText("开启外屏助手");assistantSwitch.setTextColor(Color.WHITE);
