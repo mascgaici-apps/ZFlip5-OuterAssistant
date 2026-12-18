@@ -10,6 +10,15 @@ public class DisplaysTest {
         assertFalse(Displays.coverSize(1496, 1440));
         assertFalse(Displays.coverSize(1440, 1496));
     }
+    @Test public void privateCoverExceptionIsLimitedToSamsungF731OuterPanel() {
+        assertTrue(Displays.allowPrivateCoverDisplay("samsung", "SM-F731N", 1, 748, 720));
+        assertTrue(Displays.allowPrivateCoverDisplay("Samsung", "SM-F7310", 1, 720, 748));
+        assertFalse(Displays.allowPrivateCoverDisplay("samsung", "SM-F731N", 0, 748, 720));
+        assertFalse(Displays.allowPrivateCoverDisplay("samsung", "SM-F731N", 2, 748, 720));
+        assertFalse(Displays.allowPrivateCoverDisplay("samsung", "SM-F731N", 1, 1080, 2640));
+        assertFalse(Displays.allowPrivateCoverDisplay("google", "SM-F731N", 1, 748, 720));
+        assertFalse(Displays.allowPrivateCoverDisplay("samsung", "SM-F721B", 1, 748, 720));
+    }
     @Test public void autoSelectionAcceptsAValidCoverWithoutNameOrCutoutHints() {
         assertEquals(0, Displays.selectionScore("Display 2", false));
         assertEquals(1, Displays.selectionScore("Built-in display", false));
