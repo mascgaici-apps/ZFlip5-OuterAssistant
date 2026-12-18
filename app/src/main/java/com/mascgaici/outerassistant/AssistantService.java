@@ -22,7 +22,10 @@ import java.util.List;
 public final class AssistantService extends AccessibilityService implements DisplayManager.DisplayListener {
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static AssistantService instance;
-    private DisplayManager displays; private WindowManager windows; private CoverHomeView bar;
+    private DisplayManager displays;
+    private WindowManager windows;
+    private CoverHomeView home;
+    private NotchBarView shortcutBar;
     private String geometrySignature="";
     private long retryDelayMs=250;
     private final Runnable reconcileTask=this::reconcile;
@@ -55,7 +58,7 @@ public final class AssistantService extends AccessibilityService implements Disp
     @Override protected void onServiceConnected(){
         super.onServiceConnected();
         if(displays!=null)try{displays.unregisterDisplayListener(this);}catch(RuntimeException ignored){}
-        removeBar();
+        removeOverlays();
         instance=this;
         displays=getSystemService(DisplayManager.class);
         if(displays!=null)displays.registerDisplayListener(this,MAIN);
@@ -66,7 +69,7 @@ public final class AssistantService extends AccessibilityService implements Disp
     @Override public boolean onUnbind(Intent intent){
         MAIN.removeCallbacks(reconcileTask);
         if(displays!=null)try{displays.unregisterDisplayListener(this);}catch(RuntimeException ignored){}
-        removeBar();
+        removeOverlays();
         if(instance==this)instance=null;
         displays=null;
         return super.onUnbind(intent);
@@ -79,25 +82,39 @@ public final class AssistantService extends AccessibilityService implements Disp
     private void scheduleRetry(){MAIN.removeCallbacks(reconcileTask);MAIN.postDelayed(reconcileTask,retryDelayMs);retryDelayMs=Math.min(8000,retryDelayMs*2);}
     private void reconcile(){
         if(instance!=this)return;
-        if(!new AssistantPrefs(this).enabled()){removeBar();return;}
-        Display d=chooseCoverDisplay();if(d==null||d.getState()!=Display.STATE_ON){removeBar();return;}
+        if(!new AssistantPrefs(this).enabled()){removeOverlays();return;}
+        Display d=chooseCoverDisplay();
+        if(d==null||d.getState()!=Display.STATE_ON){removeOverlays();return;}
         Point size=new Point();d.getRealSize(size);int rotation=d.getRotation();
-        if(size.x<=0||size.y<=0){removeBar();scheduleRetry();return;}
+        if(size.x<=0||size.y<=0){removeOverlays();scheduleRetry();return;}
         Context base=createDisplayContext(d);
-        float density=base.getResources().getDisplayMetrics().density;
         List<Rect> cutouts=readCutouts(d);
-        String sig=d.getDisplayId()+":"+size.x+"x"+size.y+":"+rotation+":"+density+":"+cutouts.toString();
-        if(sig.equals(geometrySignature)&&bar!=null&&bar.isAttachedToWindow())return;
-        removeBar();Context dc=base;
+        Rect lane=chooseCutoutLane(size.x,size.y,cutouts,base.getResources().getDisplayMetrics().density);
+        String sig=d.getDisplayId()+":"+size.x+"x"+size.y+":"+rotation+":"+base.getResources().getDisplayMetrics().density+":"+cutouts.toString()+":"+lane;
+        if(sig.equals(geometrySignature)&&home!=null&&home.isAttachedToWindow())return;
+        removeOverlays();
+        Context dc=base;
         if(Build.VERSION.SDK_INT>=30)dc=dc.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,null);
         windows=dc.getSystemService(WindowManager.class);
-        bar=new CoverHomeView(dc,d.getDisplayId());
-        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(size.x,size.y,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        home=new CoverHomeView(dc,d.getDisplayId());
+        WindowManager.LayoutParams full=new WindowManager.LayoutParams(size.x,size.y,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS|WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
-        lp.gravity=Gravity.TOP|Gravity.LEFT;lp.x=0;lp.y=0;
-        if(Build.VERSION.SDK_INT>=30){lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;lp.setFitInsetsTypes(0);}
-        lp.setTitle("Z Flip5 外屏助手快捷栏");
-        try{windows.addView(bar,lp);geometrySignature=sig;retryDelayMs=250;}catch(RuntimeException ex){bar=null;geometrySignature="";scheduleRetry();}
+        full.gravity=Gravity.TOP|Gravity.LEFT;full.x=0;full.y=0;
+        if(Build.VERSION.SDK_INT>=30){full.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;full.setFitInsetsTypes(0);}
+        full.setTitle("Z Flip5 外屏助手桌面");
+        try{
+            windows.addView(home,full);
+            if(lane!=null&&lane.width()>0&&lane.height()>0){
+                shortcutBar=new NotchBarView(dc);
+                WindowManager.LayoutParams barLp=new WindowManager.LayoutParams(lane.width(),lane.height(),WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS|WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
+                barLp.gravity=Gravity.TOP|Gravity.LEFT;barLp.x=lane.left;barLp.y=lane.top;
+                if(Build.VERSION.SDK_INT>=30){barLp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;barLp.setFitInsetsTypes(0);}
+                barLp.setTitle("Z Flip5 外屏助手缺口快捷栏");
+                windows.addView(shortcutBar,barLp);
+            }
+            geometrySignature=sig;retryDelayMs=250;
+        }catch(RuntimeException ex){removeOverlays();scheduleRetry();}
     }
     private Display chooseCoverDisplay(){
         Display[] all=displays.getDisplays();List<Display> candidates=new ArrayList<>();List<Integer> scores=new ArrayList<>();
@@ -135,7 +152,12 @@ public final class AssistantService extends AccessibilityService implements Disp
     }
     private boolean laneUsable(Rect r,float d){return r.width()>=Math.round(90*d)&&r.height()>=Math.round(14*d);}
     private long area(Rect r){return (long)r.width()*r.height();}
-    private float getDisplayDensity(Display d){try{return createDisplayContext(d).getResources().getDisplayMetrics().density;}catch(RuntimeException e){return getResources().getDisplayMetrics().density;}}
-    private void removeBar(){if(bar!=null&&windows!=null)try{if(bar.isAttachedToWindow())windows.removeViewImmediate(bar);}catch(RuntimeException ignored){}bar=null;geometrySignature="";}
-    @Override public void onDestroy(){MAIN.removeCallbacks(reconcileTask);if(displays!=null)displays.unregisterDisplayListener(this);removeBar();if(instance==this)instance=null;super.onDestroy();}
+    private void removeOverlays(){
+        if(windows!=null){
+            if(shortcutBar!=null)try{if(shortcutBar.isAttachedToWindow())windows.removeViewImmediate(shortcutBar);}catch(RuntimeException ignored){}
+            if(home!=null)try{if(home.isAttachedToWindow())windows.removeViewImmediate(home);}catch(RuntimeException ignored){}
+        }
+        shortcutBar=null;home=null;geometrySignature="";
+    }
+    @Override public void onDestroy(){MAIN.removeCallbacks(reconcileTask);if(displays!=null)displays.unregisterDisplayListener(this);removeOverlays();if(instance==this)instance=null;super.onDestroy();}
 }
