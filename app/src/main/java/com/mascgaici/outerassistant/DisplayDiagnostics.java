@@ -19,7 +19,7 @@ final class DisplayDiagnostics {
     private DisplayDiagnostics(){}
     static String collect(Context context){
         StringBuilder out=new StringBuilder();
-        out.append("Z Flip5 OuterAssistant display diagnostics v2\n");
+        out.append("Z Flip5 OuterAssistant display diagnostics v3\n");
         out.append("Collected: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z",Locale.US).format(new Date())).append('\n');
         out.append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" / ").append(Build.DEVICE).append('\n');
         out.append("Android: ").append(Build.VERSION.RELEASE).append(" API ").append(Build.VERSION.SDK_INT).append('\n');
@@ -29,6 +29,20 @@ final class DisplayDiagnostics {
             Display active=((Activity)context).getDisplay();
             out.append("currentActivityDisplayId=").append(active==null?"unavailable":active.getDisplayId()).append('\n');
             out.append("currentActivityDisplayName=").append(active==null?"unavailable":active.getName()).append('\n');
+            if(active!=null){
+                out.append("currentActivityDisplayState=").append(active.getState()).append(" rotation=").append(active.getRotation()).append('\n');
+                Point activeSize=new Point();active.getRealSize(activeSize);
+                out.append("currentActivityDisplayRealSize=").append(activeSize.x).append('x').append(activeSize.y).append('\n');
+                try{
+                    android.view.WindowMetrics activeMetrics=((Activity)context).getWindowManager().getCurrentWindowMetrics();
+                    out.append("currentActivityWindowBounds=").append(activeMetrics.getBounds().flattenToString()).append('\n');
+                    WindowInsets activeInsets=activeMetrics.getWindowInsets();
+                    out.append("currentActivityWindowInsets=").append(activeInsets.getSystemWindowInsets()).append(" cutout=");
+                    out.append(activeInsets.getDisplayCutout()==null?"none":rects(activeInsets.getDisplayCutout().getBoundingRects())).append('\n');
+                }catch(RuntimeException windowError){
+                    out.append("currentActivityWindowMetricsError=").append(windowError.getClass().getSimpleName()).append(':').append(windowError.getMessage()).append('\n');
+                }
+            }
         }else out.append("currentActivityDisplayId=not_available_on_this_api_or_context\n");
         DisplayManager dm=(DisplayManager)context.getSystemService(Context.DISPLAY_SERVICE);
         if(dm==null)return out.append("DisplayManager unavailable\n").toString();
