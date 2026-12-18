@@ -34,7 +34,7 @@ jobs:
         run: gradle --no-daemon assembleDebug
 
   release-apk:
-    name: Build and verify persistent-signed APK
+    name: Build and verify organization-signed APK
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -53,36 +53,69 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Prepare persistent release signing key
+      - name: Prepare organization release signing key
+        id: signing
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ runner.temp }}/zflip5-organization-release.jks
         shell: bash
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::Missing repository secret ANDROID_KEYSTORE_BASE64"; exit 1; }
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::Missing repository secret ANDROID_KEYSTORE_PASSWORD"; exit 1; }
-          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::Missing repository secret ANDROID_KEY_ALIAS"; exit 1; }
-          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::Missing repository secret ANDROID_KEY_PASSWORD"; exit 1; }
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zflip5-release.jks"
-          test -s "$RUNNER_TEMP/zflip5-release.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/zflip5-release.jks" >> "$GITHUB_ENV"
-      - name: Build signed release APK
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" || { echo "::error::Organization secret SIGNING_KEYSTORE_BASE64 is unavailable to this repository"; exit 1; }
+          test -n "$STORE_PASSWORD" || { echo "::error::Organization secret SIGNING_STORE_PASSWORD is unavailable to this repository"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "::error::Organization secret SIGNING_KEY_PASSWORD is unavailable to this repository"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" > "$RUNNER_TEMP/zflip5-keystore-list.txt"
+          mapfile -t ALIASES < <(awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}' "$RUNNER_TEMP/zflip5-keystore-list.txt")
+          rm -f "$RUNNER_TEMP/zflip5-keystore-list.txt"
+          if [ "${#ALIASES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one private-key entry in the organization keystore; found ${#ALIASES[@]}"
+            exit 1
+          fi
+          KEY_ALIAS="${ALIASES[0]}"
+          keytool -certreq -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" \
+            -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" \
+            -file "$RUNNER_TEMP/zflip5-signing-check.csr" >/dev/null 2>&1 || {
+              echo "::error::Organization keystore opened, but its private-key password could not unlock the signing key"
+              exit 1
+            }
+          rm -f "$RUNNER_TEMP/zflip5-signing-check.csr"
+          echo "key_alias=$KEY_ALIAS" >> "$GITHUB_OUTPUT"
+      - name: Build organization-signed release APK
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/zflip5-organization-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ steps.signing.outputs.key_alias }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
-      - name: Verify APK signature
+      - name: Verify organization certificate and APK identity
         shell: bash
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-      - uses: actions/upload-artifact@v4
+          SIGNATURE_OUTPUT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK")"
+          printf '%s\\n' "$SIGNATURE_OUTPUT"
+          EXPECTED_CERT="$(tr -d '\\r\\n' < signing/release-certificate.sha256)"
+          ACTUAL_CERT="$(awk '/certificate SHA-256 digest:/ {print $NF; exit}' <<< "$SIGNATURE_OUTPUT")"
+          if [ -z "$EXPECTED_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
+            echo "::error::APK certificate does not match the established organization signing certificate"
+            exit 1
+          fi
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          grep -Fq "package: name='com.mascgaici.outerassistant' versionCode='3' versionName='0.2.1'" <<< "$BADGING"
+      - name: Upload organization-signed APK
+        uses: actions/upload-artifact@v4
         with:
-          name: ZFlip5-OuterAssistant-release
+          name: ZFlip5-OuterAssistant-organization-signed
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Remove private signing material
+        if: always()
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/zflip5-organization-release.jks
+        run: rm -f "$KEYSTORE_PATH" "$RUNNER_TEMP/zflip5-signing-check.csr"
