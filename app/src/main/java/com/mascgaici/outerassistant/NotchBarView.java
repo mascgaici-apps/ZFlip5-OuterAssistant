@@ -29,7 +29,15 @@ public final class NotchBarView extends View {
         super.onDraw(canvas);float w=getWidth(),h=getHeight();
         paint.setStyle(Paint.Style.FILL);paint.setColor(Color.BLACK);canvas.drawRect(0,0,w,h,paint);
         if(count==0)return;
-        float cell=w/count;\n        // The cover panel reports an unusually low logical density (107 dpi on SM-F731N).\n        // Scale the user-selected icon size against the measured cutout-lane pixels,\n        // not dp, otherwise every slider position is clamped to the same oversized icon.\n        float fraction=(iconSizeLevel-8)/14f;\n        float minimumSize=h*.16f;\n        float maximumSize=Math.min(h*.36f,cell*.31f);\n        float preferredSize=h*(.18f+.20f*fraction);\n        float size=Math.max(minimumSize,Math.min(maximumSize,preferredSize));
+        float cell=w/count;
+        // The cover panel reports an unusually low logical density (107 dpi on SM-F731N).
+        // Scale the user-selected icon size against the measured cutout-lane pixels,
+        // not dp, otherwise every slider position is clamped to the same oversized icon.
+        float fraction=(iconSizeLevel-8)/14f;
+        float minimumSize=h*.16f;
+        float maximumSize=Math.min(h*.36f,cell*.31f);
+        float preferredSize=h*(.18f+.20f*fraction);
+        float size=Math.max(minimumSize,Math.min(maximumSize,preferredSize));
         for(int i=0;i<count;i++){
             float cx=cell*(i+.5f),cy=h/2f;
             if(i==pressedIndex){paint.setColor(0x28FFFFFF);canvas.drawCircle(cx,cy,Math.min(cell,h)*.36f,paint);}
