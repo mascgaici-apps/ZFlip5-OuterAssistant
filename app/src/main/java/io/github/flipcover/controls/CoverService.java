@@ -633,7 +633,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
             removeWindows(true);
             display = selected;
             lastMountStage = "创建外屏专用窗口上下文";
-            screenContext = context.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null);
+            // Keep the AccessibilityService context token for TYPE_ACCESSIBILITY_OVERLAY.
+            // A fresh createWindowContext(..., null) has no accessibility-service token,
+            // so WindowManager rejects addView() with "token null is not valid".
+            screenContext = context;
             windows = screenContext.getSystemService(WindowManager.class);
             lastMountStage = "计算外屏窗口布局";
             DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets);
