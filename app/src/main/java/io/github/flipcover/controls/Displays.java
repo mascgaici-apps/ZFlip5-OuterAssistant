@@ -23,10 +23,6 @@ public final class Displays {
     }
     public static Display selected(Context context, Prefs prefs) {
         DisplayManager manager = context.getSystemService(DisplayManager.class);
-        if (prefs.displayId() > 0) {
-            Display display = manager.getDisplay(prefs.displayId());
-            return display != null && display.isValid() ? display : null;
-        }
         // On the SM-F731 family, display 1 is the documented cover-panel slot.
         // Prefer it before generic scoring so a second candidate with the same
         // name/cutout score cannot make the real cover disappear from auto-selection.
@@ -36,6 +32,10 @@ public final class Displays {
                 samsungCover == null ? 0 : SafeAreaManager.physicalSize(samsungCover).x,
                 samsungCover == null ? 0 : SafeAreaManager.physicalSize(samsungCover).y)) {
             return samsungCover;
+        }
+        if (prefs.displayId() > 0) {
+            Display display = manager.getDisplay(prefs.displayId());
+            return display != null && display.isValid() ? display : null;
         }
         List<Display> candidates = new ArrayList<>();
         List<Integer> scores = new ArrayList<>();
