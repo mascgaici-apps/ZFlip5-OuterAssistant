@@ -23,7 +23,7 @@ public final class AssistantService extends AccessibilityService implements Disp
     private DisplayManager displays; private WindowManager windows; private NotchBarView bar;
     private String geometrySignature="";
     private final Runnable reconcileTask=this::reconcile;
-    public static void requestRefresh(Context context){AssistantService s=instance;if(s!=null)MAIN.post(s::scheduleReconcile);}
+    public static void requestRefresh(Context context){AssistantService s=instance;if(s!=null)MAIN.post(()->{if(instance!=s)return;s.geometrySignature="";s.scheduleReconcile();});}
     public static void performShortcut(int action){
         AssistantService s=instance;if(s==null)return;
         switch(action){
