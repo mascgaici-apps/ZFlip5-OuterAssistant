@@ -724,12 +724,15 @@ public final class MainActivity extends Activity {
                             if (restoreRow[0] instanceof SettingsUi.ValueRow row) row.value(override.isEmpty() ? "原先没有系统覆盖值，将恢复设备物理 DPI" : "原先覆盖值：" + override + " DPI");
                         }
                     }
+                    boolean previousManagedDensity = prefs.data.getBoolean("cover_density_system_override_active", false);
+                    prefs.data.edit().putBoolean("cover_density_system_override_active", true).apply();
                     CoverApp.bridge(this).run("cover_density_set", 1, dpi, "", result -> {
+                        if (!result.ok) prefs.data.edit().putBoolean("cover_density_system_override_active", previousManagedDensity).apply();
                         if (isDestroyed()) return;
                         toast(result.message);
                         status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                         status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                        if (result.ok) { prefs.data.edit().putBoolean("cover_density_system_override_active", true).apply(); if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
+                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
                     });
                 }));
         }));
@@ -738,12 +741,16 @@ public final class MainActivity extends Activity {
             String savedPoint = prefs.data.getString("cover_density_restore_point", "");
             if (savedPoint.isEmpty()) { toast("尚未保存恢复点"); return; }
             confirm("恢复外屏原始 DPI？", "将恢复本功能第一次修改前记录的系统状态，不会改动内屏。", "恢复原值", () ->
-                CoverApp.bridge(this).run("cover_density_restore", 1, 0, savedPoint, result -> {
+                boolean previousManagedDensity = prefs.data.getBoolean("cover_density_system_override_active", false);
+            boolean restoredManagedDensity = !savedPoint.equals("reset");
+            prefs.data.edit().putBoolean("cover_density_system_override_active", restoredManagedDensity).apply();
+            CoverApp.bridge(this).run("cover_density_restore", 1, 0, savedPoint, result -> {
+                    if (!result.ok) prefs.data.edit().putBoolean("cover_density_system_override_active", previousManagedDensity).apply();
                     if (isDestroyed()) return;
                     toast(result.message);
                     status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                     status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                    if (result.ok) { prefs.data.edit().putBoolean("cover_density_system_override_active", !savedPoint.equals("reset")).apply(); if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
+                    if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
                 }));
         });
         restore.setEnabled(!restorePoint.isEmpty()); restoreRow[0] = restore; actions.addView(restore);
