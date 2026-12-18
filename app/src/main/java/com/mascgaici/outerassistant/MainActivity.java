@@ -13,6 +13,7 @@ import android.view.Gravity;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -47,7 +48,7 @@ public class MainActivity extends Activity {
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("自动识别外屏缺口 · 快捷栏跟随屏幕旋转");
+        subtitle.setText("专为 Z Flip5 外屏优化 · 缺口快捷栏自动定位");
         subtitle.setTextColor(Color.rgb(157, 190, 226));
         subtitle.setTextSize(13);
         subtitle.setGravity(Gravity.CENTER);
@@ -62,17 +63,69 @@ public class MainActivity extends Activity {
         assistantSwitch.setPadding(dp(4), dp(18), dp(4), dp(18));
         assistantSwitch.setChecked(prefs.enabled());
         assistantSwitch.setOnCheckedChangeListener(this::onToggle);
+        assistantSwitch.setOnLongClickListener(v -> { showCustomization(); return true; });
         root.addView(assistantSwitch, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView foot = new TextView(this);
-        foot.setText("黑色快捷栏 · 白色线条图标 · 无边框");
-        foot.setTextColor(Color.rgb(121, 153, 190));
-        foot.setTextSize(12);
-        foot.setGravity(Gravity.CENTER);
+        TextView hint = new TextView(this);
+        hint.setText("长按开关可调整按钮数量和图标大小");
+        hint.setTextColor(Color.rgb(121, 153, 190));
+        hint.setTextSize(12);
+        hint.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
-        fp.topMargin = dp(28);
-        root.addView(foot, fp);
+        fp.topMargin = dp(24);
+        root.addView(hint, fp);
         setContentView(root);
+    }
+
+    private void showCustomization() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(8), dp(20), dp(4));
+
+        TextView countLabel = new TextView(this);
+        countLabel.setText("按钮数量：" + prefs.buttonCount() + " 个");
+        countLabel.setTextColor(Color.WHITE);
+        SeekBar countBar = new SeekBar(this);
+        countBar.setMax(3);
+        countBar.setProgress(prefs.buttonCount() - 2);
+        countBar.setOnSeekBarChangeListener(new SimpleSeekListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                countLabel.setText("按钮数量：" + (progress + 2) + " 个");
+            }
+        });
+        panel.addView(countLabel);
+        panel.addView(countBar);
+
+        TextView sizeLabel = new TextView(this);
+        sizeLabel.setText("图标大小：" + prefs.iconSizeDp() + " dp");
+        sizeLabel.setTextColor(Color.WHITE);
+        SeekBar sizeBar = new SeekBar(this);
+        sizeBar.setMax(6);
+        sizeBar.setProgress(prefs.iconSizeDp() - 8);
+        sizeBar.setOnSeekBarChangeListener(new SimpleSeekListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                sizeLabel.setText("图标大小：" + (progress + 8) + " dp");
+            }
+        });
+        panel.addView(sizeLabel);
+        panel.addView(sizeBar);
+
+        new AlertDialog.Builder(this)
+            .setTitle("快捷栏自定义")
+            .setMessage("按钮按固定顺序显示：返回、主页、最近任务、通知栏、快捷设置。减少数量时保留前面的功能。")
+            .setView(panel)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存", (dialog, which) -> {
+                prefs.setButtonCount(countBar.getProgress() + 2);
+                prefs.setIconSizeDp(sizeBar.getProgress() + 8);
+                AssistantService.requestRefresh(this);
+            })
+            .show();
+    }
+
+    private abstract static class SimpleSeekListener implements SeekBar.OnSeekBarChangeListener {
+        @Override public void onStartTrackingTouch(SeekBar bar) { }
+        @Override public void onStopTrackingTouch(SeekBar bar) { }
     }
 
     private void onToggle(CompoundButton button, boolean checked) {
