@@ -702,11 +702,11 @@ public final class MainActivity extends Activity {
                 String physical = densityMatch(result.output, "Physical density");
                 String override = densityMatch(result.output, "Override density");
                 status.setText("物理 DPI：" + (physical.isEmpty() ? "未知" : physical)
-                        + "\\n当前系统覆盖：" + (override.isEmpty() ? "无（使用物理值）" : override)
-                        + "\\n当前生效 DPI：" + (override.isEmpty() ? physical : override)
-                        + "\\n目标显示器：Display 1");
+                        + "\n当前系统覆盖：" + (override.isEmpty() ? "无（使用物理值）" : override)
+                        + "\n当前生效 DPI：" + (override.isEmpty() ? physical : override)
+                        + "\n目标显示器：Display 1");
                 status.setTextColor(SettingsUi.TEXT);
-            } else status.setText("读取失败：" + result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
+            } else status.setText("读取失败：" + result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
         });
         actions.addView(SettingsUi.settingRow(this, 0, "重新读取当前 DPI", "只读检测，不改变系统设置", read));
         actions.addView(SettingsUi.settingRow(this, 0, "应用新的系统 DPI", "保存首次修改前的恢复点，然后修改并验证", () -> {
@@ -727,7 +727,7 @@ public final class MainActivity extends Activity {
                     CoverApp.bridge(this).run("cover_density_set", 1, dpi, "", result -> {
                         if (isDestroyed()) return;
                         toast(result.message);
-                        status.setText(result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
+                        status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                         status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
                         if (result.ok) main.postDelayed(read, 700);
                     });
@@ -738,7 +738,7 @@ public final class MainActivity extends Activity {
             CoverApp.bridge(this).run("cover_density_restore", 1, 0, restorePoint, result -> {
                 if (isDestroyed()) return;
                 toast(result.message);
-                status.setText(result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
+                status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                 status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
                 if (result.ok) main.postDelayed(read, 700);
             })));
