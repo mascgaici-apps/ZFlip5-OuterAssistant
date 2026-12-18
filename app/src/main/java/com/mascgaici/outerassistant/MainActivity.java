@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
         TextView validation=label("");validation.setTextColor(Color.rgb(255,120,120));panel.addView(validation);
         rebuildRows(rows,order,selected);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("快捷栏设置").setView(panel)
+            .setNeutralButton("导出外屏数据",(d,w)->shareDisplayDiagnostics())
             .setNegativeButton("取消",null).setPositiveButton("保存",null).create();
         dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             int chosen=0;for(boolean b:selected)if(b)chosen++;
@@ -89,6 +90,13 @@ public class MainActivity extends Activity {
             Button down=new Button(this);down.setText("↓");down.setMinWidth(dp(42));down.setOnClickListener(v->{if(at<4){int t=order[at+1];order[at+1]=order[at];order[at]=t;rebuildRows(rows,order,selected);}});row.addView(down);
             rows.addView(row);
         }
+    }
+    private void shareDisplayDiagnostics(){
+        String report=DisplayDiagnostics.collect(this);
+        Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT,"Z Flip5 外屏显示诊断数据");
+        send.putExtra(Intent.EXTRA_TEXT,report);
+        startActivity(Intent.createChooser(send,"分享外屏诊断数据"));
     }
     private TextView label(String value){TextView t=new TextView(this);t.setText(value);t.setTextColor(Color.WHITE);t.setTextSize(14);return t;}
     private void onToggle(CompoundButton button,boolean checked){
