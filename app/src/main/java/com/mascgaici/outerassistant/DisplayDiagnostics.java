@@ -1,10 +1,12 @@
 package com.mascgaici.outerassistant;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
+import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -16,11 +18,12 @@ final class DisplayDiagnostics {
     private DisplayDiagnostics(){}
     static String collect(Context context){
         StringBuilder out=new StringBuilder();
-        out.append("Z Flip5 OuterAssistant display diagnostics\n");
+        out.append("Z Flip5 OuterAssistant display diagnostics v2\n");
         out.append("Collected: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z",Locale.US).format(new Date())).append('\n');
         out.append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" / ").append(Build.DEVICE).append('\n');
         out.append("Android: ").append(Build.VERSION.RELEASE).append(" API ").append(Build.VERSION.SDK_INT).append('\n');
         out.append("App: ").append(context.getPackageName()).append('\n');
+        appendMetrics(out,"appDefaultResources",context.getResources().getDisplayMetrics(),context.getResources().getConfiguration());
         DisplayManager dm=(DisplayManager)context.getSystemService(Context.DISPLAY_SERVICE);
         if(dm==null)return out.append("DisplayManager unavailable\n").toString();
         Display[] displays=dm.getDisplays();
@@ -32,12 +35,15 @@ final class DisplayDiagnostics {
             out.append("flags=0x").append(Integer.toHexString(display.getFlags())).append('\n');
             Point real=new Point(),logical=new Point();display.getRealSize(real);display.getSize(logical);
             out.append("realSize=").append(real.x).append('x').append(real.y).append(" logicalSize=").append(logical.x).append('x').append(logical.y).append('\n');
+            DisplayMetrics displayMetrics=new DisplayMetrics();
+            try{display.getMetrics(displayMetrics);appendMetrics(out,"display.getMetrics",displayMetrics,null);}catch(RuntimeException e){out.append("displayMetricsError=").append(e.getClass().getSimpleName()).append('\n');}
+            DisplayMetrics realMetrics=new DisplayMetrics();
+            try{display.getRealMetrics(realMetrics);appendMetrics(out,"display.getRealMetrics",realMetrics,null);}catch(RuntimeException e){out.append("realMetricsError=").append(e.getClass().getSimpleName()).append('\n');}
             Display.Mode mode=display.getMode();
             out.append("mode=").append(mode.getModeId()).append(' ').append(mode.getPhysicalWidth()).append('x').append(mode.getPhysicalHeight()).append(" @").append(mode.getRefreshRate()).append("Hz\n");
             try{
                 Context dc=context.createDisplayContext(display);
-                out.append("density=").append(dc.getResources().getDisplayMetrics().density).append(" densityDpi=").append(dc.getResources().getDisplayMetrics().densityDpi)
-                    .append(" scaledDensity=").append(dc.getResources().getDisplayMetrics().scaledDensity).append('\n');
+                appendMetrics(out,"displayContextResources",dc.getResources().getDisplayMetrics(),dc.getResources().getConfiguration());
                 if(Build.VERSION.SDK_INT>=30){
                     WindowManager wm=dc.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,null).getSystemService(WindowManager.class);
                     android.view.WindowMetrics metrics=wm.getMaximumWindowMetrics();
@@ -47,8 +53,8 @@ final class DisplayDiagnostics {
                     out.append("systemInsets=").append(wi.getSystemWindowInsets()).append(" stableInsets=").append(wi.getStableInsets()).append('\n');
                     if(wi.getDisplayCutout()!=null){
                         android.view.DisplayCutout cut=wi.getDisplayCutout();
-                        out.append("cutoutSafeInsets=").append(cut.getSafeInsetLeft()).append(',').append(cut.getSafeInsetTop()).append(',').append(cut.getSafeInsetRight()).append(',').append(cut.getSafeInsetBottom()).append('\n');
-                        out.append("cutoutBounds=").append(rects(cut.getBoundingRects())).append('\n');
+                        out.append("windowCutoutSafeInsets=").append(cut.getSafeInsetLeft()).append(',').append(cut.getSafeInsetTop()).append(',').append(cut.getSafeInsetRight()).append(',').append(cut.getSafeInsetBottom()).append('\n');
+                        out.append("windowCutoutBounds=").append(rects(cut.getBoundingRects())).append('\n');
                     }else out.append("windowCutout=none\n");
                 }
             }catch(Exception e){out.append("windowMetricsError=").append(e.getClass().getSimpleName()).append(':').append(e.getMessage()).append('\n');}
@@ -59,8 +65,20 @@ final class DisplayDiagnostics {
             }catch(Exception e){out.append("displayCutoutError=").append(e.getMessage()).append('\n');}
             out.append('\n');
         }
+        out.append("Note: Android apps cannot read the shell-only 'wm size'/'wm density' overrides directly; the report includes app, display and real-display metrics so those values can be compared.\n");
         out.append("No serial number, account identifier, notification content or installed-app list is included.\n");
         return out.toString();
     }
-    private static String rects(java.util.List<Rect> rects){StringBuilder b=new StringBuilder("[");for(int i=0;i<rects.size();i++){if(i>0)b.append(';');b.append(rects.get(i).flattenToString());}return b.append(']').toString();}
+    private static void appendMetrics(StringBuilder out,String label,DisplayMetrics m,Configuration c){
+        out.append(label).append(": widthPixels=").append(m.widthPixels).append(" heightPixels=").append(m.heightPixels)
+            .append(" density=").append(m.density).append(" densityDpi=").append(m.densityDpi)
+            .append(" scaledDensity=").append(m.scaledDensity).append(" xdpi=").append(m.xdpi).append(" ydpi=").append(m.ydpi);
+        if(c!=null)out.append(" configurationDensityDpi=").append(c.densityDpi).append(" fontScale=").append(c.fontScale);
+        out.append('\n');
+    }
+    private static String rects(java.util.List<Rect> rects){
+        StringBuilder b=new StringBuilder("[");
+        for(int i=0;i<rects.size();i++){if(i>0)b.append(';');b.append(rects.get(i).flattenToString());}
+        return b.append(']').toString();
+    }
 }
