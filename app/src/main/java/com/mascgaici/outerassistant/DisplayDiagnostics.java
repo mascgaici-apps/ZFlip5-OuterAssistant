@@ -45,7 +45,9 @@ final class DisplayDiagnostics {
                 Context dc=context.createDisplayContext(display);
                 appendMetrics(out,"displayContextResources",dc.getResources().getDisplayMetrics(),dc.getResources().getConfiguration());
                 if(Build.VERSION.SDK_INT>=30){
-                    WindowManager wm=dc.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,null).getSystemService(WindowManager.class);
+                    Context wc=dc.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,null);
+                    appendMetrics(out,"accessibilityOverlayWindowContext",wc.getResources().getDisplayMetrics(),wc.getResources().getConfiguration());
+                    WindowManager wm=wc.getSystemService(WindowManager.class);
                     android.view.WindowMetrics metrics=wm.getMaximumWindowMetrics();
                     Rect bounds=metrics.getBounds();
                     out.append("maxWindowBounds=").append(bounds.flattenToString()).append('\n');
