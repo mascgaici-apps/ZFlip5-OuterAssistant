@@ -670,7 +670,7 @@ public final class MainActivity extends Activity {
     private void coverDensitySettings() {
         begin("外屏系统 DPI", "cover_density");
         Display target = Displays.selected(this, prefs);
-        if (!"samsung".equalsIgnoreCase(Build.MANUFACTURER) || Build.MODEL == null
+        if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER) || android.os.Build.MODEL == null
                 || !Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
                 || target == null || target.getDisplayId() != 1) {
             note("此功能仅适用于 Samsung SM-F731 系列，并且必须确认 Display 1 是当前目标外屏。当前设备或外屏选择不符合条件，未开放系统 DPI 修改。");
@@ -694,6 +694,7 @@ public final class MainActivity extends Activity {
         }
         controls.addView(presets);
         note("建议先从 320 或 340 开始。DPI 越高，系统逻辑界面通常越紧凑；数值越低，界面元素通常越大。修改后请观察外屏桌面、快捷栏和常用应用。");
+        View[] restoreRow = {null};
         LinearLayout actions = group("cover-density-actions");
         Runnable read = () -> CoverApp.bridge(this).run("cover_density_read", 1, 0, "", result -> {
             if (isDestroyed() || !route.equals("cover_density")) return;
@@ -718,6 +719,10 @@ public final class MainActivity extends Activity {
                     if (!prefs.data.getBoolean("cover_density_restore_point_saved", false)) {
                         String override = densityMatch(before.output, "Override density");
                         prefs.data.edit().putString("cover_density_restore_point", override.isEmpty() ? "reset" : "override:" + override).putBoolean("cover_density_restore_point_saved", true).apply();
+                        if (restoreRow[0] != null) {
+                            restoreRow[0].setEnabled(true);
+                            if (restoreRow[0] instanceof SettingsUi.ValueRow row) row.value(override.isEmpty() ? "原先没有系统覆盖值，将恢复设备物理 DPI" : "原先覆盖值：" + override + " DPI");
+                        }
                     }
                     CoverApp.bridge(this).run("cover_density_set", 1, dpi, "", result -> {
                         if (isDestroyed()) return;
@@ -737,7 +742,7 @@ public final class MainActivity extends Activity {
                 status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
                 if (result.ok) main.postDelayed(read, 700);
             })));
-        restore.setEnabled(!restorePoint.isEmpty()); actions.addView(restore);
+        restore.setEnabled(!restorePoint.isEmpty()); restoreRow[0] = restore; actions.addView(restore);
         note("恢复点会一直保留，直到你清除应用数据；反复调整 DPI 不会覆盖首次保存的原始状态。恢复失败时不要连续尝试不同命令，先复制问题诊断结果。");
         related("权限中心（Shizuku）", "permissions"); related("问题诊断", "diagnostics");
         read.run();
