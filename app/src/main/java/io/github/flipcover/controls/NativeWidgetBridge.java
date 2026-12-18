@@ -283,7 +283,7 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         Point pixels = SafeAreaManager.rawDisplaySize(display); float density = CoverDisplayContext.forDisplay(context, display).getResources().getDisplayMetrics().density;
         DockGeometry.Box safe = null;
         if (chromeArea != null && chromeArea.displayId == display.getDisplayId() && chromeArea.rotation == SafeAreaManager.rotation(display) && chromeArea.width == pixels.x && chromeArea.height == pixels.y) safe = chromeArea.safe;
-        safe = SafeAreaManager.nativeContent(context.createDisplayContext(display), prefs, display, pixels, safe);
+        safe = SafeAreaManager.nativeContent(CoverDisplayContext.forDisplay(context, display), prefs, display, pixels, safe);
         CoverService service = CoverService.instance;
         DockGeometry.Box host = service == null ? null : service.nativeHostBounds(display);
         WidgetSafeArea.Frame safeFrame = SafeAreaManager.nativeFrame(canvas.getWidth(), canvas.getHeight(), pixels, density, safe, host);
@@ -373,10 +373,10 @@ final class NativeWidgetBridge implements DisplayManager.DisplayListener {
         RelayView(Context context, int id) { super(context); this.id = id; }
         SizeF minimumSize(Display display) {
             if (latest == null) return new SizeF(1, 1);
-            Context screen = context.createDisplayContext(display); int configuration = screen.getResources().getConfiguration().hashCode();
+            Context screen = CoverDisplayContext.forDisplay(context, display); int configuration = screen.getResources().getConfiguration().hashCode();
             if (minimum != null && measuredLayout == latest.getLayoutId() && measuredConfiguration == configuration) return minimum;
             try {
-                Context provider = context.createPackageContext(latest.getPackage(), Context.CONTEXT_IGNORE_SECURITY).createDisplayContext(display);
+                Context provider = CoverDisplayContext.forDisplay(context.createPackageContext(latest.getPackage(), Context.CONTEXT_IGNORE_SECURITY), display);
                 float density = provider.getResources().getDisplayMetrics().density;
                 LayoutInflater inflater = LayoutInflater.from(provider).cloneInContext(provider); inflater.setFilter(latest);
                 // XML only: do not apply actions or create another collection subscription.
