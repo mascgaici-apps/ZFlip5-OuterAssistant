@@ -2,6 +2,7 @@ package com.mascgaici.outerassistant;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.PixelFormat;
@@ -34,9 +35,25 @@ public final class AssistantService extends AccessibilityService implements Disp
             case 4:s.performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS);break;
         }
     }
-    @Override protected void onServiceConnected(){super.onServiceConnected();instance=this;displays=getSystemService(DisplayManager.class);displays.registerDisplayListener(this,MAIN);scheduleReconcile();}
+    @Override protected void onServiceConnected(){
+        super.onServiceConnected();
+        if(displays!=null)try{displays.unregisterDisplayListener(this);}catch(RuntimeException ignored){}
+        removeBar();
+        instance=this;
+        displays=getSystemService(DisplayManager.class);
+        if(displays!=null)displays.registerDisplayListener(this,MAIN);
+        scheduleReconcile();
+    }
     @Override public void onAccessibilityEvent(AccessibilityEvent e){}
-    @Override public void onInterrupt(){}
+    @Override public void onInterrupt(){scheduleReconcile();}
+    @Override public boolean onUnbind(Intent intent){
+        MAIN.removeCallbacks(reconcileTask);
+        if(displays!=null)try{displays.unregisterDisplayListener(this);}catch(RuntimeException ignored){}
+        removeBar();
+        if(instance==this)instance=null;
+        displays=null;
+        return super.onUnbind(intent);
+    }
     @Override public void onDisplayAdded(int id){scheduleReconcile();}
     @Override public void onDisplayRemoved(int id){scheduleReconcile();}
     @Override public void onDisplayChanged(int id){scheduleReconcile();}
