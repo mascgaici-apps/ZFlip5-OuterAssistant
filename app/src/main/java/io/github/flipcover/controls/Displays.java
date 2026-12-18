@@ -30,10 +30,17 @@ public final class Displays {
         List<Display> candidates = new ArrayList<>();
         List<Integer> scores = new ArrayList<>();
         for (Display display : all(context)) {
-            if (display.getDisplayId() == 0 || !display.isValid() || (display.getFlags() & Display.FLAG_PRIVATE) != 0) continue;
+            if (display.getDisplayId() == 0 || !display.isValid()) continue;
+            // The SM-F731N special cover panel can be exposed by Samsung as FLAG_PRIVATE.
+            // Permit only its known outer-panel identity/physical mode; keep excluding
+            // unrelated private virtual displays on every other device.
+            Point mode = SafeAreaManager.physicalSize(display);
+            boolean privateCover = (display.getFlags() & Display.FLAG_PRIVATE) != 0
+                    && allowPrivateCoverDisplay(android.os.Build.MANUFACTURER,
+                    android.os.Build.MODEL, display.getDisplayId(), mode.x, mode.y);
+            if ((display.getFlags() & Display.FLAG_PRIVATE) != 0 && !privateCover) continue;
             // Samsung may double getRealSize() inside a compatibility-scaled Activity.
             // Identify hardware by its physical mode, never by an app's adjusted geometry.
-            Point mode = SafeAreaManager.physicalSize(display);
             if (!coverSize(mode.x, mode.y)) continue;
             String name = display.getName().toLowerCase(java.util.Locale.ROOT);
             candidates.add(display);
@@ -43,6 +50,12 @@ public final class Displays {
         for (int i = 0; i < scores.size(); i++) values[i] = scores.get(i);
         int winner = uniqueBestIndex(values);
         return winner < 0 ? null : candidates.get(winner);
+    }
+    static boolean allowPrivateCoverDisplay(String manufacturer, String model, int displayId,
+                                            int width, int height) {
+        return manufacturer != null && manufacturer.equalsIgnoreCase("samsung")
+                && model != null && model.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
+                && displayId == 1 && coverSize(width, height);
     }
     static int selectionScore(String displayName, boolean hasCutout) {
         String name = displayName == null ? "" : displayName.toLowerCase(java.util.Locale.ROOT);
