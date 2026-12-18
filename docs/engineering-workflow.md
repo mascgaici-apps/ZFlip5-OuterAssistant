@@ -14,7 +14,7 @@
 
 ## 自动检查与 Pages
 
-[CI 工作流](../.github/workflows/ci.yml) 在 main/版本标签推送和手动运行时执行：
+[CI 工作流](../.github/workflows/android.yml) 在 main/版本标签推送和手动运行时执行：
 
 - Windows、macOS、Linux：仓库规则、当前文档链接、网页自包含资源、脚本语法和工程工具测试。
 - Linux：按 Gradle 配置安装 SDK；无签名密钥执行 debug/release 单元测试、Lint 和相关编译，不产生安装包。
