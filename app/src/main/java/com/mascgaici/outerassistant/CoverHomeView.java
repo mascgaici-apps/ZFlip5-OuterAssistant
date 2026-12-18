@@ -90,7 +90,7 @@ final class CoverHomeView extends View {
         }
         p.setTextAlign(Paint.Align.CENTER);p.setColor(0xff8993a4);p.setTextSize(Math.max(8f,w*.012f));
         int pages=Math.max(1,(apps.size()+PAGE_SIZE-1)/PAGE_SIZE);
-        float dotY=h*.925f;
+        float dotY=h*.885f;
         for(int i=0;i<pages;i++){
             float x=w/2f+(i-(pages-1)/2f)*Math.max(12f,w*.016f);
             p.setColor(i==page?Color.WHITE:0xff566071);c.drawCircle(x,dotY,i==page?Math.max(3f,w*.005f):Math.max(2f,w*.003f),p);
