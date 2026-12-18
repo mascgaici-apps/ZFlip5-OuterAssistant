@@ -671,7 +671,7 @@ public final class MainActivity extends Activity {
         begin("外屏系统 DPI", "cover_density");
         Display target = Displays.selected(this, prefs);
         if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER) || android.os.Build.MODEL == null
-                || !Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
+                || !android.os.Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
                 || target == null || target.getDisplayId() != 1) {
             note("此功能仅适用于 Samsung SM-F731 系列，并且必须确认 Display 1 是当前目标外屏。当前设备或外屏选择不符合条件，未开放系统 DPI 修改。");
             related("目标外屏", "display"); related("权限中心", "permissions"); return;
