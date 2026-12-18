@@ -43,7 +43,7 @@ final class CoverHomeView extends View {
         PackageManager pm=getContext().getPackageManager();Intent q=new Intent(Intent.ACTION_MAIN,null);q.addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> found=pm.queryIntentActivities(q,0);Set<String> seen=new HashSet<>();
         for(ResolveInfo ri:found){String pkg=ri.activityInfo==null?null:ri.activityInfo.packageName;
-            if(pkg==null||pkg.equals(getContext().getPackageName())||!seen.add(pkg))continue;
+            if(pkg==null||!seen.add(pkg))continue;
             try{apps.add(new AppEntry(pkg,ri.loadLabel(pm).toString(),ri.loadIcon(pm)));}catch(RuntimeException ignored){}
         }
         Collections.sort(apps,Comparator.comparing(a->a.label.toLowerCase(Locale.ROOT)));
