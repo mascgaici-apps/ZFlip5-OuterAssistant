@@ -1,5 +1,8 @@
 pluginManagement {
-    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    // Resolve Kotlin plugin markers directly from the Plugin Portal before
+    // consulting Android/Maven repositories. AGP itself remains available
+    // from Google's Maven repository.
+    repositories { gradlePluginPortal(); google(); mavenCentral() }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
