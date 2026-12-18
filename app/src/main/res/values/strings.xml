@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Z Flip5 外屏助手</string>
+    <string name="accessibility_description">用于在 Galaxy Z Flip5 外屏缺口附近显示快捷按钮，并执行用户主动点击的系统快捷操作。</string>
+</resources>
