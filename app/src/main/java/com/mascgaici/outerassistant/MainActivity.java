@@ -2,6 +2,8 @@ package com.mascgaici.outerassistant;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -18,6 +20,8 @@ import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.Switch;
+import android.widget.ScrollView;
+import android.widget.Toast;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,7 +73,7 @@ public class MainActivity extends Activity {
         TextView validation=label("");validation.setTextColor(Color.rgb(255,120,120));panel.addView(validation);
         rebuildRows(rows,order,selected);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("快捷栏设置").setView(panel)
-            .setNeutralButton("导出外屏数据",(d,w)->shareDisplayDiagnostics())
+            .setNeutralButton("检测报告",(d,w)->showDisplayDiagnostics())
             .setNegativeButton("取消",null).setPositiveButton("保存",null).create();
         dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             int chosen=0;for(boolean b:selected)if(b)chosen++;
@@ -90,6 +94,29 @@ public class MainActivity extends Activity {
             Button down=new Button(this);down.setText("↓");down.setMinWidth(dp(42));down.setOnClickListener(v->{if(at<4){int t=order[at+1];order[at+1]=order[at];order[at]=t;rebuildRows(rows,order,selected);}});row.addView(down);
             rows.addView(row);
         }
+    }
+    private void showDisplayDiagnostics(){
+        String report=DisplayDiagnostics.collect(this);
+        TextView content=new TextView(this);
+        content.setText(report);
+        content.setTextColor(Color.WHITE);
+        content.setTextSize(11);
+        content.setTypeface(Typeface.MONOSPACE);
+        content.setTextIsSelectable(true);
+        content.setPadding(dp(14),dp(12),dp(14),dp(12));
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
+        new AlertDialog.Builder(this).setTitle("外屏检测报告")
+            .setView(scroll)
+            .setPositiveButton("复制完整报告",(d,w)->{
+                ClipboardManager clipboard=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                if(clipboard!=null){
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Z Flip5 外屏检测报告",report));
+                    Toast.makeText(this,"检测报告已复制，可以粘贴发送给我。",Toast.LENGTH_LONG).show();
+                }
+            })
+            .setNegativeButton("关闭",null).show();
     }
     private void shareDisplayDiagnostics(){
         String report=DisplayDiagnostics.collect(this);
