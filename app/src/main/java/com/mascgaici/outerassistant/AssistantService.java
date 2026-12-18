@@ -106,8 +106,10 @@ public final class AssistantService extends AccessibilityService implements Disp
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.LEFT;
         lp.x = x; lp.y = y;
-        if (Build.VERSION.SDK_INT >= 30) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        lp.setFitInsetsTypes(0);
+        if (Build.VERSION.SDK_INT >= 30) {
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            lp.setFitInsetsTypes(0);
+        }
         lp.setTitle("Z Flip5 外屏助手快捷栏");
         try { windows.addView(bar, lp); geometrySignature = signature; }
         catch (RuntimeException error) { bar = null; geometrySignature = ""; }
