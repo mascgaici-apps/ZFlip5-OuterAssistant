@@ -1,17 +1,21 @@
 # ZFlip5-OuterAssistant
 
-A clean Android project for a Samsung Galaxy Z Flip5 cover-display assistant.
+A dedicated Android assistant for the Samsung Galaxy Z Flip5 cover display.
 
-## First milestone
-- A single on/off switch in the app.
-- User-authorized overlay foreground service.
-- Discover a secondary cover display instead of hard-coding a display ID.
-- Read `DisplayCutout` insets and position a minimal black capsule with white line icons at the detected cutout.
-- Re-evaluate display geometry when Android reports display changes/rotation.
+## Current milestone
 
-Target test device: Galaxy Z Flip5 (SM-F7310 / SM-F731N), cover display around 748x720. Device-specific behavior must be verified on hardware; Android/OEM overlay and cutout-inset dispatch varies by build.
+- One switch in the app to enable/disable the assistant.
+- The switch guides the user to enable the app's Accessibility Service when needed.
+- The service uses an accessibility overlay (not the ordinary application overlay permission).
+- It identifies the square-ish secondary cover display and reads the display cutout bounds.
+- The black capsule with white line icons is placed in the free lane next to the physical cutout.
+- Display changes/rotation trigger geometry recalculation.
+- Five initial actions: Back, Home, Recents, Notifications, Quick Settings.
+
+The toolbar is deliberately a compact touch target. No extra settings are exposed on the first screen.
 
 ## Build
-Use Android Gradle Plugin 8.7.3, JDK 17, compile SDK 35.
 
-The first CI build is a debug APK. It is not a signed release/update package.
+Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17, compile SDK 35.
+
+GitHub Actions produces a debug APK artifact. Hardware behavior still requires validation on a real Galaxy Z Flip5; no emulator result can prove Samsung's cutout geometry or touch feel.
