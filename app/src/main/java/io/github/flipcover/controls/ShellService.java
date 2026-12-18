@@ -36,6 +36,9 @@ public final class ShellService extends IShellService.Stub {
                 case "rotation_auto" -> rotation(displayId, 0, true);
                 case "rotation_read", "rotation_restore" -> calibrationRotation(displayId, operation.equals("rotation_restore"), component);
                 case "brightness", "brightness_read" -> brightness(displayId, value, operation.equals("brightness"));
+                case "cover_density_read" -> coverDensity(displayId, "read", 0, "");
+                case "cover_density_set" -> coverDensity(displayId, "set", value, "");
+                case "cover_density_restore" -> coverDensity(displayId, "restore", 0, component);
                 case "states" -> states(displayId);
                 case "system_controls" -> systemControls(value);
                 case "location" -> location(displayId, value);
@@ -297,6 +300,30 @@ public final class ShellService extends IShellService.Stub {
         if (power.ok()) report.append(PowerDiagnostics.system(power.text));
         else report.append("电源服务省电状态：读取失败（退出码 ").append(power.code).append("）\n");
         return reply(true, "只读检测完成", report.toString());
+    }
+    private String coverDensity(int display, String action, int density, String restore) throws Exception {
+        if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)
+                || android.os.Build.MODEL == null
+                || !android.os.Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
+                || display != 1) throw new SecurityException("仅允许在 SM-F731 系列的外屏 Display 1 操作");
+        android.view.Display target = ownerContext.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(display);
+        if (target == null || !target.isValid()) throw new IllegalStateException("外屏 Display 1 不可用");
+        if (action.equals("set") && (density < 120 || density > 600)) throw new IllegalArgumentException("DPI 必须在 120–600 之间");
+        if (action.equals("restore") && !(restore.equals("reset") || restore.matches("override:[0-9]{3}"))) throw new IllegalArgumentException("恢复点无效");
+        Output before = run("wm", "density", "-d", String.valueOf(display));
+        if (!before.ok() || !before.text.contains("Physical density:")) return reply(false, "读取外屏 DPI 失败", before.text);
+        if (action.equals("read")) return reply(true, "已读取外屏系统 DPI", before.text);
+        Output write;
+        if (action.equals("set")) write = run("wm", "density", String.valueOf(density), "-d", String.valueOf(display));
+        else if (restore.equals("reset")) write = run("wm", "density", "reset", "-d", String.valueOf(display));
+        else write = run("wm", "density", restore.substring("override:".length()), "-d", String.valueOf(display));
+        if (!write.ok()) return reply(false, action.equals("set") ? "系统拒绝修改外屏 DPI" : "恢复外屏 DPI 失败", write.text);
+        Output after = run("wm", "density", "-d", String.valueOf(display));
+        if (!after.ok() || !after.text.contains("Physical density:")) return reply(false, "命令已提交，但无法重新读取确认", write.text + "\\n" + after.text);
+        java.util.regex.Matcher expected = java.util.regex.Pattern.compile("Override density: ([0-9]+)").matcher(after.text);
+        boolean verified = action.equals("set") ? expected.find() && Integer.parseInt(expected.group(1)) == density
+                : restore.equals("reset") ? !expected.find() : expected.find() && Integer.parseInt(expected.group(1)) == Integer.parseInt(restore.substring("override:".length()));
+        return reply(verified, verified ? action.equals("set") ? "外屏系统 DPI 已修改并确认" : "外屏原始 DPI 状态已恢复并确认" : "系统命令已执行，但 DPI 校验未通过", before.text + "\\n操作结果：\\n" + write.text + "\\n修改后：\\n" + after.text);
     }
     private static void secondary(int id) { if (id <= 0) throw new IllegalArgumentException("A secondary display is required"); }
     private record Output(int code, String text) { boolean ok() { return code == 0 && !text.contains("Exception") && !text.contains("Error:"); } }
