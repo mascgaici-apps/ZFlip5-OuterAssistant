@@ -27,6 +27,16 @@ public final class Displays {
             Display display = manager.getDisplay(prefs.displayId());
             return display != null && display.isValid() ? display : null;
         }
+        // On the SM-F731 family, display 1 is the documented cover-panel slot.
+        // Prefer it before generic scoring so a second candidate with the same
+        // name/cutout score cannot make the real cover disappear from auto-selection.
+        Display samsungCover = manager.getDisplay(1);
+        if (isPreferredSamsungCover(android.os.Build.MANUFACTURER, android.os.Build.MODEL,
+                samsungCover != null && samsungCover.isValid(),
+                samsungCover == null ? 0 : SafeAreaManager.physicalSize(samsungCover).x,
+                samsungCover == null ? 0 : SafeAreaManager.physicalSize(samsungCover).y)) {
+            return samsungCover;
+        }
         List<Display> candidates = new ArrayList<>();
         List<Integer> scores = new ArrayList<>();
         for (Display display : all(context)) {
@@ -50,6 +60,12 @@ public final class Displays {
         for (int i = 0; i < scores.size(); i++) values[i] = scores.get(i);
         int winner = uniqueBestIndex(values);
         return winner < 0 ? null : candidates.get(winner);
+    }
+    static boolean isPreferredSamsungCover(String manufacturer, String model, boolean valid,
+                                            int width, int height) {
+        return valid && manufacturer != null && manufacturer.equalsIgnoreCase("samsung")
+                && model != null && model.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
+                && coverSize(width, height);
     }
     static boolean allowPrivateCoverDisplay(String manufacturer, String model, int displayId,
                                             int width, int height) {
