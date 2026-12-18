@@ -6,7 +6,7 @@ import android.view.Display;
 
 /** App-local density correction for the unusually low-density SM-F731 cover panel. */
 final class CoverDisplayContext {
-    static final int ADAPTED_DENSITY_DPI = 320;
+    static final int ADAPTED_DENSITY_DPI = 340;
     private CoverDisplayContext() { }
 
     static int targetDensityDpi(String manufacturer, String model, int displayId,
