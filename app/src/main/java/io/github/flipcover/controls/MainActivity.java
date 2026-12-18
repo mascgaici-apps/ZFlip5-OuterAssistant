@@ -683,7 +683,7 @@ public final class MainActivity extends Activity {
         LinearLayout controls = group("cover-density-controls");
         SettingsUi.section(controls, "设置目标 DPI");
         EditText value = new EditText(this); value.setTag("cover-density-value"); value.setSingleLine(true); value.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); value.setText("340"); value.setSelectAllOnFocus(true);
-        value.setHint("输入 120–600"); value.setTextColor(SettingsUi.TEXT); value.setHintTextColor(SettingsUi.MUTED);
+        value.setHint("输入 72–600"); value.setTextColor(SettingsUi.TEXT); value.setHintTextColor(SettingsUi.MUTED);
         value.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
         controls.addView(value, new LinearLayout.LayoutParams(-1, Ui.dp(this, 54)));
         LinearLayout presets = SettingsUi.row(this); presets.setGravity(Gravity.CENTER);
@@ -712,7 +712,7 @@ public final class MainActivity extends Activity {
         actions.addView(SettingsUi.settingRow(this, 0, "应用新的系统 DPI", "保存首次修改前的恢复点，然后修改并验证", () -> {
             String raw = value.getText().toString().trim(); int dpi;
             try { dpi = Integer.parseInt(raw); } catch (NumberFormatException error) { toast("请输入有效 DPI 数值"); return; }
-            if (dpi < 120 || dpi > 600) { toast("DPI 范围为 120–600"); return; }
+            if (dpi < 72 || dpi > 600) { toast("DPI 范围为 72–600"); return; }
             confirm("修改外屏系统 DPI？", "将只修改 Display 1。首次修改前会保存当前覆盖状态，之后可以恢复。修改期间外屏界面可能短暂重排。", "应用 " + dpi + " DPI", () ->
                 CoverApp.bridge(this).run("cover_density_read", 1, 0, "", before -> {
                     if (!before.ok) { toast("无法读取原始 DPI，已取消修改：" + before.message); return; }
