@@ -1,5 +1,8 @@
 plugins { id 'com.android.application' }
 
+def releaseKeyPath = System.getenv('ANDROID_KEYSTORE_PATH')
+def releaseKeyConfigured = releaseKeyPath != null && !releaseKeyPath.isEmpty()
+
 android {
     namespace 'com.mascgaici.outerassistant'
     compileSdk 35
@@ -11,18 +14,20 @@ android {
         versionName '0.2.1'
     }
     signingConfigs {
-        release {
-            def ksPath = System.getenv('ANDROID_KEYSTORE_PATH')
-            if (ksPath == null || ksPath.isEmpty()) throw new GradleException('Persistent release signing key is not configured')
-            storeFile file(ksPath)
-            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
-            keyAlias System.getenv('ANDROID_KEY_ALIAS')
-            keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+        if (releaseKeyConfigured) {
+            release {
+                storeFile file(releaseKeyPath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (releaseKeyConfigured) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
         }
     }
