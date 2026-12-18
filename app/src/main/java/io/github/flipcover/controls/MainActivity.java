@@ -169,6 +169,7 @@ public final class MainActivity extends Activity {
             case "library" -> library(category, false);
             case "permissions" -> permissions();
             case "display" -> chooseDisplay();
+            case "cover_density" -> coverDensitySettings();
             case "about" -> about();
             case "calibrate" -> calibrate();
             case "apps" -> library("apps", true);
@@ -247,6 +248,7 @@ public final class MainActivity extends Activity {
             new Setting("应用与小组件", "orientations", R.drawable.ic_ms_screen_rotation, "应用方向", "旋转 横屏 竖屏 记忆", () -> prefs.rotationRules().length() + " 个应用规则"),
             new Setting("应用与小组件", "display_sizes", R.drawable.ic_ms_tune, getString(R.string.display_size_title), "DPI dpi 大小 缩放 简单 高级 外屏", () -> getString(R.string.display_size_count, prefs.displaySizeCount())),
             new Setting("设备与权限", "display", R.drawable.ic_ms_phone_android, "目标外屏", "显示器 选择 屏幕", this::displaySummary),
+            new Setting("设备与权限", "cover_density", R.drawable.ic_ms_display_settings, "外屏系统 DPI", "DPI 密度 像素大小 107 340 系统密度 强制修改 恢复", () -> "系统级调整 · Shizuku"),
             new Setting("设备与权限", "calibrate", R.drawable.ic_ms_display_settings, "屏幕适配", "缺口 角落 长度 厚度 校准", () -> prefs.data.getBoolean("auto_placement", true) ? "根据系统缺口定位" : "手动校准"),
             new Setting("设备与权限", "input_devices", R.drawable.ic_input_devices, "鼠标与触控板", "外接设备 蓝牙 输入 指针 方向 灵敏度", () -> CoverApp.inputs(this).enabled() ? "设备规则已开启" : "系统指针操作"),
             new Setting("设备与权限", "permissions", R.drawable.ic_ms_shield, "权限中心", "授权 无障碍 Shizuku 通知 电话 手电筒", () -> CoverService.instance == null ? "无障碍未连接" : "无障碍已连接"),
@@ -665,6 +667,85 @@ public final class MainActivity extends Activity {
         if (route.equals("permissions")) for (Runnable update : List.copyOf(statusUpdates)) update.run();
     }
     private String displaySummary() { Display display = Displays.selected(this, prefs); return display == null ? "尚未选择可用外屏" : display.getName() + (display.getState() == Display.STATE_ON ? " · 已亮起" : " · 未亮起"); }
+    private void coverDensitySettings() {
+        begin("外屏系统 DPI", "cover_density");
+        Display target = Displays.selected(this, prefs);
+        if (!"samsung".equalsIgnoreCase(Build.MANUFACTURER) || Build.MODEL == null
+                || !Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
+                || target == null || target.getDisplayId() != 1) {
+            note("此功能仅适用于 Samsung SM-F731 系列，并且必须确认 Display 1 是当前目标外屏。当前设备或外屏选择不符合条件，未开放系统 DPI 修改。");
+            related("目标外屏", "display"); related("权限中心", "permissions"); return;
+        }
+        note("这是系统级修改：只针对外屏 Display 1，可能影响外屏桌面、系统卡片和其他应用。需要先启动 Shizuku 并授予本应用权限；不需要 Root。");
+        LinearLayout current = group("cover-density-current");
+        TextView status = SettingsUi.text(this, "正在读取外屏系统 DPI…", 15, SettingsUi.MUTED);
+        status.setTag("cover-density-status"); status.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12)); current.addView(status);
+        LinearLayout controls = group("cover-density-controls");
+        SettingsUi.section(controls, "设置目标 DPI");
+        EditText value = new EditText(this); value.setTag("cover-density-value"); value.setSingleLine(true); value.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); value.setText("340"); value.setSelectAllOnFocus(true);
+        value.setHint("输入 120–600"); value.setTextColor(SettingsUi.TEXT); value.setHintTextColor(SettingsUi.MUTED);
+        value.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        controls.addView(value, new LinearLayout.LayoutParams(-1, Ui.dp(this, 54)));
+        LinearLayout presets = SettingsUi.row(this); presets.setGravity(Gravity.CENTER);
+        for (int dpi : new int[]{280, 300, 320, 340, 360, 380, 400}) {
+            Button preset = SettingsUi.button(this, String.valueOf(dpi), () -> value.setText(String.valueOf(dpi)));
+            preset.setTextSize(12); preset.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1); lp.setMargins(Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 2), Ui.dp(this, 4)); presets.addView(preset, lp);
+        }
+        controls.addView(presets);
+        note("建议先从 320 或 340 开始。DPI 越高，系统逻辑界面通常越紧凑；数值越低，界面元素通常越大。修改后请观察外屏桌面、快捷栏和常用应用。");
+        LinearLayout actions = group("cover-density-actions");
+        Runnable read = () -> CoverApp.bridge(this).run("cover_density_read", 1, 0, "", result -> {
+            if (isDestroyed() || !route.equals("cover_density")) return;
+            if (result.ok) {
+                String physical = densityMatch(result.output, "Physical density");
+                String override = densityMatch(result.output, "Override density");
+                status.setText("物理 DPI：" + (physical.isEmpty() ? "未知" : physical)
+                        + "\\n当前系统覆盖：" + (override.isEmpty() ? "无（使用物理值）" : override)
+                        + "\\n当前生效 DPI：" + (override.isEmpty() ? physical : override)
+                        + "\\n目标显示器：Display 1");
+                status.setTextColor(SettingsUi.TEXT);
+            } else status.setText("读取失败：" + result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
+        });
+        actions.addView(SettingsUi.settingRow(this, 0, "重新读取当前 DPI", "只读检测，不改变系统设置", read));
+        actions.addView(SettingsUi.settingRow(this, 0, "应用新的系统 DPI", "保存首次修改前的恢复点，然后修改并验证", () -> {
+            String raw = value.getText().toString().trim(); int dpi;
+            try { dpi = Integer.parseInt(raw); } catch (NumberFormatException error) { toast("请输入有效 DPI 数值"); return; }
+            if (dpi < 120 || dpi > 600) { toast("DPI 范围为 120–600"); return; }
+            confirm("修改外屏系统 DPI？", "将只修改 Display 1。首次修改前会保存当前覆盖状态，之后可以恢复。修改期间外屏界面可能短暂重排。", "应用 " + dpi + " DPI", () ->
+                CoverApp.bridge(this).run("cover_density_read", 1, 0, "", before -> {
+                    if (!before.ok) { toast("无法读取原始 DPI，已取消修改：" + before.message); return; }
+                    if (!prefs.data.getBoolean("cover_density_restore_point_saved", false)) {
+                        String override = densityMatch(before.output, "Override density");
+                        prefs.data.edit().putString("cover_density_restore_point", override.isEmpty() ? "reset" : "override:" + override).putBoolean("cover_density_restore_point_saved", true).apply();
+                    }
+                    CoverApp.bridge(this).run("cover_density_set", 1, dpi, "", result -> {
+                        if (isDestroyed()) return;
+                        toast(result.message);
+                        status.setText(result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
+                        status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                        if (result.ok) main.postDelayed(read, 700);
+                    });
+                }));
+        }));
+        String restorePoint = prefs.data.getString("cover_density_restore_point", "");
+        View restore = SettingsUi.settingRow(this, 0, "恢复首次修改前的 DPI", restorePoint.isEmpty() ? "尚未保存恢复点" : restorePoint.equals("reset") ? "原先没有系统覆盖值，将恢复设备物理 DPI" : "原先覆盖值：" + restorePoint.substring("override:".length()) + " DPI", () -> confirm("恢复外屏原始 DPI？", "将恢复本功能第一次修改前记录的系统状态，不会改动内屏。", "恢复原值", () ->
+            CoverApp.bridge(this).run("cover_density_restore", 1, 0, restorePoint, result -> {
+                if (isDestroyed()) return;
+                toast(result.message);
+                status.setText(result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
+                status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                if (result.ok) main.postDelayed(read, 700);
+            })));
+        restore.setEnabled(!restorePoint.isEmpty()); actions.addView(restore);
+        note("恢复点会一直保留，直到你清除应用数据；反复调整 DPI 不会覆盖首次保存的原始状态。恢复失败时不要连续尝试不同命令，先复制问题诊断结果。");
+        related("权限中心（Shizuku）", "permissions"); related("问题诊断", "diagnostics");
+        read.run();
+    }
+    private static String densityMatch(String output, String label) {
+        java.util.regex.Matcher match = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(label) + ":\\\\s*([0-9]+)").matcher(output == null ? "" : output);
+        return match.find() ? match.group(1) : "";
+    }
     private void chooseDisplay() {
         begin("目标外屏", "display"); LinearLayout group = group("display-options");
         group.addView(SettingsUi.valueRow(this, "自动识别外屏", prefs.displayId() == -1 ? "已选择" : "只识别可靠的副屏", () -> { prefs.data.edit().putInt("display", -1).apply(); chooseDisplay(); }));
