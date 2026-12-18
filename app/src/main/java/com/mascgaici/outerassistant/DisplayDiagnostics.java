@@ -40,7 +40,7 @@ final class DisplayDiagnostics {
                     .append(" scaledDensity=").append(dc.getResources().getDisplayMetrics().scaledDensity).append('\n');
                 if(Build.VERSION.SDK_INT>=30){
                     WindowManager wm=dc.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,null).getSystemService(WindowManager.class);
-                    WindowManager.MaximumWindowMetrics metrics=wm.getMaximumWindowMetrics();
+                    android.view.WindowMetrics metrics=wm.getMaximumWindowMetrics();
                     Rect bounds=metrics.getBounds();
                     out.append("maxWindowBounds=").append(bounds.flattenToString()).append('\n');
                     WindowInsets wi=metrics.getWindowInsets();
