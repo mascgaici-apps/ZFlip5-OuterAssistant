@@ -10,12 +10,16 @@ import android.view.View;
 
 public final class NotchBarView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int count;
+    private final float preferredIconSize;
     private int pressedIndex = -1;
     private int downIndex = -1;
-    private static final int COUNT = 5;
 
     public NotchBarView(Context context) {
         super(context);
+        AssistantPrefs prefs = new AssistantPrefs(context);
+        count = prefs.buttonCount();
+        preferredIconSize = prefs.iconSizeDp() * getResources().getDisplayMetrics().density;
         setLayerType(View.LAYER_TYPE_HARDWARE, null);
         setClickable(true);
         setFocusable(false);
@@ -27,9 +31,9 @@ public final class NotchBarView extends View {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.BLACK);
         canvas.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, paint);
-        float cell = w / COUNT;
-        float size = Math.min(h * .30f, cell * .22f);
-        for (int i = 0; i < COUNT; i++) {
+        float cell = w / count;
+        float size = Math.min(preferredIconSize, Math.min(h * .40f, cell * .30f));
+        for (int i = 0; i < count; i++) {
             float cx = cell * (i + .5f), cy = h / 2f;
             if (i == pressedIndex) {
                 paint.setColor(0x28FFFFFF);
@@ -42,7 +46,7 @@ public final class NotchBarView extends View {
     private void drawIcon(Canvas canvas, float x, float y, float s, int index) {
         paint.setColor(Color.WHITE);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1.7f, s * .12f));
+        paint.setStrokeWidth(Math.max(1.8f, s * .105f));
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
         Path p = new Path();
@@ -74,7 +78,7 @@ public final class NotchBarView extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        float cell = getWidth() / (float)COUNT;
+        float cell = getWidth() / (float)count;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downIndex = clamp((int)(event.getX() / cell));
@@ -92,6 +96,6 @@ public final class NotchBarView extends View {
             default: return true;
         }
     }
-    private int clamp(int value) { return Math.max(0, Math.min(COUNT - 1, value)); }
+    private int clamp(int value) { return Math.max(0, Math.min(count - 1, value)); }
     @Override public boolean performClick() { super.performClick(); return true; }
 }
