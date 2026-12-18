@@ -729,7 +729,7 @@ public final class MainActivity extends Activity {
                         toast(result.message);
                         status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                         status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                        if (result.ok) { prefs.data.edit().putBoolean("cover_density_system_override_active", true).apply(); main.postDelayed(read, 700); }
+                        if (result.ok) { prefs.data.edit().putBoolean("cover_density_system_override_active", true).apply(); if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
                     });
                 }));
         }));
@@ -743,7 +743,7 @@ public final class MainActivity extends Activity {
                     toast(result.message);
                     status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                     status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                    if (result.ok) { prefs.data.edit().putBoolean("cover_density_system_override_active", !savedPoint.equals("reset")).apply(); main.postDelayed(read, 700); }
+                    if (result.ok) { prefs.data.edit().putBoolean("cover_density_system_override_active", !savedPoint.equals("reset")).apply(); if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
                 }));
         });
         restore.setEnabled(!restorePoint.isEmpty()); restoreRow[0] = restore; actions.addView(restore);
