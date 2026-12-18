@@ -189,6 +189,14 @@ public final class CoverService extends AccessibilityService implements DisplayM
     DockGeometry.Placement safeAreaDock() { return dockPlacement; }
     void refreshSafeArea() { reconcile(true); }
     private final Runnable updateDisplay = () -> reconcile(false);
+    private int badTokenRetryCount;
+    private String lastMountStage = "尚未开始", lastMountFailure = "";
+    private final Runnable retryBadTokenMount = () -> {
+        if (instance != this || prefs == null || !prefs.enabled()) return;
+        Display target = Displays.selected(this, prefs);
+        if (target == null || target.getState() != Display.STATE_ON || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
+        reconcile(true);
+    };
     private final Runnable settledDisplay = () -> { returningToClock = false; reconcile(false); };
     private String lastScreenEvent = "尚未收到";
     private String lastLauncherRecovery = "尚未收到";
@@ -584,6 +592,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             Display selected = Displays.selected(this, prefs);
             boolean locked = getSystemService(KeyguardManager.class).isKeyguardLocked();
             if (!prefs.enabled() || selected == null || locked || selected.getState() != Display.STATE_ON) {
+                main.removeCallbacks(retryBadTokenMount); badTokenRetryCount = 0;
                 appLaunchGeneration++;
                 dockVisibility.reset();
                 resetStatusApplication();
@@ -591,6 +600,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 setStatus(!prefs.enabled() ? "快捷栏已暂停" : selected == null ? "未检测到外屏，请手动选择" : locked ? "系统报告锁屏，快捷栏已隐藏" : "外屏未亮起，快捷栏已隐藏（状态 " + selected.getState() + "）");
                 return;
             }
+            lastMountStage = "读取外屏窗口度量";
             Point size = SafeAreaManager.rawDisplaySize(selected);
             int rotation = SafeAreaManager.rotation(selected);
             if (display == null || display.getDisplayId() != selected.getDisplayId()) { resetStatusApplication(); dockVisibility.reset(); windowPackages.clear(); launcherHostFocused = false; keyboardVisible = null; }
@@ -622,23 +632,46 @@ public final class CoverService extends AccessibilityService implements DisplayM
             boolean firstDockPresentation = dock == null || dock.compact() || launcherEntryPending || launcherForegroundPending;
             removeWindows(true);
             display = selected;
+            lastMountStage = "创建外屏专用窗口上下文";
             screenContext = context.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null);
             windows = screenContext.getSystemService(WindowManager.class);
+            lastMountStage = "计算外屏窗口布局";
             DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets);
-            ensurePanelHost(); ensureHubHosts(); addDock(firstDockPresentation); syncEdgeGestureOverlays(selected, size);
-            if (prefs.statusEnabled()) { statusBar = new StatusBarView(screenContext, prefs); syncCardStatus(); windows.addView(statusBar, statusParameters()); }
+            lastMountStage = "挂载面板与应用中心宿主";
+            ensurePanelHost(); ensureHubHosts();
+            lastMountStage = "挂载快捷栏窗口";
+            addDock(firstDockPresentation);
+            lastMountStage = "挂载外屏手势区域";
+            syncEdgeGestureOverlays(selected, size);
+            if (prefs.statusEnabled()) { lastMountStage = "挂载状态栏窗口"; statusBar = new StatusBarView(screenContext, prefs); syncCardStatus(); windows.addView(statusBar, statusParameters()); }
+            lastMountStage = "挂载双白条入口";
             panelEntry = new PanelEntryView(screenContext, prefs, panelEntryPlacement, chromeListener());
             windows.addView(panelEntry, panelEntryParameters());
+            lastMountStage = "同步安全区与快捷卡片";
             syncSafeAreaGuide();
             entryGeometryInputs = computedEntryGeometryInputs;
             scheduleEntryGeometryCapture();
             CoverApp.widgets(this).safeArea(selected, size.x, size.y, widgetArea);
             signature = nextSignature; displaySignature = nextDisplaySignature;
+            main.removeCallbacks(retryBadTokenMount); badTokenRetryCount = 0;
+            lastMountStage = "挂载完成"; lastMountFailure = "";
             observeForeground(null);
             resumeNativeCardUpdates();
             setStatus("快捷栏运行中 · 屏幕 " + selected.getDisplayId() + (placement.measured() ? " · 按缺口定位" : " · 位置需校准"));
             if (!reopen.isEmpty()) { showPanel(reopen); if (editorState != null) editControls(editorState); } else if (reopenHub) { showHub(expandedHub, reopenTasks); if (hub != null) { hub.restoreWorkspaceState(workspaceState); if (reopenTasks) { hub.showTasks(true); hub.selectTask(selectedTask); } } }
-        } catch (RuntimeException e) { removeWindows(); signature = ""; setStatus("外屏挂载失败：" + e.getClass().getSimpleName()); }
+        } catch (RuntimeException e) {
+            String stack = android.util.Log.getStackTraceString(e);
+            lastMountFailure = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()) + "\n" + stack;
+            if (lastMountFailure.length() > 1800) lastMountFailure = lastMountFailure.substring(0, 1800);
+            android.util.Log.e("CoverService", "Cover display mount failed at " + lastMountStage, e);
+            removeWindows(); signature = "";
+            setStatus("外屏挂载失败：" + e.getClass().getSimpleName() + " · " + lastMountStage);
+            if (e instanceof WindowManager.BadTokenException && badTokenRetryCount < 3) {
+                long[] delays = {350L, 900L, 1800L};
+                main.removeCallbacks(retryBadTokenMount);
+                main.postDelayed(retryBadTokenMount, delays[badTokenRetryCount++]);
+            }
+        }
     }
     private DockGeometry.Box resolveWindowGeometry(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets) {
         float density = screenContext.getResources().getDisplayMetrics().density;
@@ -1936,7 +1969,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
     String windowDiagnostics() {
         String entry = panelEntry != null && panelEntry.isAttachedToWindow() && panelEntryPlacement != null
             ? (panelEntryPlacement.vertical() ? "上条通知／下条控制中心" : "左条通知／右条控制中心") + " · " + (panelEntryPlacement.measured() ? "系统缺口" : "校准估计，需本机确认") + " · " + panelEntryPlacement.touch() : "未挂载";
-        return "系统导航边缘：" + navigationInsetPixels + "px\n导航避让：" + prefs.avoidNavigation() + "，额外内移 " + prefs.navigationGap() + "dp\n" + "快捷栏窗口：" + (dock == null ? "未创建" : dock.isAttachedToWindow() ? "已挂载" : "已脱离，等待恢复") + "\n双白条入口：" + entry + "\n显示模式：" + (dock != null && dock.compact() ? "快捷按钮已隐藏" : "快捷按钮") + "\n外屏键盘：" + (keyboardVisible == null ? "未知" : keyboardVisible ? "已检测到" : "未检测到") + "\n最近亮屏／解锁事件：" + lastScreenEvent + "\n最近应用中心恢复检查：" + lastLauncherRecovery + "\n";
+        return "窗口挂载诊断：阶段=" + lastMountStage + "，BadToken 自动重试=" + badTokenRetryCount + "/3\n最近挂载异常：" + (lastMountFailure.isEmpty() ? "无" : lastMountFailure) + "\n"
+            + "系统导航边缘：" + navigationInsetPixels + "px\n导航避让：" + prefs.avoidNavigation() + "，额外内移 " + prefs.navigationGap() + "dp\n" + "快捷栏窗口：" + (dock == null ? "未创建" : dock.isAttachedToWindow() ? "已挂载" : "已脱离，等待恢复") + "\n双白条入口：" + entry + "\n显示模式：" + (dock != null && dock.compact() ? "快捷按钮已隐藏" : "快捷按钮") + "\n外屏键盘：" + (keyboardVisible == null ? "未知" : keyboardVisible ? "已检测到" : "未检测到") + "\n最近亮屏／解锁事件：" + lastScreenEvent + "\n最近应用中心恢复检查：" + lastLauncherRecovery + "\n";
     }
     /** One sample after the requested window layout, never a frame loop or background poll. */
     private void scheduleEntryGeometryCapture() {
