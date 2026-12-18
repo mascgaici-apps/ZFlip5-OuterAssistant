@@ -13,7 +13,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".AssistantAccessibilityService"
+            android:name=".AssistantService"
             android:exported="true"
             android:label="Z Flip5 外屏助手"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
