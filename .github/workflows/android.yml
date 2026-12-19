@@ -2,7 +2,7 @@ name: Project checks, Pages and APK release
 
 on:
   push:
-    branches: [main, coveros-zflip5]
+    branches: [main, coveros-zflip5, zflip5-dedicated]
     tags: ['v*']
   workflow_dispatch:
 
