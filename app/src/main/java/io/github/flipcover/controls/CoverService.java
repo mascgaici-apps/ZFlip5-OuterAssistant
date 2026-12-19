@@ -247,6 +247,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener = (preferences, key) -> {
         if ("safe_area_rotation_restore".equals(key)) return;
+        if (key != null && key.startsWith("launcher_wallpaper_")) {
+            main.post(() -> { if (hub != null) hub.wallpaperPreferencesChanged(); });
+            return;
+        }
         if ("safe_area_guides".equals(key)) { main.post(this::syncSafeAreaGuide); return; }
         if ("rotation_reverse_landscape".equals(key)) { main.removeCallbacks(updateRotationLayout); main.post(updateRotationLayout); return; }
         if ("dock_auto_return_first_page".equals(key)) { main.post(() -> { if (dock != null) dock.scheduleAutoReturn(); }); return; }
