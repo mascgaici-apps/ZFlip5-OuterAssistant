@@ -768,6 +768,8 @@ public final class MainActivity extends Activity {
         note("分辨率设置修改的是系统逻辑尺寸，不会让外屏超过其物理像素。建议先保留设备原生 748x720；降低分辨率可能影响缺口避让、窗口坐标和触控映射。");
         LinearLayout displayActions = group("cover-size-actions");
         Runnable[] readDisplay = {null};
+        View[] restoreSizeRef = {null};
+        View[] restoreModeRef = {null};
         displayActions.addView(SettingsUi.settingRow(this, 0, "应用外屏分辨率", "只修改 Display 1，并在执行后重新读取验证", () -> {
             String requested = sizeValue.getText().toString().trim();
             if (!requested.matches("[0-9]{3,4}x[0-9]{3,4}")) { toast("请输入“宽x高”，例如 748x720"); return; }
@@ -777,6 +779,7 @@ public final class MainActivity extends Activity {
                     if (!prefs.data.getBoolean("cover_size_restore_point_saved", false)) {
                         String override = displayLineMatch(before.output, "Override size");
                         prefs.data.edit().putString("cover_size_restore_point", override.isEmpty() ? "reset" : "override:" + override).putBoolean("cover_size_restore_point_saved", true).apply();
+                        if (restoreSizeRef[0] != null) { restoreSizeRef[0].setEnabled(true); if (restoreSizeRef[0] instanceof SettingsUi.ValueRow row) row.value(override.isEmpty() ? "恢复设备原生逻辑尺寸" : "原覆盖值：" + override); }
                     }
                     CoverApp.bridge(this).run("cover_size_set", 1, 0, requested, result -> {
                         if (isDestroyed()) return;
@@ -798,7 +801,7 @@ public final class MainActivity extends Activity {
                     if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDisplay[0], 700); }
                 }));
         });
-        restoreSize.setEnabled(!sizeRestorePoint.isEmpty()); displayActions.addView(restoreSize);
+        restoreSize.setEnabled(!sizeRestorePoint.isEmpty()); restoreSizeRef[0] = restoreSize; displayActions.addView(restoreSize);
         SettingsUi.section(displayControls, "强制选择外屏刷新率／显示模式");
         EditText modeValue = new EditText(this); modeValue.setTag("cover-mode-value"); modeValue.setSingleLine(true);
         modeValue.setInputType(android.text.InputType.TYPE_CLASS_TEXT); modeValue.setText(""); modeValue.setHint("从支持模式中选择，例如 748x720@60.0");
@@ -819,6 +822,7 @@ public final class MainActivity extends Activity {
                     if (!prefs.data.getBoolean("cover_mode_restore_point_saved", false)) {
                         String saved = preferred.equals("null") ? "reset" : preferred;
                         prefs.data.edit().putString("cover_mode_restore_point", saved).putBoolean("cover_mode_restore_point_saved", true).apply();
+                        if (restoreModeRef[0] != null) { restoreModeRef[0].setEnabled(true); if (restoreModeRef[0] instanceof SettingsUi.ValueRow row) row.value(saved.equals("reset") ? "恢复系统自动管理" : "原偏好：" + saved); }
                     }
                     CoverApp.bridge(this).run("cover_mode_set", 1, 0, requested, result -> {
                         if (isDestroyed()) return;
@@ -840,7 +844,7 @@ public final class MainActivity extends Activity {
                     if (result.ok) main.postDelayed(readDisplay[0], 900);
                 }));
         });
-        restoreMode.setEnabled(!modeRestorePoint.isEmpty()); modeActions.addView(restoreMode);
+        restoreMode.setEnabled(!modeRestorePoint.isEmpty()); restoreModeRef[0] = restoreMode; modeActions.addView(restoreMode);
         readDisplay[0] = () -> CoverApp.bridge(this).run("cover_display_read", 1, 0, "", result -> {
             if (isDestroyed() || !route.equals("cover_density")) return;
             if (!result.ok) { displayStatus.setText("读取失败：" + result.message + (result.output.isEmpty() ? "" : "\\n" + result.output)); displayStatus.setTextColor(SettingsUi.DANGER); return; }
