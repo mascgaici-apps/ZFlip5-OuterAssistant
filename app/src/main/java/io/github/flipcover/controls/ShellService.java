@@ -340,15 +340,15 @@ public final class ShellService extends IShellService.Stub {
         if (parsed.find()) return parsed.group(1) + "x" + parsed.group(2);
         android.view.Display.Mode best = null;
         for (android.view.Display.Mode mode : target.getSupportedModes()) {
-            if (best == null || (long) mode.getPhysicalWidth() * mode.getPhysicalHeight() > (long) best.getPhysicalWidth() * best.getPhysicalHeight()) best = mode;
+            if (best == null || (long) SafeAreaManager.modePhysicalWidth(mode) * SafeAreaManager.modePhysicalHeight(mode) > (long) SafeAreaManager.modePhysicalWidth(best) * SafeAreaManager.modePhysicalHeight(best)) best = mode;
         }
         if (best == null) best = target.getMode();
-        return best == null ? "" : best.getPhysicalWidth() + "x" + best.getPhysicalHeight();
+        return best == null ? "" : SafeAreaManager.modePhysicalWidth(best) + "x" + SafeAreaManager.modePhysicalHeight(best);
     }
     private static String modeSummary(android.view.Display.Mode mode) {
         if (mode == null) return "";
         String fps = new java.math.BigDecimal((double) mode.getRefreshRate()).stripTrailingZeros().toPlainString();
-        return mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight() + "@" + fps;
+        return SafeAreaManager.modePhysicalWidth(mode) + "x" + SafeAreaManager.modePhysicalHeight(mode) + "@" + fps;
     }
     private static String normalizePreferredMode(String text) {
         if (text == null || text.toLowerCase(java.util.Locale.ROOT).contains("null")) return "null";
@@ -416,7 +416,7 @@ public final class ShellService extends IShellService.Stub {
         float fps = Float.parseFloat(parsed.group(3));
         android.view.Display.Mode supported = null;
         for (android.view.Display.Mode mode : target.getSupportedModes()) {
-            if (mode.getPhysicalWidth() == width && mode.getPhysicalHeight() == height && Math.abs(mode.getRefreshRate() - fps) < 0.01f) { supported = mode; break; }
+            if (SafeAreaManager.modePhysicalWidth(mode) == width && SafeAreaManager.modePhysicalHeight(mode) == height && Math.abs(mode.getRefreshRate() - fps) < 0.01f) { supported = mode; break; }
         }
         if (supported == null) throw new IllegalArgumentException("外屏不支持 " + selected + "；只能选择系统报告的支持模式");
         Output write = run("cmd", "display", "set-user-preferred-display-mode", String.valueOf(width), String.valueOf(height), Float.toString(fps), String.valueOf(display));
