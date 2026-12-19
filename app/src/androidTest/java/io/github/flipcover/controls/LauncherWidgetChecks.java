@@ -63,8 +63,28 @@ final class LauncherWidgetChecks {
             require(bitmap.getWidth() > 0 && bitmap.getHeight() > 0 && bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2) == 0xFF173B57,
                     "native wallpaper bitmap contains the selected solid color");
         });
+        java.io.File imageFile = new java.io.File(activity.getCacheDir(), "launcher-wallpaper-fixture.png");
+        android.graphics.Bitmap fixture = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888);
+        fixture.eraseColor(android.graphics.Color.RED);
+        try (java.io.FileOutputStream output = new java.io.FileOutputStream(imageFile)) {
+            require(fixture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output), "image fixture is encoded as PNG");
+        } catch (java.io.IOException error) { throw new AssertionError(error); }
+        fixture.recycle();
+        main(() -> prefs.launcherWallpaperUri(android.net.Uri.fromFile(imageFile).toString()));
+        until(() -> {
+            View layer = card.findViewById(R.id.launcher_wallpaper);
+            return layer != null && layer.getVisibility() == View.VISIBLE
+                    && ((android.widget.ImageView) layer).getDrawable() instanceof android.graphics.drawable.BitmapDrawable;
+        }, "native launcher opens and renders an imported private-storage file URI");
+        main(() -> {
+            android.graphics.Bitmap bitmap = ((android.graphics.drawable.BitmapDrawable)
+                    ((android.widget.ImageView) card.findViewById(R.id.launcher_wallpaper)).getDrawable()).getBitmap();
+            require(bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2) == android.graphics.Color.RED,
+                    "private-storage PNG is decoded and painted into the native wallpaper bitmap");
+        });
         main(() -> prefs.launcherWallpaperUri(""));
         until(() -> card.findViewById(R.id.launcher_wallpaper).getVisibility() == View.GONE, "clearing wallpaper hides the native wallpaper layer");
+        imageFile.delete();
     }
     private android.view.MotionEvent pointerEvent(long down, long time, int action, float[] xs) {
         android.view.MotionEvent.PointerProperties[] properties = new android.view.MotionEvent.PointerProperties[xs.length];
