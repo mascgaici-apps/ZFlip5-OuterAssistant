@@ -9,8 +9,6 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
 
 /** Thin, fixed-weight line glyphs used only by the cover dock. */
@@ -21,6 +19,7 @@ final class DockGlyphDrawable extends Drawable {
     private final float density;
     private int color = Color.WHITE;
     private int alpha = 255;
+    private ColorFilter colorFilter;
 
     private DockGlyphDrawable(float density, float strokeDp) {
         this.density = density;
@@ -102,13 +101,13 @@ final class DockGlyphDrawable extends Drawable {
         path.transform(matrix, transformed);
         paint.setColor(color);
         paint.setAlpha(alpha);
-        paint.setColorFilter(color == Color.WHITE ? null : new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        paint.setColorFilter(colorFilter);
         canvas.drawPath(transformed, paint);
     }
 
     @Override public void setTint(int tintColor) { color = tintColor; invalidateSelf(); }
     @Override public void setAlpha(int value) { alpha = value; invalidateSelf(); }
-    @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+    @Override public void setColorFilter(ColorFilter filter) { colorFilter = filter; invalidateSelf(); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     @Override public int getIntrinsicWidth() { return Math.round(24f * density); }
     @Override public int getIntrinsicHeight() { return Math.round(24f * density); }
