@@ -13,6 +13,7 @@ final class LauncherWallpaperEditorView extends View {
     private Bitmap bitmap;
     private int solidColor = android.graphics.Color.TRANSPARENT;
     private int opacity;
+    private String bitmapError;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private float zoom, horizontal, vertical, lastX, lastY;
     private boolean pinching;
@@ -69,7 +70,7 @@ final class LauncherWallpaperEditorView extends View {
                 bitmap = BitmapFactory.decodeStream(stream, null, decode);
             }
             if (bitmap == null) throw new java.io.IOException("无法解码壁纸图片");
-        } catch (Exception ignored) { bitmap = null; }
+        } catch (Exception error) { bitmap = null; bitmapError = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage(); }
         setContentDescription("壁纸预览；单指拖动图片，双指捏合缩放");
     }
     void resetPosition() { zoom = 1f; horizontal = vertical = .5f; save(); invalidate(); }
@@ -107,7 +108,8 @@ final class LauncherWallpaperEditorView extends View {
         }
         if (bitmap == null || bitmap.isRecycled()) {
             paint.setColor(0xffc5ccd6); paint.setTextSize(14*getResources().getDisplayMetrics().density);
-            canvas.drawText("先选择一张相册图片", 18*getResources().getDisplayMetrics().density, getHeight()/2f, paint);
+            String message = bitmapError == null ? "先选择一张相册图片" : "图片读取失败：" + bitmapError;
+            canvas.drawText(message, 18*getResources().getDisplayMetrics().density, getHeight()/2f, paint);
             return;
         }
         float scale=Math.max(getWidth()/(float)bitmap.getWidth(),getHeight()/(float)bitmap.getHeight())*zoom;
