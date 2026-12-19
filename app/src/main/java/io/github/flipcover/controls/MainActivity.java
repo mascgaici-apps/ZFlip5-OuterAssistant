@@ -758,7 +758,7 @@ public final class MainActivity extends Activity {
                         toast(result.message);
                         sizeStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                         sizeStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readSize, 700); }
+                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(() -> { if (readSizeRef[0] != null) readSizeRef[0].run(); }, 700); }
                     });
                 }));
         });
@@ -841,7 +841,7 @@ public final class MainActivity extends Activity {
                         toast(result.message);
                         dpiStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                         dpiStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDpi, 700); }
+                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(() -> { if (readDpiRef[0] != null) readDpiRef[0].run(); }, 700); }
                     });
                 }));
         });
