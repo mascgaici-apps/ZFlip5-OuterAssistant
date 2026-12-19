@@ -767,6 +767,7 @@ public final class MainActivity extends Activity {
         displayControls.addView(sizeValue, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
         note("分辨率设置修改的是系统逻辑尺寸，不会让外屏超过其物理像素。建议先保留设备原生 748x720；降低分辨率可能影响缺口避让、窗口坐标和触控映射。");
         LinearLayout displayActions = group("cover-size-actions");
+        Runnable[] readDisplay = {null};
         displayActions.addView(SettingsUi.settingRow(this, 0, "应用外屏分辨率", "只修改 Display 1，并在执行后重新读取验证", () -> {
             String requested = sizeValue.getText().toString().trim();
             if (!requested.matches("[0-9]{3,4}x[0-9]{3,4}")) { toast("请输入“宽x高”，例如 748x720"); return; }
@@ -781,7 +782,7 @@ public final class MainActivity extends Activity {
                         if (isDestroyed()) return;
                         toast(result.message); displayStatus.setText(result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
                         displayStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDisplay, 700); }
+                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDisplay[0], 700); }
                     });
                 }));
         }));
@@ -823,7 +824,7 @@ public final class MainActivity extends Activity {
                         if (isDestroyed()) return;
                         toast(result.message); displayStatus.setText(result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
                         displayStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                        if (result.ok) main.postDelayed(readDisplay, 900);
+                        if (result.ok) main.postDelayed(readDisplay[0], 900);
                     });
                 }));
         }));
@@ -840,7 +841,7 @@ public final class MainActivity extends Activity {
                 }));
         });
         restoreMode.setEnabled(!modeRestorePoint.isEmpty()); modeActions.addView(restoreMode);
-        Runnable readDisplay = () -> CoverApp.bridge(this).run("cover_display_read", 1, 0, "", result -> {
+        readDisplay[0] = () -> CoverApp.bridge(this).run("cover_display_read", 1, 0, "", result -> {
             if (isDestroyed() || !route.equals("cover_density")) return;
             if (!result.ok) { displayStatus.setText("读取失败：" + result.message + (result.output.isEmpty() ? "" : "\\n" + result.output)); displayStatus.setTextColor(SettingsUi.DANGER); return; }
             displayStatus.setText(result.output); displayStatus.setTextColor(SettingsUi.TEXT);
@@ -855,8 +856,8 @@ public final class MainActivity extends Activity {
             String active = displayLineMatch(result.output, "Active mode");
             if (!active.isEmpty() && modeValue.length() == 0) modeValue.setText(active.replace("Hz", ""));
         });
-        displayActions.addView(SettingsUi.settingRow(this, 0, "重新读取分辨率与支持的刷新率", "只读检测，不改变系统设置", readDisplay));
-        readDisplay.run();
+        displayActions.addView(SettingsUi.settingRow(this, 0, "重新读取分辨率与支持的刷新率", "只读检测，不改变系统设置", readDisplay[0]));
+        readDisplay[0].run();
         note("恢复点会一直保留，直到你清除应用数据；反复调整 DPI 不会覆盖首次保存的原始状态。恢复失败时不要连续尝试不同命令，先复制问题诊断结果。");
         related("权限中心（Shizuku）", "permissions"); related("问题诊断", "diagnostics");
         read.run();
