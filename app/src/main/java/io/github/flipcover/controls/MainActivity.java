@@ -758,13 +758,12 @@ public final class MainActivity extends Activity {
         // Optional display controls are deliberately collapsed into the DPI page.
         LinearLayout extras = group("cover-display-options");
         SettingsUi.section(extras, "可选：同时修改其他显示参数");
+        LinearLayout sizePanel = SettingsUi.column(this);
+        sizePanel.setVisibility(View.GONE); extras.addView(sizePanel);
+        TextView sizeHint = SettingsUi.text(this, "同比例模式：修改任一边，另一边自动计算", 12, SettingsUi.MUTED);
         Switch resolutionEnabled = SettingsUi.toggle(extras, "同时修改分辨率", "默认关闭；只修改 DPI 时不触碰分辨率", false, checked -> {
             sizePanel.setVisibility(checked ? View.VISIBLE : View.GONE);
-            applyRow.setEnabled(true);
         });
-        LinearLayout sizePanel = SettingsUi.column(this);
-        sizePanel.setVisibility(View.GONE);
-        extras.addView(sizePanel);
         Switch freeSize = SettingsUi.toggle(sizePanel, "自由修改尺寸", "关闭时按原始宽高比例联动", false, checked -> {
             sizeHint.setText(checked ? "自由模式：宽、高可独立输入" : "同比例模式：修改任一边，另一边自动计算");
         });
@@ -779,7 +778,6 @@ public final class MainActivity extends Activity {
         dimensions.addView(widthInput, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
         dimensions.addView(heightInput, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
         sizePanel.addView(dimensions);
-        TextView sizeHint = SettingsUi.text(this, "同比例模式：修改任一边，另一边自动计算", 12, SettingsUi.MUTED);
         sizePanel.addView(sizeHint);
         final boolean[] syncingSize = {false};
         widthInput.addTextChangedListener(new android.text.TextWatcher() {
@@ -806,11 +804,11 @@ public final class MainActivity extends Activity {
             }
             public void afterTextChanged(android.text.Editable e) { }
         });
+        LinearLayout modePanel = SettingsUi.column(this);
+        modePanel.setVisibility(View.GONE); extras.addView(modePanel);
         Switch modeEnabled = SettingsUi.toggle(extras, "同时修改刷新率", "默认关闭；只选择系统报告支持的显示模式", false, checked -> {
             modePanel.setVisibility(checked ? View.VISIBLE : View.GONE);
         });
-        LinearLayout modePanel = SettingsUi.column(this);
-        modePanel.setVisibility(View.GONE); extras.addView(modePanel);
         TextView modeStatus = SettingsUi.text(this, "正在读取外屏支持的显示模式…", 12, SettingsUi.MUTED);
         modePanel.addView(modeStatus);
         LinearLayout modeChoices = SettingsUi.column(this); modePanel.addView(modeChoices);
@@ -862,7 +860,7 @@ public final class MainActivity extends Activity {
                         if (!prefs.data.getBoolean("cover_density_restore_point_saved", false)) {
                             String old = densityMatch(beforeDpi.output, "Override density");
                             prefs.data.edit().putString("cover_density_restore_point", old.isEmpty() ? "reset" : "override:" + old).putBoolean("cover_density_restore_point_saved", true).apply();
-                            restoreRow.setEnabled(true);
+                            if (restoreRow[0] != null) restoreRow[0].setEnabled(true);
                         }
                         if (resolutionEnabled.isChecked() && !prefs.data.getBoolean("cover_size_restore_point_saved", false)) {
                             String old = displayLineMatch(beforeDisplay.output, "Override size");
