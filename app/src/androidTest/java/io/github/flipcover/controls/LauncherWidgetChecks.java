@@ -85,12 +85,13 @@ final class LauncherWidgetChecks {
             editor.layout(0, 0, 320, 260);
             long down = SystemClock.uptimeMillis();
             // Start well above Android's device-dependent minimum scaling span.
-            android.view.MotionEvent first = pointerEvent(down, down, android.view.MotionEvent.ACTION_DOWN, new float[]{100});
-            android.view.MotionEvent second = pointerEvent(down, down + 20, android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{100, 220});
-            android.view.MotionEvent move1 = pointerEvent(down, down + 60, android.view.MotionEvent.ACTION_MOVE, new float[]{60, 260});
-            android.view.MotionEvent move2 = pointerEvent(down, down + 100, android.view.MotionEvent.ACTION_MOVE, new float[]{40, 280});
-            android.view.MotionEvent upSecond = pointerEvent(down, down + 130, android.view.MotionEvent.ACTION_POINTER_UP | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{40, 280});
-            android.view.MotionEvent upFirst = pointerEvent(down, down + 150, android.view.MotionEvent.ACTION_UP, new float[]{40});
+            // Android's minimum scaling span is density-dependent; use a wide initial span.
+            android.view.MotionEvent first = pointerEvent(down, down, android.view.MotionEvent.ACTION_DOWN, new float[]{20});
+            android.view.MotionEvent second = pointerEvent(down, down + 20, android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{20, 300});
+            android.view.MotionEvent move1 = pointerEvent(down, down + 60, android.view.MotionEvent.ACTION_MOVE, new float[]{0, 320});
+            android.view.MotionEvent move2 = pointerEvent(down, down + 100, android.view.MotionEvent.ACTION_MOVE, new float[]{-20, 340});
+            android.view.MotionEvent upSecond = pointerEvent(down, down + 130, android.view.MotionEvent.ACTION_POINTER_UP | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{-20, 340});
+            android.view.MotionEvent upFirst = pointerEvent(down, down + 150, android.view.MotionEvent.ACTION_UP, new float[]{-20});
             try {
                 editor.dispatchTouchEvent(first); editor.dispatchTouchEvent(second); editor.dispatchTouchEvent(move1); editor.dispatchTouchEvent(move2); editor.dispatchTouchEvent(upSecond); editor.dispatchTouchEvent(upFirst);
             } finally {
