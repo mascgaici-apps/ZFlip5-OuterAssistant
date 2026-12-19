@@ -233,7 +233,7 @@ public final class MainActivity extends Activity {
     private List<Setting> settings() {
         return List.of(
             new Setting("首页底部", "safe_area", R.drawable.ic_ms_display_settings, getString(R.string.safe_area_title), "边界 描边 辅助线 自动 手动 旋转 留白 白条 安全区", prefs::safeAreaSummary),
-            new Setting("快捷栏与手势", "dock", R.drawable.ic_ms_tune, "按钮与布局", "数量 固定键 顺序 阻尼 快捷栏 Home 主页 锁屏 应用中心 自动 回到 第一页 翻页", () -> prefs.perPage() + " 个 / 页 · " + ActionCatalog.label(this, prefs.pinnedAction())),
+            new Setting("快捷栏与手势", "dock", R.drawable.ic_ms_tune, "按钮与布局", "数量 固定键 顺序 阻尼 快捷栏 Home 主页 锁屏 应用中心 自动 回到 第一页 翻页", () -> prefs.perPage() + " 个 / 页 · 图标 " + prefs.dockButtonScale() + "% · " + ActionCatalog.label(this, prefs.pinnedAction())),
             new Setting("快捷栏与手势", "visibility", R.drawable.ic_ms_home, "快捷栏模式与收起", "常驻 收起 展开 箭头 首页 时钟 同步 跟随 规则 按前台应用自动隐藏 桌面 键盘 应用名单", this::dockModeLabel),
             new Setting("快捷栏与手势", "gestures", R.drawable.ic_ms_swap_vert, "手势与导航避让", "震动 偏移 白条 摄像头 上滑 通知 旋转 位置 安全区 Home 返回", () -> prefs.gesturesEnabled() ? "白条拖动已开启" : "白条拖动已关闭"),
             new Setting("快捷栏与手势", "hand", R.drawable.ic_ms_accessibility_new, "单手布局", "左手 右手", () -> handLabel()),
@@ -514,6 +514,7 @@ public final class MainActivity extends Activity {
         if (kind.equals("dock")) {
             LinearLayout preview = group("dock-preview-group"); addDockPreview(preview);
             choice(preview, "每页按钮", "dock-count", new String[]{"2 个", "3 个", "4 个", "5 个"}, new Object[]{2, 3, 4, 5}, () -> prefs.perPage(), value -> { prefs.data.edit().putInt("per_page", (int) value).apply(); View old = preview.findViewWithTag("dock-preview"); preview.removeView(old); addDockPreview(preview); });
+            choice(preview, "按钮图标大小", "dock-button-scale", new String[]{"较小 · 75%", "小 · 85%", "标准 · 100%", "大 · 115%", "较大 · 130%", "最大 · 140%"}, new Object[]{75, 85, 100, 115, 130, 140}, () -> prefs.dockButtonScale(), value -> prefs.data.edit().putInt("dock_button_scale", (int) value).apply());
             LinearLayout options = group("dock-options"); options.addView(SettingsUi.valueRow(this, "固定按钮", ActionCatalog.label(this, prefs.pinnedAction()), () -> { editing = "pinned"; library("builtin", false); }));
             choice(options, "Home 按钮效果", "dock-home-action", new String[]{"返回锁屏页面（时钟首页）", "返回应用中心（需 Shizuku）"}, new Object[]{"clock", "cards"}, () -> prefs.homeAction(), value -> prefs.data.edit().putString("home_action", (String) value).apply());
             choice(options, "起步阻尼", "dock-damping", new String[]{"轻", "标准", "强"}, new Object[]{0, 1, 2}, () -> prefs.damping(), value -> prefs.data.edit().putInt("damping", (int) value).apply());
