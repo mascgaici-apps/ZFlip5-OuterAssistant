@@ -83,7 +83,7 @@ public final class ShellService extends IShellService.Stub {
         Output allowLockScreen = run("settings", "put", "system", "lock_screen_allow_rotation", "1");
         Output verifyLockScreen = run("settings", "get", "system", "lock_screen_allow_rotation");
         if (!allowLockScreen.ok() || !CoverRotation.lockScreenRotationAllowed(verifyLockScreen.ok(), verifyLockScreen.text))
-            return reply(false, "三星系统未允许锁屏旋转，外屏方向未更改", allowLockScreen.text + "\\n" + verifyLockScreen.text);
+            return reply(false, "三星系统未允许锁屏旋转，外屏方向未更改", allowLockScreen.text + "\n" + verifyLockScreen.text);
         Output fixed = run("wm", "fixed-to-user-rotation", "-d", "" + display, automatic ? "default" : "enabled");
         if (!fixed.ok()) return reply(false, "外屏旋转策略设置失败", fixed.text);
         Output write = automatic ? run("cmd", "window", "user-rotation", "-d", "" + display, "free")
@@ -324,24 +324,24 @@ public final class ShellService extends IShellService.Stub {
         String physical = physicalSize(target, size.text);
         StringBuilder out = new StringBuilder("Physical size: ").append(physical);
         java.util.regex.Matcher override = java.util.regex.Pattern.compile("Override size:\\s*(\\d+x\\d+)").matcher(size.text == null ? "" : size.text);
-        if (override.find()) out.append("\\nOverride size: ").append(override.group(1));
-        out.append("\\nActive mode: ").append(modeSummary(target.getMode())).append("Hz");
-        out.append("\\nSupported modes:");
+        if (override.find()) out.append("\nOverride size: ").append(override.group(1));
+        out.append("\nActive mode: ").append(modeSummary(target.getMode())).append("Hz");
+        out.append("\nSupported modes:");
         android.view.Display.Mode[] supported = target.getSupportedModes();
         if (supported != null) {
             for (android.view.Display.Mode mode : supported) {
                 String summary = modeSummary(mode);
-                if (!summary.isEmpty()) out.append("\\n").append(summary).append("Hz");
+                if (!summary.isEmpty()) out.append("\n").append(summary).append("Hz");
             }
         }
         if (supported == null || supported.length == 0) {
             String active = modeSummary(target.getMode());
-            if (!active.isEmpty()) out.append("\\n").append(active).append("Hz");
-            out.append("\\nMode diagnostic: Display API returned no supported modes; showing active mode only");
+            if (!active.isEmpty()) out.append("\n").append(active).append("Hz");
+            out.append("\nMode diagnostic: Display API returned no supported modes; showing active mode only");
         }
         Output preferred = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
-        out.append("\\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
-        if (!size.ok()) out.append("\\nwm size diagnostic: ").append(size.text.trim());
+        out.append("\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
+        if (!size.ok()) out.append("\nwm size diagnostic: ").append(size.text.trim());
         return reply(true, "已读取外屏分辨率与显示模式", out.toString());
     }
     private static String physicalSize(android.view.Display target, String wmOutput) {
@@ -448,7 +448,7 @@ public final class ShellService extends IShellService.Stub {
                     && Math.abs(Float.parseFloat(actual.group(3)) - fps) < 0.01f;
         }
         boolean ok = verify.ok() && preferredMatches;
-        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\\n偏好模式： " + verify.text + "\\n规范化结果：" + normalized + "\\n当前活动模式：" + modeSummary(target.getMode()) + "Hz");
+        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\n偏好模式： " + verify.text + "\n规范化结果：" + normalized + "\n当前活动模式：" + modeSummary(target.getMode()) + "Hz");
     }
     private String coverDensity(int display, String action, int density, String restore) throws Exception {
         if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)
