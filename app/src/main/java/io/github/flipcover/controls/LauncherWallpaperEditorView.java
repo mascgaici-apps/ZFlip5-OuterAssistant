@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.*;
 import android.net.Uri;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 
 /** Direct-manipulation wallpaper crop editor: drag with one finger, pinch with two. */
@@ -13,10 +14,32 @@ final class LauncherWallpaperEditorView extends View {
     private int solidColor = android.graphics.Color.TRANSPARENT;
     private int opacity;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private float zoom, horizontal, vertical, lastX, lastY, pinchDistance;
+    private float zoom, horizontal, vertical, lastX, lastY;
     private boolean pinching;
+    private final ScaleGestureDetector scaleDetector;
     LauncherWallpaperEditorView(Context context, Prefs prefs) {
         super(context); this.prefs = prefs;
+        scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScaleBegin(ScaleGestureDetector detector) { return bitmap != null && !bitmap.isRecycled(); }
+            @Override public boolean onScale(ScaleGestureDetector detector) {
+                if (bitmap == null || bitmap.isRecycled() || getWidth() <= 0 || getHeight() <= 0) return false;
+                float oldScale = Math.max(getWidth() / (float) bitmap.getWidth(), getHeight() / (float) bitmap.getHeight()) * zoom;
+                float nextZoom = Math.max(1f, Math.min(2.5f, zoom * detector.getScaleFactor()));
+                if (Math.abs(nextZoom - zoom) < .0001f) return true;
+                float focusX = detector.getFocusX(), focusY = detector.getFocusY();
+                float imageX = (focusX + Math.max(0f, bitmap.getWidth() * oldScale - getWidth()) * horizontal) / oldScale;
+                float imageY = (focusY + Math.max(0f, bitmap.getHeight() * oldScale - getHeight()) * vertical) / oldScale;
+                zoom = nextZoom;
+                float nextScale = Math.max(getWidth() / (float) bitmap.getWidth(), getHeight() / (float) bitmap.getHeight()) * zoom;
+                float overflowX = Math.max(0f, bitmap.getWidth() * nextScale - getWidth());
+                float overflowY = Math.max(0f, bitmap.getHeight() * nextScale - getHeight());
+                if (overflowX > 0) horizontal = Math.max(0f, Math.min(1f, (imageX * nextScale - focusX) / overflowX));
+                if (overflowY > 0) vertical = Math.max(0f, Math.min(1f, (imageY * nextScale - focusY) / overflowY));
+                invalidate();
+                return true;
+            }
+            @Override public void onScaleEnd(ScaleGestureDetector detector) { save(); }
+        });
         zoom = Math.max(1f, Math.min(2.5f, prefs.data.getInt("launcher_wallpaper_zoom", 100) / 100f));
         horizontal = Math.max(0f, Math.min(1f, prefs.data.getInt("launcher_wallpaper_x", 50) / 100f));
         vertical = Math.max(0f, Math.min(1f, prefs.data.getInt("launcher_wallpaper_y", 50) / 100f));
@@ -72,10 +95,6 @@ final class LauncherWallpaperEditorView extends View {
             .putInt("launcher_wallpaper_x", Math.round(horizontal * 100))
             .putInt("launcher_wallpaper_y", Math.round(vertical * 100)).apply();
     }
-    private float distance(MotionEvent e) {
-        float dx=e.getX(0)-e.getX(1), dy=e.getY(0)-e.getY(1);
-        return (float)Math.hypot(dx,dy);
-    }
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         canvas.drawColor(0xff151922);
@@ -109,6 +128,9 @@ final class LauncherWallpaperEditorView extends View {
         canvas.drawText(message, 12 * density, getHeight() - 10 * density, paint);
     }
     @Override public boolean onTouchEvent(MotionEvent e) {
+        // Keep the complete pointer stream in this editor; the parent settings scroller
+        // must not turn a two-finger scale gesture into a vertical scroll.
+        scaleDetector.onTouchEvent(e);
         switch(e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN -> {
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
@@ -116,36 +138,35 @@ final class LauncherWallpaperEditorView extends View {
             }
             case MotionEvent.ACTION_POINTER_DOWN -> {
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-                if(e.getPointerCount()>=2){pinchDistance=distance(e);pinching=true;} return true;
+                pinching=true;
+                return true;
             }
             case MotionEvent.ACTION_MOVE -> {
-                if(bitmap==null)return true;
-                if(e.getPointerCount()>=2) {
-                    float d=distance(e);
-                    if(pinchDistance>0 && d>0) zoom=Math.max(1f,Math.min(2.5f,zoom*d/pinchDistance));
-                    pinchDistance=d; pinching=true;
-                } else if(!pinching) {
-                    float scale=Math.max(getWidth()/(float)bitmap.getWidth(),getHeight()/(float)bitmap.getHeight())*zoom;
-                    float overflowX=Math.max(1f,bitmap.getWidth()*scale-getWidth());
-                    float overflowY=Math.max(1f,bitmap.getHeight()*scale-getHeight());
-                    horizontal=Math.max(0f,Math.min(1f,horizontal-(e.getX()-lastX)/overflowX));
-                    vertical=Math.max(0f,Math.min(1f,vertical-(e.getY()-lastY)/overflowY));
+                if (scaleDetector.isInProgress() || e.getPointerCount() > 1) {
+                    pinching=true; invalidate(); return true;
                 }
+                if(bitmap==null || pinching) return true;
+                float scale=Math.max(getWidth()/(float)bitmap.getWidth(),getHeight()/(float)bitmap.getHeight())*zoom;
+                float overflowX=Math.max(1f,bitmap.getWidth()*scale-getWidth());
+                float overflowY=Math.max(1f,bitmap.getHeight()*scale-getHeight());
+                horizontal=Math.max(0f,Math.min(1f,horizontal-(e.getX()-lastX)/overflowX));
+                vertical=Math.max(0f,Math.min(1f,vertical-(e.getY()-lastY)/overflowY));
                 lastX=e.getX();lastY=e.getY();invalidate();return true;
             }
             case MotionEvent.ACTION_POINTER_UP -> {
-                pinching=false; pinchDistance=0;
-                int remaining = e.getActionIndex()==0 ? 1 : 0;
-                if (e.getPointerCount()>1) { lastX=e.getX(remaining); lastY=e.getY(remaining); }
-                return true;
+                if (e.getPointerCount() > 1) {
+                    int remaining = e.getActionIndex() == 0 ? 1 : 0;
+                    lastX=e.getX(remaining); lastY=e.getY(remaining);
+                }
+                pinching=false; save(); return true;
             }
             case MotionEvent.ACTION_UP -> {
-                save(); pinching=false; pinchDistance=0;
+                save(); pinching=false;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
                 performClick(); return true;
             }
             case MotionEvent.ACTION_CANCEL -> {
-                save(); pinching=false; pinchDistance=0;
+                save(); pinching=false;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
                 return true;
             }
