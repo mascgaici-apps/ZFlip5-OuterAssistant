@@ -376,6 +376,11 @@ public final class ShellService extends IShellService.Stub {
             String fps = new java.math.BigDecimal(tuple.group(3)).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
             return tuple.group(1) + "x" + tuple.group(2) + "@" + fps;
         }
+        java.util.regex.Matcher spaced = java.util.regex.Pattern.compile("(?:User preferred display mode:\\s*)?(\\d{3,4})\\s+(\\d{3,4})\\s+([0-9]+(?:\\.[0-9]+)?)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        if (spaced.find()) {
+            String fps = new java.math.BigDecimal(spaced.group(3)).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+            return spaced.group(1) + "x" + spaced.group(2) + "@" + fps;
+        }
         java.util.regex.Matcher compact = java.util.regex.Pattern.compile("(\\d{3,4})x(\\d{3,4})@([0-9]+(?:\\.[0-9]+)?)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
         if (compact.find()) {
             String fps = new java.math.BigDecimal(compact.group(3)).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
