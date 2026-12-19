@@ -334,21 +334,26 @@ public final class ShellService extends IShellService.Stub {
         return reply(true, "已读取外屏分辨率与显示模式", out.toString());
     }
     private static String modeSummary(android.view.Display.Mode mode) {
-        String value = mode == null ? "" : mode.toString();
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("width\\\\s*[=:]\\\\s*(\\\\d+).*?height\\\\s*[=:]\\\\s*(\\\\d+).*?fps\\\\s*[=:]\\\\s*([0-9.]+)", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(value);
-        return m.find() ? m.group(1) + "x" + m.group(2) + "@" + m.group(3) : value;
+        if (mode == null) return "";
+        String fps = new java.math.BigDecimal((double) mode.getRefreshRate()).stripTrailingZeros().toPlainString();
+        return mode.getPhysicalWidth() + "x" + mode.getPhysicalHeight() + "@" + fps;
     }
     private static String normalizePreferredMode(String text) {
         if (text == null || text.toLowerCase(java.util.Locale.ROOT).contains("null")) return "null";
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("width\\\\s*[=:]\\\\s*(\\\\d+).*?height\\\\s*[=:]\\\\s*(\\\\d+).*?fps\\\\s*[=:]\\\\s*([0-9.]+)", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(text);
-        if (m.find()) return m.group(1) + "x" + m.group(2) + "@" + m.group(3);
-        return text.trim().replaceAll("\\\\s+", " ");
+        java.util.regex.Matcher width = java.util.regex.Pattern.compile("width\\s*[=:]\\s*(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        java.util.regex.Matcher height = java.util.regex.Pattern.compile("height\\s*[=:]\\s*(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        java.util.regex.Matcher rate = java.util.regex.Pattern.compile("(?:fps|refreshRate|refresh\\s*rate)\\s*[=:]\\s*([0-9]+(?:\\.[0-9]+)?)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        if (width.find() && height.find() && rate.find()) {
+            String fps = new java.math.BigDecimal(rate.group(1)).stripTrailingZeros().toPlainString();
+            return width.group(1) + "x" + height.group(1) + "@" + fps;
+        }
+        return text.trim().replaceAll("\\s+", " ");
     }
     private String coverSize(int display, String request, boolean restore) throws Exception {
         coverDisplay(display);
         Output before = run("wm", "size", "-d", String.valueOf(display));
         if (!before.ok() || !before.text.contains("Physical size:")) return reply(false, "读取外屏物理分辨率失败", before.text);
-        java.util.regex.Matcher physical = java.util.regex.Pattern.compile("Physical size:\\\\s*(\\\\d+)x(\\\\d+)").matcher(before.text);
+        java.util.regex.Matcher physical = java.util.regex.Pattern.compile("Physical size:\\s*(\\d+)x(\\d+)").matcher(before.text);
         if (!physical.find()) return reply(false, "无法解析外屏物理分辨率", before.text);
         // Logical dimensions may be larger or use a different aspect ratio than the panel.
         // This changes compositor scaling only; it cannot create additional physical pixels.
@@ -370,7 +375,7 @@ public final class ShellService extends IShellService.Stub {
         if (!write.ok()) return reply(false, restore ? "恢复外屏分辨率失败" : "系统拒绝修改外屏分辨率", before.text + "\n" + write.text);
         Output after = run("wm", "size", "-d", String.valueOf(display));
         if (!after.ok()) return reply(false, "命令已提交，但无法重新读取分辨率", after.text);
-        java.util.regex.Matcher override = java.util.regex.Pattern.compile("Override size:\\\\s*(\\\\d+x\\\\d+)").matcher(after.text);
+        java.util.regex.Matcher override = java.util.regex.Pattern.compile("Override size:\\s*(\\d+x\\d+)").matcher(after.text);
         boolean verified = restore ? expected.isEmpty() ? !override.find() : override.find() && expected.equals(override.group(1))
                 : override.find() && expected.equals(override.group(1));
         return reply(verified, verified ? restore ? "外屏原始分辨率状态已恢复并确认" : "外屏逻辑分辨率已修改并确认" : "系统命令已执行，但分辨率校验未通过", before.text + "\n操作结果：\n" + write.text + "\n修改后：\n" + after.text);
