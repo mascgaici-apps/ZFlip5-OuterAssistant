@@ -80,10 +80,10 @@ final class LauncherWallpaperEditorView extends View {
         super.onDraw(canvas);
         canvas.drawColor(0xff151922);
         if (solidColor != android.graphics.Color.TRANSPARENT) {
-            paint.setColor(solidColor); paint.setAlpha(opacity); canvas.drawRect(0, 0, getWidth(), getHeight(), paint); paint.setAlpha(255);
-            paint.setColor(0x33000000); canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
-            paint.setColor(0xfff5f7fa); paint.setTextSize(11*getResources().getDisplayMetrics().density);
-            canvas.drawText("纯色背景 · 可调整透明度",12*getResources().getDisplayMetrics().density,getHeight()-14*getResources().getDisplayMetrics().density,paint);
+            paint.setColor(solidColor); paint.setAlpha(opacity);
+            canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+            paint.setAlpha(255);
+            drawHint(canvas, "纯色背景 · 可调整透明度");
             return;
         }
         if (bitmap == null || bitmap.isRecycled()) {
@@ -96,9 +96,17 @@ final class LauncherWallpaperEditorView extends View {
         float left=-(Math.max(0,w-getWidth())*horizontal),top=-(Math.max(0,h-getHeight())*vertical);
         canvas.save(); canvas.clipRect(0,0,getWidth(),getHeight());
         paint.setAlpha(opacity); canvas.drawBitmap(bitmap,null,new RectF(left,top,left+w,top+h),paint); paint.setAlpha(255); canvas.restore();
-        paint.setColor(0x33000000); canvas.drawRect(0,0,getWidth(),getHeight(),paint);
-        paint.setColor(0xfff5f7fa); paint.setTextSize(11*getResources().getDisplayMetrics().density);
-        canvas.drawText("拖动调整位置 · 双指缩放",12*getResources().getDisplayMetrics().density,getHeight()-14*getResources().getDisplayMetrics().density,paint);
+        drawHint(canvas, "拖动调整位置 · 双指缩放");
+    }
+    private void drawHint(Canvas canvas, String message) {
+        float density = getResources().getDisplayMetrics().density;
+        float height = 30 * density;
+        paint.setAlpha(255);
+        paint.setColor(0x99000000);
+        canvas.drawRect(0, Math.max(0, getHeight() - height), getWidth(), getHeight(), paint);
+        paint.setColor(0xfff5f7fa);
+        paint.setTextSize(11 * density);
+        canvas.drawText(message, 12 * density, getHeight() - 10 * density, paint);
     }
     @Override public boolean onTouchEvent(MotionEvent e) {
         switch(e.getActionMasked()) {
