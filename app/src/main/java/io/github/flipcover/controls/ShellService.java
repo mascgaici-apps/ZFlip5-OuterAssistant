@@ -347,6 +347,11 @@ public final class ShellService extends IShellService.Stub {
             String fps = new java.math.BigDecimal(rate.group(1)).stripTrailingZeros().toPlainString();
             return width.group(1) + "x" + height.group(1) + "@" + fps;
         }
+        java.util.regex.Matcher tuple = java.util.regex.Pattern.compile("(?:User preferred display mode:\\s*)?(\\d{3,4})\\s+(\\d{3,4})\\s+([0-9]+(?:\\.[0-9]+)?)").matcher(text);
+        if (tuple.find()) {
+            String fps = new java.math.BigDecimal(tuple.group(3)).stripTrailingZeros().toPlainString();
+            return tuple.group(1) + "x" + tuple.group(2) + "@" + fps;
+        }
         return text.trim().replaceAll("\\s+", " ");
     }
     private String coverSize(int display, String request, boolean restore) throws Exception {
