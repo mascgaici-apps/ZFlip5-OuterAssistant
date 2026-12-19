@@ -723,7 +723,7 @@ public final class MainActivity extends Activity {
             }
             public void afterTextChanged(android.text.Editable e) { }
         });
-        View[] sizeResetRef = {null};
+        final Runnable[] readSizeRef = {null};
         Button sizeReset = SettingsUi.button(this, "重置", () -> {
             String saved = prefs.data.getString("cover_size_restore_point", "");
             if (saved.isEmpty()) { toast("尚未保存分辨率恢复点；请先应用一次分辨率"); return; }
@@ -733,7 +733,7 @@ public final class MainActivity extends Activity {
                     toast(result.message);
                     sizeStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                     sizeStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                    if (result.ok) readSize.run();
+                    if (result.ok && readSizeRef[0] != null) readSizeRef[0].run();
                 }));
         });
         Button sizeApply = SettingsUi.button(this, "应用", () -> {
@@ -766,7 +766,6 @@ public final class MainActivity extends Activity {
         sizeActions.addView(sizeReset, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
         sizeActions.addView(sizeApply, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
         sizeGroup.addView(sizeActions);
-        sizeResetRef[0] = sizeReset;
         String sizeRestorePoint = prefs.data.getString("cover_size_restore_point", "");
         sizeReset.setEnabled(!sizeRestorePoint.isEmpty());
         Runnable readSize = () -> CoverApp.bridge(this).run("cover_display_read", 1, 0, "", result -> {
@@ -783,6 +782,7 @@ public final class MainActivity extends Activity {
                     + (override.isEmpty() ? "（未设置覆盖）" : "（系统覆盖）"));
             sizeStatus.setTextColor(SettingsUi.TEXT);
         });
+        readSizeRef[0] = readSize;
         readSize.run();
 
         // 2. DPI
@@ -802,7 +802,7 @@ public final class MainActivity extends Activity {
             preset.setTextSize(12); presets.addView(preset, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1));
         }
         dpiGroup.addView(presets);
-        View[] dpiResetRef = {null};
+        final Runnable[] readDpiRef = {null};
         Button dpiReset = SettingsUi.button(this, "重置", () -> {
             String saved = prefs.data.getString("cover_density_restore_point", "");
             if (saved.isEmpty()) { toast("尚未保存 DPI 恢复点；请先应用一次 DPI"); return; }
@@ -815,7 +815,7 @@ public final class MainActivity extends Activity {
                     toast(result.message);
                     dpiStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                     dpiStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                    if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDpi, 700); }
+                    if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(() -> { if (readDpiRef[0] != null) readDpiRef[0].run(); }, 700); }
                 });
             });
         });
@@ -863,6 +863,7 @@ public final class MainActivity extends Activity {
                     + " · 生效 DPI：" + (active.isEmpty() ? "未知" : active));
             dpiStatus.setTextColor(SettingsUi.TEXT);
         });
+        readDpiRef[0] = readDpi;
         readDpi.run();
 
         // 3. Refresh rate / preferred display mode
@@ -894,7 +895,7 @@ public final class MainActivity extends Activity {
             modeStatus.setText("当前活动模式：" + (active.isEmpty() ? "未知" : active)
                     + "；可选模式：" + (supportedModes.isEmpty() ? "系统未报告" : String.join("、", supportedModes)));
         });
-        View[] modeResetRef = {null};
+        final Runnable[] readModesRef = {null};
         Button modeReset = SettingsUi.button(this, "重置", () -> {
             String saved = prefs.data.getString("cover_mode_restore_point", "");
             if (saved.isEmpty()) { toast("尚未保存刷新率恢复点；请先应用一次刷新率"); return; }
@@ -904,7 +905,7 @@ public final class MainActivity extends Activity {
                     toast(result.message);
                     modeStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                     modeStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                    if (result.ok) { selectedMode[0] = ""; main.postDelayed(readModes, 700); }
+                    if (result.ok) { selectedMode[0] = ""; main.postDelayed(() -> { if (readModesRef[0] != null) readModesRef[0].run(); }, 700); }
                 }));
         });
         Button modeApply = SettingsUi.button(this, "应用", () -> {
@@ -925,7 +926,7 @@ public final class MainActivity extends Activity {
                         toast(result.message);
                         modeStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
                         modeStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                        if (result.ok) { selectedMode[0] = requested; main.postDelayed(readModes, 700); }
+                        if (result.ok) { selectedMode[0] = requested; main.postDelayed(() -> { if (readModesRef[0] != null) readModesRef[0].run(); }, 700); }
                     });
                 }));
         });
@@ -935,6 +936,7 @@ public final class MainActivity extends Activity {
         modeGroup.addView(modeActions);
         String modeRestorePoint = prefs.data.getString("cover_mode_restore_point", "");
         modeReset.setEnabled(!modeRestorePoint.isEmpty());
+        readModesRef[0] = readModes;
         readModes.run();
 
         note("分辨率为系统逻辑尺寸，范围 320–4096；超过 748×720 只会缩放，不会增加面板物理像素。自由尺寸可设置正方形、长条形或其他比例。刷新率只列出系统报告支持的模式；Z Flip5 外屏通常为 60Hz，不能将内屏 120Hz 直接套用到外屏。");
