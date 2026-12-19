@@ -1618,7 +1618,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         try {
             hubHost.setVisibility(View.VISIBLE);
             windows.updateViewLayout(hubHost, hubParameters(expandedInitially)); syncHubEntry();
-            if (tasksInitially) taskPageChanged(hub.taskPage());
+            if (tasksInitially) { taskPageChanged(hub.taskPage()); requestHubTasks(null); }
             prepareHubCard(hubCard, hub);
             if (hubCard.ready() && panelAnimation == null) settleHubScene(true);
             if (Build.VERSION.SDK_INT >= 31 && prefs.panelBlur()) {
