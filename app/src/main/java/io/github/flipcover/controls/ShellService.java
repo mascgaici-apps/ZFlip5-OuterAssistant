@@ -324,15 +324,24 @@ public final class ShellService extends IShellService.Stub {
         String physical = physicalSize(target, size.text);
         StringBuilder out = new StringBuilder("Physical size: ").append(physical);
         java.util.regex.Matcher override = java.util.regex.Pattern.compile("Override size:\\s*(\\d+x\\d+)").matcher(size.text == null ? "" : size.text);
-        if (override.find()) out.append("\nOverride size: ").append(override.group(1));
-        out.append("\nActive mode: ").append(modeSummary(target.getMode())).append("Hz");
-        out.append("\nSupported modes:");
-        for (android.view.Display.Mode mode : target.getSupportedModes()) {
-            out.append("\n").append(modeSummary(mode)).append("Hz");
+        if (override.find()) out.append("\\nOverride size: ").append(override.group(1));
+        out.append("\\nActive mode: ").append(modeSummary(target.getMode())).append("Hz");
+        out.append("\\nSupported modes:");
+        android.view.Display.Mode[] supported = target.getSupportedModes();
+        if (supported != null) {
+            for (android.view.Display.Mode mode : supported) {
+                String summary = modeSummary(mode);
+                if (!summary.isEmpty()) out.append("\\n").append(summary).append("Hz");
+            }
+        }
+        if (supported == null || supported.length == 0) {
+            String active = modeSummary(target.getMode());
+            if (!active.isEmpty()) out.append("\\n").append(active).append("Hz");
+            out.append("\\nMode diagnostic: Display API returned no supported modes; showing active mode only");
         }
         Output preferred = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
-        out.append("\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
-        if (!size.ok()) out.append("\nwm size diagnostic: ").append(size.text.trim());
+        out.append("\\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
+        if (!size.ok()) out.append("\\nwm size diagnostic: ").append(size.text.trim());
         return reply(true, "已读取外屏分辨率与显示模式", out.toString());
     }
     private static String physicalSize(android.view.Display target, String wmOutput) {
@@ -347,7 +356,10 @@ public final class ShellService extends IShellService.Stub {
     }
     private static String modeSummary(android.view.Display.Mode mode) {
         if (mode == null) return "";
-        String fps = new java.math.BigDecimal((double) mode.getRefreshRate()).stripTrailingZeros().toPlainString();
+        // Display.Mode stores refresh rate as float; round binary float noise
+        // without losing meaningful fractional rates such as 59.94 Hz.
+        String fps = java.math.BigDecimal.valueOf(mode.getRefreshRate())
+                .setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
         return SafeAreaManager.modePhysicalWidth(mode) + "x" + SafeAreaManager.modePhysicalHeight(mode) + "@" + fps;
     }
     private static String normalizePreferredMode(String text) {
@@ -356,13 +368,18 @@ public final class ShellService extends IShellService.Stub {
         java.util.regex.Matcher height = java.util.regex.Pattern.compile("height\\s*[=:]\\s*(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
         java.util.regex.Matcher rate = java.util.regex.Pattern.compile("(?:fps|refreshRate|refresh\\s*rate)\\s*[=:]\\s*([0-9]+(?:\\.[0-9]+)?)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
         if (width.find() && height.find() && rate.find()) {
-            String fps = new java.math.BigDecimal(rate.group(1)).stripTrailingZeros().toPlainString();
+            String fps = new java.math.BigDecimal(rate.group(1)).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
             return width.group(1) + "x" + height.group(1) + "@" + fps;
         }
-        java.util.regex.Matcher tuple = java.util.regex.Pattern.compile("(?:User preferred display mode:\\s*)?(\\d{3,4})\\s+(\\d{3,4})\\s+([0-9]+(?:\\.[0-9]+)?)").matcher(text);
+        java.util.regex.Matcher tuple = java.util.regex.Pattern.compile("(?:User preferred display mode:\\s*)?(\\d{3,4})\\s*x\\s*(\\d{3,4})\\s*@\\s*([0-9]+(?:\\.[0-9]+)?)\\s*(?:fps|Hz)?", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
         if (tuple.find()) {
-            String fps = new java.math.BigDecimal(tuple.group(3)).stripTrailingZeros().toPlainString();
+            String fps = new java.math.BigDecimal(tuple.group(3)).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
             return tuple.group(1) + "x" + tuple.group(2) + "@" + fps;
+        }
+        java.util.regex.Matcher compact = java.util.regex.Pattern.compile("(\\d{3,4})x(\\d{3,4})@([0-9]+(?:\\.[0-9]+)?)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        if (compact.find()) {
+            String fps = new java.math.BigDecimal(compact.group(3)).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+            return compact.group(1) + "x" + compact.group(2) + "@" + fps;
         }
         return text.trim().replaceAll("\\s+", " ");
     }
@@ -423,8 +440,15 @@ public final class ShellService extends IShellService.Stub {
         if (!write.ok()) return reply(false, "系统拒绝设置外屏刷新率／显示模式", write.text);
         Output verify = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
         String normalized = verify.ok() ? normalizePreferredMode(verify.text) : "unavailable";
-        boolean ok = verify.ok() && normalized.equals(width + "x" + height + "@" + Float.toString(fps));
-        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\n偏好模式： " + verify.text + "\n当前活动模式：" + modeSummary(target.getMode()) + "Hz");
+        boolean preferredMatches = false;
+        java.util.regex.Matcher actual = java.util.regex.Pattern.compile("(\\d{3,4})x(\\d{3,4})@([0-9]+(?:\\.[0-9]+)?)").matcher(normalized);
+        if (actual.matches()) {
+            preferredMatches = Integer.parseInt(actual.group(1)) == width
+                    && Integer.parseInt(actual.group(2)) == height
+                    && Math.abs(Float.parseFloat(actual.group(3)) - fps) < 0.01f;
+        }
+        boolean ok = verify.ok() && preferredMatches;
+        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\\n偏好模式： " + verify.text + "\\n规范化结果：" + normalized + "\\n当前活动模式：" + modeSummary(target.getMode()) + "Hz");
     }
     private String coverDensity(int display, String action, int density, String restore) throws Exception {
         if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)
