@@ -538,3 +538,180 @@ final class LauncherWidgetChecks {
             require(text(second, "共享文件夹") != null && text(second.findViewById(R.id.launcher_grid), "共享别名") == null, "separate card instances keep independent navigation");
             main(() -> prefs.workspaceAlias(all.get(0), "修改后别名"));
             until(() -> text(card, "修改后别名") != null, "shared alias edit updates open card folder");
+            main(() -> {
+                AppHubView floating = new AppHubView(activity, prefs, new AppHubView.Listener() { public void action(String id) { } public void editFavorites() { } public void editPinned() { } public void expand(boolean expanded) { } public void close() { } });
+                require(floating.label(all.get(0)).equals("修改后别名"), "floating renderer reads the same alias");
+                require(floating.getResources().getConfiguration().fontScale == 1f, "floating launcher uses its own fixed-font configuration");
+                require(floating.getContext().getTheme().getResources().getConfiguration().fontScale == 1f, "launcher menus and themed text share fixed-font resources");
+                require(floating.getResources().getConfiguration().densityDpi == activity.getResources().getConfiguration().densityDpi, "fixed launcher font preserves actual display density");
+                TextView search = floating.findViewWithTag("hub-search"); require(Math.abs(search.getTextSize() / floating.getResources().getDisplayMetrics().density - 11) < .1f, "floating search field ignores system font scaling");
+                ViewGroup floatingRail = floating.findViewWithTag("hub-rail"); android.widget.ScrollView favorites = (android.widget.ScrollView) floatingRail.getChildAt(0); ViewGroup items = (ViewGroup) favorites.getChildAt(0);
+                require(items.getChildAt(0).getMinimumHeight() == Ui.dp(activity, AppLauncherStyle.RAIL_CELL), "floating sidebar shares compact item height");
+                AppWorkspaceView workspace = floating.findViewWithTag("hub-grid");
+                int configuredColumns = prefs.launcherGridColumns(), configuredRows = prefs.launcherGridRows();
+                for (int[] size : new int[][]{{310, 280}, {270, 240}, {310, 340}}) {
+                    floating.measure(View.MeasureSpec.makeMeasureSpec(Ui.dp(activity, size[0]), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(Ui.dp(activity, size[1]), View.MeasureSpec.EXACTLY)); floating.layout(0, 0, floating.getMeasuredWidth(), floating.getMeasuredHeight());
+                    require(workspace.getNumColumns() == configuredColumns && workspace.capacity() == configuredColumns * configuredRows && workspace.projected().rows() == configuredRows, "floating app positions preserve the configured grid dimensions at every size");
+                    for (int i = 0; i < workspace.getChildCount(); i++) if (workspace.getChildAt(i) instanceof AppFolderTile tile) {
+                        View folderSurface = tile.findViewWithTag("folder-surface"); require(folderSurface.getWidth() == folderSurface.getHeight() && folderSurface.getRight() <= tile.getWidth() && folderSurface.getBottom() <= tile.getHeight(), "floating folder uses the same bounded square surface at every viewport size");
+                    }
+                }
+                floating.dispose();
+            }); frame("folder");
+            main(() -> { prefs.saveActions("favorites", List.of(all.get(0), "rotation")); prefs.data.edit().putString("hand_side", "right").commit(); });
+            until(() -> described(card, "侧栏：修改后别名") != null && card.findViewById(R.id.launcher_rail).getLeft() > card.findViewById(R.id.launcher_grid).getLeft(), "favorite edits and right-side preference update the native adapter");
+            main(() -> {
+                try { AppRecentTasks.tasks(new org.json.JSONArray().put(SystemRecentTasks.json(tasks.get(0))).put(SystemRecentTasks.json(tasks.get(0))), target); require(false, "duplicate task must be rejected"); } catch (Exception expected) { require(true, "shared task boundary rejects duplicate identities"); }
+                try { AppRecentTasks.task(SystemRecentTasks.json(tasks.get(0)), 0); require(false, "primary task must be rejected"); } catch (Exception expected) { require(true, "shared task boundary rejects wrong display"); }
+            });
+            cancelledTaskRequest(context, prefs, tasks.get(0));
+            java.util.concurrent.atomic.AtomicInteger launchedDisplay = new java.util.concurrent.atomic.AtomicInteger(-1);
+            Activity primaryHost = activity;
+            Activity secondaryHost = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK), android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
+            main(() -> {
+                activity = secondaryHost; card = host.createView(activity, ids[0], manager.getAppWidgetInfo(ids[0])); card.setPadding(0, 0, 0, 0);
+                FrameLayout root = new FrameLayout(activity); root.addView(card, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280))); activity.setContentView(root); primaryHost.finish();
+            });
+            until(() -> text(card, "修改后别名") != null, "card is hosted on the actual selected secondary display for launch verification");
+            android.content.BroadcastReceiver launched = new android.content.BroadcastReceiver() { public void onReceive(Context c, Intent intent) { launchedDisplay.set(intent.getIntExtra("display", -1)); } };
+            context.registerReceiver(launched, new android.content.IntentFilter("fixture.LAUNCHER_RESULT"), Context.RECEIVER_EXPORTED);
+            try {
+                clickRail(card.findViewById(R.id.launcher_rail), 0); until(() -> launchedDisplay.get() == target, "collection fill-in click launches favorite app on selected secondary display"); launchedDisplay.set(-1);
+                main(() -> {
+                    android.view.ViewGroup grid = card.findViewById(R.id.launcher_grid); View member = described(grid, "修改后别名"); android.graphics.Rect hit = new android.graphics.Rect(); member.getDrawingRect(hit); grid.offsetDescendantRectToMyCoords(member, hit); long down = SystemClock.uptimeMillis();
+                    for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + (action == android.view.MotionEvent.ACTION_UP ? 50 : 0), action, hit.centerX(), hit.centerY(), 0); grid.dispatchTouchEvent(event); event.recycle(); }
+                }); until(() -> launchedDisplay.get() == target, "member touch through the folder grid launches the app instead of dismissing the folder");
+                String launchReport = CoverApp.launcher(context).diagnostics.report();
+                require(launchReport.contains("source=native_card") && launchReport.contains("preflight") && launchReport.contains("start_activity returned visibility=unconfirmed"), "native PendingIntent diagnostics cover lifecycle, checks and accepted launch");
+                require(!launchReport.contains(all.get(0)), "native launch diagnostics exclude application identity");
+                sharedServiceLaunch(context, prefs, ids[0], target, all.get(0), launchedDisplay);
+            }
+            finally { context.unregisterReceiver(launched); }
+            main(() -> prefs.saveActions("favorites", List.of("app_dock", all.get(0))));
+            until(() -> described(card, "侧栏：应用 Dock") != null, "collection updates configured system shortcuts");
+            Instrumentation.ActivityMonitor dockSettingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
+            try {
+                clickRail(card.findViewById(R.id.launcher_rail), 0);
+                Activity dockSettings = dockSettingsMonitor.waitForActivityWithTimeout(6000);
+                require(dockSettings instanceof MainActivity, "sidebar Dock shortcut opens its standalone settings destination without AccessibilityService");
+                require(dockSettings.getDisplay() != null && dockSettings.getDisplay().getDisplayId() == target && "dock".equals(dockSettings.getIntent().getStringExtra("section")), "sidebar shortcut opens the Dock settings section on the selected cover display");
+                main(dockSettings::finish);
+            } finally { test.removeMonitor(dockSettingsMonitor); }
+            require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE, "native folder remains visible when the floating service is unavailable");
+            main(() -> card.findViewById(R.id.launcher_back).performClick());
+            until(() -> text(card, "共享文件夹") != null, "back returns to workspace");
+            String folder = prefs.workspace().parent(all.get(0));
+            main(() -> prefs.saveWorkspace(prefs.workspace().rename(folder, "同步改名"), false));
+            until(() -> text(card, "同步改名") != null, "folder rename from shared model refreshes card");
+            // Insets arrive in current display coordinates. Exercise each camera-side edge.
+            for (DockGeometry.Box safe : new DockGeometry.Box[]{new DockGeometry.Box(0, 0, 720, 648), new DockGeometry.Box(0, 0, 620, 748), new DockGeometry.Box(0, 100, 720, 648), new DockGeometry.Box(100, 0, 620, 748)}) {
+                main(() -> CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, safe));
+                until(() -> {
+                    View panel = card.findViewById(R.id.launcher_panel);
+                    return Math.abs(panel.getLeft() - Ui.dp(activity, safe.x() / 2f)) <= 1 && Math.abs(panel.getTop() - Ui.dp(activity, safe.y() / 2f)) <= 1 && Math.abs(panel.getWidth() - Ui.dp(activity, 310 - (720 - safe.width()) / 2f)) <= 1 && Math.abs(panel.getHeight() - Ui.dp(activity, 280 - (748 - safe.height()) / 2f)) <= 1;
+                }, "content follows the reported safe edge without moving the full background");
+                main(() -> { filledBackground(); fixedGrid(prefs); });
+            }
+            main(() -> { CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, new DockGeometry.Box(160, 60, 560, 608)); bridge.action(ids[0], target, "edit", ""); });
+            until(() -> Math.abs(card.findViewById(R.id.launcher_panel).getLeft() - Ui.dp(activity, 80)) <= 1, "native card follows rotated-edge safe area");
+            main(() -> {
+                View panel = card.findViewById(R.id.launcher_panel);
+                require(panel.getVisibility() == View.VISIBLE && Math.abs(panel.getTop() - Ui.dp(activity, 30)) <= 1, "Toast does not cover or replace the native panel");
+                require(panel.getRight() <= card.getWidth() && panel.getBottom() <= card.getHeight(), "panel stays inside native host bounds");
+                filledBackground();
+                CoverApp.widgets(context).safeArea(null, 0, 0, null);
+            });
+            until(() -> card.findViewById(R.id.launcher_panel).getLeft() == 0, "restored content geometry reaches the host before idle-cache check");
+            until(() -> card.findViewById(R.id.launcher_panel).getHeight() == Ui.dp(activity, 280), "normal orientation restores full content height");
+            rotateDisplay(target, android.view.Surface.ROTATION_180);
+            until(() -> card.findViewById(R.id.launcher_catalog) != null, "180-degree native card uses the shared hub regions");
+            main(() -> {
+                View panel = card.findViewById(R.id.launcher_panel), dock = card.findViewById(R.id.launcher_pins);
+                require(panel.getTop() == 0 && panel.getLeft() == 0 && panel.getHeight() == Ui.dp(activity, 280), "shared layout uses available safe space without the old extra 20dp strip");
+                require(dock.getBottom() == panel.getHeight(), "independent Dock reaches the same safe bottom as the floating launcher");
+                filledBackground(); fixedGrid(prefs); sharedHubLayout(prefs);
+            });
+            surfaceBroadcasts(bridge, ids[0], target);
+            cardFrame("hub-180-card");
+            main(() -> { described(card, "全部应用（固定显示）").performClick(); bridge.action(ids[0], target, "apps", ""); filledBackground(); require(card.findViewById(R.id.launcher_body).getVisibility() == View.VISIBLE, "180-degree native body cannot collapse"); });
+            folderReturn(prefs, bridge, ids[0], target, folder);
+            nativeHostContinuity(context, prefs, ids[0], display.getDisplay());
+            // Keep the fixture host on the primary display while rotating its target;
+            // otherwise MainActivity recreation leaves the assertions on a detached card.
+            Activity rotatedHost = activity;
+            Activity stableHost = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK), android.app.ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle());
+            main(() -> {
+                activity = stableHost; card = host.createView(activity, ids[0], manager.getAppWidgetInfo(ids[0])); card.setPadding(0, 0, 0, 0);
+                FrameLayout root = new FrameLayout(activity); root.addView(card, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280))); activity.setContentView(root); rotatedHost.finish();
+            });
+            for (int rotation : new int[]{Surface.ROTATION_90, Surface.ROTATION_270}) {
+                rotateDisplay(target, rotation);
+                for (String hand : new String[]{"left", "right"}) {
+                    main(() -> prefs.data.edit().putString("hand_side", hand).commit());
+                    String[] bounds = {"pending"};
+                    try { until(() -> {
+                        View panel = card.findViewById(R.id.launcher_panel), sidebar = card.findViewById(R.id.launcher_rail_panel);
+                        bounds[0] = "rotation=" + rotation + ", hand=" + hand + ", panel=" + panel.getWidth() + "x" + panel.getHeight() + ", sidebar=" + (sidebar == null ? "missing" : sidebar.getLeft() + ".." + sidebar.getRight());
+                        int offset = AppLauncherStyle.railOffset(activity.getResources().getDisplayMetrics().density, hand.equals("right"));
+                        int inset = Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
+                        return sidebar != null && sidebar.getWidth() > 0 && Math.abs((hand.equals("left") ? sidebar.getLeft() - inset : sidebar.getRight() - panel.getWidth() + inset) - offset) <= 1;
+                    }, "landscape card centers the sidebar in the reserved gap on the selected side"); }
+                    catch (AssertionError failure) { throw new AssertionError(bounds[0], failure); }
+                    main(() -> {
+                        View panel = card.findViewById(R.id.launcher_panel), dock = card.findViewById(R.id.launcher_pins);
+                        WidgetSafeArea.Frame safe = CoverApp.widgets(context).launcherFrame(ids[0]);
+                        require(Math.abs(panel.getLeft() - Ui.dp(activity, safe.left())) <= 1 && Math.abs(panel.getTop() - Ui.dp(activity, safe.top())) <= 1 && Math.abs(panel.getHeight() - Ui.dp(activity, safe.height())) <= 1, "landscape content uses the launcher safe frame");
+                        require(dock.getBottom() == panel.getHeight(), "landscape Dock reaches the shared safe bottom");
+                        filledBackground(); fixedGrid(prefs); sharedHubLayout(prefs);
+                    });
+                    cardFrame("hub-" + (rotation == Surface.ROTATION_90 ? "90" : "270") + "-" + hand);
+                }
+                folderReturn(prefs, bridge, ids[0], target, folder);
+                // Reproduce Samsung retaining the natural full-display dimensions
+                // while the actual native host follows the rotated display.
+                main(() -> {
+                    android.graphics.Point pixels = SafeAreaManager.rawDisplaySize(display.getDisplay());
+                    float density = context.createDisplayContext(display.getDisplay()).getResources().getDisplayMetrics().density;
+                    Bundle stale = new Bundle();
+                    stale.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 360); stale.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 360);
+                    stale.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 374); stale.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 374);
+                    manager.updateAppWidgetOptions(ids[0], stale);
+                    card.setLayoutParams(new FrameLayout.LayoutParams(Ui.dp(activity, pixels.x / density), Ui.dp(activity, pixels.y / density))); bridge.refresh();
+                });
+                until(() -> card.findViewById(R.id.launcher_panel).getHeight() == card.getHeight(), "stale natural-orientation options do not shorten the rotated full-screen launcher");
+                main(() -> { sharedHubLayout(prefs); fixedGrid(prefs); });
+                main(() -> {
+                    manager.updateAppWidgetOptions(ids[0], CoverApp.widgets(context).options(new android.util.SizeF(310, 280)));
+                    card.setLayoutParams(new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280))); bridge.refresh();
+                });
+                until(() -> card.findViewById(R.id.launcher_panel).getHeight() == Ui.dp(activity, 280), "resized cards retain their own bounds after full-screen rotation");
+            }
+            rotateDisplay(target, android.view.Surface.ROTATION_0);
+            until(() -> card.findViewById(R.id.launcher_catalog) == null, "returning to zero degrees restores the existing card presentation");
+            until(() -> cache.pendingIconCount() == 0, "icon queue drains"); int decodes = cache.decodeCount(); SystemClock.sleep(400); require(cache.decodeCount() == decodes, "idle card updates do not restart icon decoding");
+            main(() -> { cache.trimMemory(); bridge.refresh(); }); SystemClock.sleep(200);
+            require(cache.decodeCount() == decodes, "shared-cache eviction preserves current card bitmaps without decode loops");
+            before = prefs.data.getAll();
+            android.widget.Toast previousToast = nativeToast(bridge);
+            main(() -> bridge.action(ids[0], 0, "edit", "")); SystemClock.sleep(100);
+            require(nativeToast(bridge) == previousToast, "wrong-display stale edit action cannot replace the Toast"); require(before.equals(prefs.data.getAll()), "navigation never writes launcher configuration");
+            main(() -> {
+                boolean[] accepted = {true}; CoverApp.launcher(context).launch(context, prefs, all.get(0), 0, () -> true, ignored -> { }, value -> accepted[0] = value);
+                require(!accepted[0], "shared launch policy rejects primary display");
+                CoverApp.launcher(context).launch(context, prefs, all.get(0), target, () -> false, ignored -> { }, value -> accepted[0] = value);
+                require(!accepted[0], "shared launch policy rejects detached owner");
+                prefs.data.edit().putInt("display", 99999).commit(); bridge.refresh();
+            });
+            until(() -> text(card, "请先选择目标外屏") != null, "missing external display cannot fall back to primary");
+            main(this::filledBackground);
+            main(() -> { prefs.data.edit().putInt("display", target).commit(); bridge.refresh(); });
+            until(() -> text(card, "同步改名") != null, "display recovery reads saved shared workspace");
+            main(() -> { host.deleteHost(); bridge.refresh(); }); require(bridge.cards().length == 0, "last card deletion removes provider instances");
+            return "PASS: " + assertions + " launcher widget checks; Android host verified, Samsung firmware pending";
+        } finally {
+            cache.setTestEntries(null);
+            main(() -> { if (host != null) { host.stopListening(); host.deleteHost(); } bridge.refresh(); if (activity != null) activity.finish(); });
+            prefs.data.edit().clear().commit(); test.getUiAutomation().dropShellPermissionIdentity(); display.release(); surface.release(); texture.release();
+        }
+    }
+}
