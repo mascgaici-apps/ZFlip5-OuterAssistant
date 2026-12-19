@@ -49,6 +49,22 @@ final class LauncherWidgetChecks {
         require(transparent(card.findViewById(R.id.launcher_catalog)), "application catalog does not paint a solid card panel");
         require(transparent(card.findViewById(R.id.launcher_rail_surface)), "sidebar surface does not paint a solid card panel");
     }
+    private void wallpaperLayer(Prefs prefs) {
+        View layer = card.findViewById(R.id.launcher_wallpaper);
+        require(layer instanceof android.widget.ImageView, "native launcher exposes a dedicated wallpaper image layer behind its content");
+        main(() -> prefs.launcherWallpaperUri("coveros:color:173B57"));
+        until(() -> layer.getVisibility() == View.VISIBLE && ((android.widget.ImageView) layer).getDrawable() != null,
+                "native launcher refreshes its wallpaper layer after a preference change");
+        main(() -> {
+            android.graphics.drawable.Drawable drawable = ((android.widget.ImageView) layer).getDrawable();
+            require(drawable instanceof android.graphics.drawable.BitmapDrawable, "native wallpaper is delivered as a RemoteViews bitmap");
+            android.graphics.Bitmap bitmap = ((android.graphics.drawable.BitmapDrawable) drawable).getBitmap();
+            require(bitmap.getWidth() > 0 && bitmap.getHeight() > 0 && bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2) == 0xFF173B57,
+                    "native wallpaper bitmap contains the selected solid color");
+        });
+        main(() -> prefs.launcherWallpaperUri(""));
+        until(() -> layer.getVisibility() == View.GONE, "clearing wallpaper hides the native wallpaper layer");
+    }
     private void sharedHubLayout(Prefs prefs) {
         sharedHubLayout(prefs, 0);
     }
@@ -438,6 +454,7 @@ final class LauncherWidgetChecks {
                 FrameLayout root = new FrameLayout(activity); root.setBackgroundColor(Ui.BACKGROUND); root.addView(card, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280), android.view.Gravity.CENTER)); activity.setContentView(root); activity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.systemBars()); host.startListening(); bridge.refresh();
             });
             until(() -> text(card, "共享别名") != null, "card displays the visible aliased app while the folder fixture is intentionally below the first viewport");
+            wallpaperLayer(prefs);
             main(() -> {
                 Bundle shown = new Bundle(), hidden = new Bundle(); shown.putBoolean("visible", true); hidden.putBoolean("visible", false);
                 bridge.optionsChanged(-1, shown); require(!bridge.visible(target), "unknown widget cannot hide launcher entry");
