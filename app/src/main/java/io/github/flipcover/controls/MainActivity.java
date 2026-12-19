@@ -668,126 +668,45 @@ public final class MainActivity extends Activity {
     }
     private String displaySummary() { Display display = Displays.selected(this, prefs); return display == null ? "尚未选择可用外屏" : display.getName() + (display.getState() == Display.STATE_ON ? " · 已亮起" : " · 未亮起"); }
     private void coverDensitySettings() {
-        begin("外屏系统显示设置", "cover_density");
+        begin("外屏显示设置", "cover_density");
         Display target = Displays.selected(this, prefs);
         if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER) || android.os.Build.MODEL == null
                 || !android.os.Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
                 || target == null || target.getDisplayId() != 1) {
-            note("此功能仅适用于 Samsung SM-F731 系列，并且必须确认 Display 1 是当前目标外屏。当前设备或外屏选择不符合条件，未开放系统 DPI 修改。");
+            note("此功能仅适用于 Samsung SM-F731 系列，并且必须确认 Display 1 是当前目标外屏。当前设备或外屏选择不符合条件，未开放系统显示参数修改。");
             related("目标外屏", "display"); related("权限中心", "permissions"); return;
         }
-        note("这是系统级修改：只针对外屏 Display 1，可能影响外屏桌面、系统卡片和其他应用。需要先启动 Shizuku 并授予本应用权限；不需要 Root。DPI、逻辑分辨率和刷新率是三项独立设置。分辨率不会增加屏幕物理像素；刷新率只能选择系统实际报告支持的模式。");
-        LinearLayout current = group("cover-density-current");
-        TextView status = SettingsUi.text(this, "正在读取外屏系统 DPI…", 15, SettingsUi.MUTED);
-        status.setTag("cover-density-status"); status.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12)); current.addView(status);
-        LinearLayout controls = group("cover-density-controls");
-        SettingsUi.section(controls, "设置目标 DPI");
-        EditText value = new EditText(this); value.setTag("cover-density-value"); value.setSingleLine(true); value.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); value.setText("340"); value.setSelectAllOnFocus(true);
-        value.setHint("输入 72–600"); value.setTextColor(SettingsUi.TEXT); value.setHintTextColor(SettingsUi.MUTED);
-        value.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
-        controls.addView(value, new LinearLayout.LayoutParams(-1, Ui.dp(this, 54)));
-        LinearLayout presets = SettingsUi.row(this); presets.setGravity(Gravity.CENTER);
-        for (int dpi : new int[]{280, 300, 320, 340, 360, 380, 400}) {
-            Button preset = SettingsUi.button(this, String.valueOf(dpi), () -> value.setText(String.valueOf(dpi)));
-            preset.setTextSize(12); preset.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1); lp.setMargins(Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 2), Ui.dp(this, 4)); presets.addView(preset, lp);
-        }
-        controls.addView(presets);
-        note("建议先从 320 或 340 开始。DPI 越高，系统逻辑界面通常越紧凑；数值越低，界面元素通常越大。修改后请观察外屏桌面、快捷栏和常用应用。");
-        View[] restoreRow = {null};
-        LinearLayout actions = group("cover-density-actions");
-        Runnable read = () -> CoverApp.bridge(this).run("cover_density_read", 1, 0, "", result -> {
-            if (isDestroyed() || !route.equals("cover_density")) return;
-            if (result.ok) {
-                String physical = densityMatch(result.output, "Physical density");
-                String override = densityMatch(result.output, "Override density");
-                status.setText("物理 DPI：" + (physical.isEmpty() ? "未知" : physical)
-                        + "\n当前系统覆盖：" + (override.isEmpty() ? "无（使用物理值）" : override)
-                        + "\n当前生效 DPI：" + (override.isEmpty() ? physical : override)
-                        + "\n目标显示器：Display 1");
-                status.setTextColor(SettingsUi.TEXT);
-            } else status.setText("读取失败：" + result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
-        });
-        actions.addView(SettingsUi.settingRow(this, 0, "重新读取当前 DPI", "只读检测，不改变系统设置", read));
-        actions.addView(SettingsUi.settingRow(this, 0, "应用新的系统 DPI", "保存首次修改前的恢复点，然后修改并验证", () -> {
-            String raw = value.getText().toString().trim(); int dpi;
-            try { dpi = Integer.parseInt(raw); } catch (NumberFormatException error) { toast("请输入有效 DPI 数值"); return; }
-            if (dpi < 72 || dpi > 600) { toast("DPI 范围为 72–600"); return; }
-            confirm("修改外屏系统 DPI？", "将只修改 Display 1。首次修改前会保存当前覆盖状态，之后可以恢复。修改期间外屏界面可能短暂重排。", "应用 " + dpi + " DPI", () ->
-                CoverApp.bridge(this).run("cover_density_read", 1, 0, "", before -> {
-                    if (!before.ok) { toast("无法读取原始 DPI，已取消修改：" + before.message); return; }
-                    if (!prefs.data.getBoolean("cover_density_restore_point_saved", false)) {
-                        String override = densityMatch(before.output, "Override density");
-                        prefs.data.edit().putString("cover_density_restore_point", override.isEmpty() ? "reset" : "override:" + override).putBoolean("cover_density_restore_point_saved", true).apply();
-                        if (restoreRow[0] != null) {
-                            restoreRow[0].setEnabled(true);
-                            if (restoreRow[0] instanceof SettingsUi.ValueRow row) row.value(override.isEmpty() ? "原先没有系统覆盖值，将恢复设备物理 DPI" : "原先覆盖值：" + override + " DPI");
-                        }
-                    }
-                    boolean previousManagedDensity = prefs.data.getBoolean("cover_density_system_override_active", false);
-                    prefs.data.edit().putBoolean("cover_density_system_override_active", true).apply();
-                    CoverApp.bridge(this).run("cover_density_set", 1, dpi, "", result -> {
-                        if (!result.ok) prefs.data.edit().putBoolean("cover_density_system_override_active", previousManagedDensity).apply();
-                        if (isDestroyed()) return;
-                        toast(result.message);
-                        status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
-                        status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
-                    });
-                }));
-        }));
-        String restorePoint = prefs.data.getString("cover_density_restore_point", "");
-        SettingsUi.ValueRow restore = SettingsUi.valueRow(this, "恢复首次修改前的 DPI", restorePoint.isEmpty() ? "尚未保存恢复点" : restorePoint.equals("reset") ? "原先没有系统覆盖值，将恢复设备物理 DPI" : "原先覆盖值：" + restorePoint.substring("override:".length()) + " DPI", () -> {
-            String savedPoint = prefs.data.getString("cover_density_restore_point", "");
-            if (savedPoint.isEmpty()) { toast("尚未保存恢复点"); return; }
-            confirm("恢复外屏原始 DPI？", "将恢复本功能第一次修改前记录的系统状态，不会改动内屏。", "恢复原值", () -> {
-                boolean previousManagedDensity = prefs.data.getBoolean("cover_density_system_override_active", false);
-                boolean restoredManagedDensity = !savedPoint.equals("reset");
-                prefs.data.edit().putBoolean("cover_density_system_override_active", restoredManagedDensity).apply();
-                CoverApp.bridge(this).run("cover_density_restore", 1, 0, savedPoint, result -> {
-                    if (!result.ok) prefs.data.edit().putBoolean("cover_density_system_override_active", previousManagedDensity).apply();
-                    if (isDestroyed()) return;
-                    toast(result.message);
-                    status.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
-                    status.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                    if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
-                });
-            });
-        });
-        restore.setEnabled(!restorePoint.isEmpty()); restoreRow[0] = restore; actions.addView(restore);
-        // Optional display controls are deliberately collapsed into the DPI page.
-        LinearLayout extras = group("cover-display-options");
-        SettingsUi.section(extras, "可选：同时修改其他显示参数");
-        LinearLayout sizePanel = SettingsUi.column(this);
-        sizePanel.setVisibility(View.GONE); extras.addView(sizePanel);
-        TextView sizeHint = SettingsUi.text(this, "同比例模式：修改任一边，另一边自动计算", 12, SettingsUi.MUTED);
-        Switch resolutionEnabled = SettingsUi.toggle(extras, "同时修改分辨率", "默认关闭；只修改 DPI 时不触碰分辨率", false, checked -> {
-            sizePanel.setVisibility(checked ? View.VISIBLE : View.GONE);
-        });
-        Switch freeSize = SettingsUi.toggle(sizePanel, "自由修改尺寸", "关闭时按原始宽高比例联动", false, checked -> {
-            sizeHint.setText(checked ? "自由模式：宽、高可独立输入" : "同比例模式：修改任一边，另一边自动计算");
-        });
-        EditText widthInput = new EditText(this), heightInput = new EditText(this);
-        widthInput.setSingleLine(true); heightInput.setSingleLine(true);
-        widthInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        heightInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        widthInput.setText("748"); heightInput.setText("720");
-        widthInput.setHint("宽度"); heightInput.setHint("高度");
-        widthInput.setTextColor(SettingsUi.TEXT); heightInput.setTextColor(SettingsUi.TEXT);
+        note("分辨率、DPI 和刷新率分开应用、分开重置。每项首次修改前都会保存自己的恢复点；重置只影响对应项目。需要 Shizuku 授权，不需要 Root。");
+
+        // 1. Resolution
+        LinearLayout sizeGroup = group("cover-size-settings");
+        SettingsUi.section(sizeGroup, "屏幕尺寸 / 分辨率");
+        TextView sizeStatus = SettingsUi.text(this, "正在读取外屏当前分辨率…", 12, SettingsUi.MUTED);
+        sizeGroup.addView(sizeStatus);
         LinearLayout dimensions = SettingsUi.row(this);
-        dimensions.addView(widthInput, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
-        dimensions.addView(heightInput, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
-        sizePanel.addView(dimensions);
-        sizePanel.addView(sizeHint);
+        EditText widthInput = new EditText(this), heightInput = new EditText(this);
+        for (EditText input : new EditText[]{widthInput, heightInput}) {
+            input.setSingleLine(true);
+            input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+            input.setTextColor(SettingsUi.TEXT);
+            input.setHintTextColor(SettingsUi.MUTED);
+            input.setSelectAllOnFocus(true);
+            input.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+            dimensions.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
+        }
+        widthInput.setHint("宽度"); heightInput.setHint("高度");
+        widthInput.setText("748"); heightInput.setText("720");
+        sizeGroup.addView(dimensions);
+        Switch lockRatio = SettingsUi.toggle(sizeGroup, "锁定宽高比例", "开启时按外屏原生比例 748:720 联动；关闭后宽、高独立设置", true, checked -> { });
         final boolean[] syncingSize = {false};
         widthInput.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int st, int count, int after) { }
             public void onTextChanged(CharSequence s, int st, int before, int count) {
-                if (syncingSize[0] || freeSize.isChecked()) return;
+                if (syncingSize[0] || !lockRatio.isChecked()) return;
                 try {
-                    int width = Integer.parseInt(s.toString());
-                    int height = Math.max(1, Math.round(width * 720f / 748f));
-                    syncingSize[0] = true; heightInput.setText(String.valueOf(height)); syncingSize[0] = false;
+                    int w = Integer.parseInt(s.toString());
+                    int h = Math.max(1, Math.round(w * 720f / 748f));
+                    syncingSize[0] = true; heightInput.setText(String.valueOf(h)); syncingSize[0] = false;
                 } catch (NumberFormatException ignored) { }
             }
             public void afterTextChanged(android.text.Editable e) { }
@@ -795,132 +714,231 @@ public final class MainActivity extends Activity {
         heightInput.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int st, int count, int after) { }
             public void onTextChanged(CharSequence s, int st, int before, int count) {
-                if (syncingSize[0] || freeSize.isChecked()) return;
+                if (syncingSize[0] || !lockRatio.isChecked()) return;
                 try {
-                    int height = Integer.parseInt(s.toString());
-                    int width = Math.max(1, Math.round(height * 748f / 720f));
-                    syncingSize[0] = true; widthInput.setText(String.valueOf(width)); syncingSize[0] = false;
+                    int h = Integer.parseInt(s.toString());
+                    int w = Math.max(1, Math.round(h * 748f / 720f));
+                    syncingSize[0] = true; widthInput.setText(String.valueOf(w)); syncingSize[0] = false;
                 } catch (NumberFormatException ignored) { }
             }
             public void afterTextChanged(android.text.Editable e) { }
         });
-        LinearLayout modePanel = SettingsUi.column(this);
-        modePanel.setVisibility(View.GONE); extras.addView(modePanel);
-        Switch modeEnabled = SettingsUi.toggle(extras, "同时修改刷新率", "默认关闭；只选择系统报告支持的显示模式", false, checked -> {
-            modePanel.setVisibility(checked ? View.VISIBLE : View.GONE);
+        View[] sizeResetRef = {null};
+        Button sizeReset = SettingsUi.button(this, "重置", () -> {
+            String saved = prefs.data.getString("cover_size_restore_point", "");
+            if (saved.isEmpty()) { toast("尚未保存分辨率恢复点；请先应用一次分辨率"); return; }
+            confirm("重置外屏分辨率？", "只恢复首次修改前 Display 1 的逻辑分辨率，不影响 DPI 和刷新率。", "恢复原分辨率", () ->
+                CoverApp.bridge(this).run("cover_size_restore", 1, 0, saved, result -> {
+                    if (isDestroyed()) return;
+                    toast(result.message);
+                    sizeStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
+                    sizeStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                    if (result.ok) readSize.run();
+                }));
         });
-        TextView modeStatus = SettingsUi.text(this, "正在读取外屏支持的显示模式…", 12, SettingsUi.MUTED);
-        modePanel.addView(modeStatus);
-        LinearLayout modeChoices = SettingsUi.column(this); modePanel.addView(modeChoices);
-        final String[] selectedMode = {""};
-        Runnable readModes = () -> CoverApp.bridge(this).run("cover_display_read", 1, 0, "", result -> {
-            if (isDestroyed() || !route.equals("cover_density")) return;
-            if (!result.ok) { modeStatus.setText("读取支持模式失败：" + result.message); return; }
-            java.util.regex.Matcher modes = java.util.regex.Pattern.compile("(?m)^([0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\.[0-9]+)?)Hz$").matcher(result.output);
-            java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
-            while (modes.find()) unique.add(modes.group(1));
-            modeChoices.removeAllViews();
-            for (String mode : unique) {
-                Button choice = SettingsUi.button(this, mode + "Hz", () -> {
-                    selectedMode[0] = mode; modeStatus.setText("已选择：" + mode + "Hz");
-                });
-                choice.setTextSize(12); modeChoices.addView(choice);
-            }
-            String active = displayLineMatch(result.output, "Active mode");
-            if (selectedMode[0].isEmpty() && !active.isEmpty()) selectedMode[0] = active.replace("Hz", "");
-            modeStatus.setText(unique.isEmpty() ? "系统没有报告可选显示模式" : "当前活动模式：" + (active.isEmpty() ? "未知" : active) + "；点击下方模式选择");
-        });
-        modePanel.addView(SettingsUi.settingRow(this, 0, "重新读取支持模式", "不修改系统设置", readModes));
-        View applyRow = SettingsUi.settingRow(this, 0, "应用 DPI + 已勾选的显示参数", "只修改 DPI；分辨率和刷新率仅在勾选后应用", () -> {
-            final int dpi;
-            try { dpi = Integer.parseInt(value.getText().toString().trim()); }
-            catch (NumberFormatException error) { toast("请输入有效 DPI 数值"); return; }
-            if (dpi < 72 || dpi > 600) { toast("DPI 范围为 72–600"); return; }
-            final String requestedSize;
-            if (resolutionEnabled.isChecked()) {
-                try {
-                    int w = Integer.parseInt(widthInput.getText().toString().trim());
-                    int h = Integer.parseInt(heightInput.getText().toString().trim());
-                    if (w < 320 || h < 320 || w > 4096 || h > 4096) throw new NumberFormatException();
-                    requestedSize = w + "x" + h;
-                } catch (NumberFormatException error) { toast("宽、高需为 320–4096 的整数"); return; }
-            } else requestedSize = "";
-            final String requestedMode = modeEnabled.isChecked() ? selectedMode[0] : "";
-            if (modeEnabled.isChecked() && requestedMode.isEmpty()) { toast("请先选择一个系统支持的刷新率／显示模式"); return; }
-            String summary = "DPI：" + dpi + (resolutionEnabled.isChecked() ? "；分辨率：" + requestedSize : "")
-                    + (modeEnabled.isChecked() ? "；显示模式：" + requestedMode : "")
-                    + "。首次修改前分别保存各项原始状态。";
-            confirm("应用所选外屏显示参数？", summary, "开始应用", () ->
-                CoverApp.bridge(this).run("cover_density_read", 1, 0, "", beforeDpi -> {
-                    if (!beforeDpi.ok) { toast("无法读取 DPI 原值，已取消：" + beforeDpi.message); return; }
-                    CoverApp.bridge(this).run("cover_display_read", 1, 0, "", beforeDisplay -> {
-                        if ((resolutionEnabled.isChecked() || modeEnabled.isChecked()) && !beforeDisplay.ok) {
-                            toast("无法读取分辨率／显示模式原值，已取消：" + beforeDisplay.message); return;
-                        }
-                        if (!prefs.data.getBoolean("cover_density_restore_point_saved", false)) {
-                            String old = densityMatch(beforeDpi.output, "Override density");
-                            prefs.data.edit().putString("cover_density_restore_point", old.isEmpty() ? "reset" : "override:" + old).putBoolean("cover_density_restore_point_saved", true).apply();
-                            if (restoreRow[0] != null) restoreRow[0].setEnabled(true);
-                        }
-                        if (resolutionEnabled.isChecked() && !prefs.data.getBoolean("cover_size_restore_point_saved", false)) {
-                            String old = displayLineMatch(beforeDisplay.output, "Override size");
-                            prefs.data.edit().putString("cover_size_restore_point", old.isEmpty() ? "reset" : "override:" + old).putBoolean("cover_size_restore_point_saved", true).apply();
-                        }
-                        if (modeEnabled.isChecked() && !prefs.data.getBoolean("cover_mode_restore_point_saved", false)) {
-                            String old = displayLineMatch(beforeDisplay.output, "Preferred mode");
-                            if (old.isEmpty() || old.startsWith("unavailable")) { toast("系统没有可读取的刷新率恢复点，已取消"); return; }
-                            prefs.data.edit().putString("cover_mode_restore_point", old.equals("null") ? "reset" : old).putBoolean("cover_mode_restore_point_saved", true).apply();
-                        }
-                        CoverApp.bridge(this).run("cover_density_set", 1, dpi, "", densityResult -> {
-                            if (!densityResult.ok) { toast(densityResult.message); status.setText(densityResult.message); status.setTextColor(SettingsUi.DANGER); return; }
-                            Runnable finishApply = () -> {
-                                if (isDestroyed()) return;
-                                toast("所选显示参数已提交；请以重新读取结果为准");
-                                status.setText("DPI：" + densityResult.message + "\n分辨率／刷新率操作已完成或已跳过。");
-                                status.setTextColor(SettingsUi.ACCENT);
-                                if (CoverService.instance != null) CoverService.instance.refreshSafeArea();
-                                main.postDelayed(read, 700); main.postDelayed(readModes, 900);
-                            };
-                            Runnable applyMode = () -> {
-                                if (!modeEnabled.isChecked()) { finishApply.run(); return; }
-                                CoverApp.bridge(this).run("cover_mode_set", 1, 0, requestedMode, modeResult -> {
-                                    if (!modeResult.ok) { toast("DPI 已修改；刷新率设置失败：" + modeResult.message); status.setText(modeResult.message); status.setTextColor(SettingsUi.DANGER); }
-                                    else finishApply.run();
-                                });
-                            };
-                            if (!resolutionEnabled.isChecked()) { applyMode.run(); return; }
-                            CoverApp.bridge(this).run("cover_size_set", 1, 0, requestedSize, sizeResult -> {
-                                if (!sizeResult.ok) { toast("DPI 已修改；分辨率设置失败：" + sizeResult.message); status.setText(sizeResult.message); status.setTextColor(SettingsUi.DANGER); return; }
-                                applyMode.run();
-                            });
-                        });
+        Button sizeApply = SettingsUi.button(this, "应用", () -> {
+            final int w, h;
+            try {
+                w = Integer.parseInt(widthInput.getText().toString().trim());
+                h = Integer.parseInt(heightInput.getText().toString().trim());
+            } catch (NumberFormatException error) { toast("请输入有效的宽度和高度"); return; }
+            if (w < 320 || h < 320 || w > 4096 || h > 4096) { toast("宽、高需为 320–4096 的整数"); return; }
+            String requested = w + "x" + h;
+            confirm("应用外屏分辨率？", "将 Display 1 的逻辑尺寸设置为 " + requested + "。这不会增加物理像素，可能影响界面布局和性能。", "应用 " + requested, () ->
+                CoverApp.bridge(this).run("cover_display_read", 1, 0, "", before -> {
+                    if (!before.ok) { toast("读取分辨率原值失败，已取消：" + before.message); return; }
+                    if (!prefs.data.getBoolean("cover_size_restore_point_saved", false)) {
+                        String old = displayLineMatch(before.output, "Override size");
+                        prefs.data.edit().putString("cover_size_restore_point", old.isEmpty() ? "reset" : "override:" + old)
+                                .putBoolean("cover_size_restore_point_saved", true).apply();
+                        sizeReset.setEnabled(true);
+                    }
+                    CoverApp.bridge(this).run("cover_size_set", 1, 0, requested, result -> {
+                        if (isDestroyed()) return;
+                        toast(result.message);
+                        sizeStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
+                        sizeStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readSize, 700); }
                     });
                 }));
         });
-        extras.addView(applyRow);
+        LinearLayout sizeActions = SettingsUi.row(this);
+        sizeActions.addView(sizeReset, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
+        sizeActions.addView(sizeApply, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
+        sizeGroup.addView(sizeActions);
+        sizeResetRef[0] = sizeReset;
         String sizeRestorePoint = prefs.data.getString("cover_size_restore_point", "");
-        SettingsUi.ValueRow restoreSize = SettingsUi.valueRow(this, "恢复首次修改前的分辨率", sizeRestorePoint.isEmpty() ? "尚未保存恢复点" : sizeRestorePoint.equals("reset") ? "恢复设备原生逻辑尺寸" : "原覆盖值：" + sizeRestorePoint.substring("override:".length()), () -> {
-            String saved = prefs.data.getString("cover_size_restore_point", "");
-            if (saved.isEmpty()) { toast("尚未保存分辨率恢复点"); return; }
-            confirm("恢复外屏原始分辨率？", "只恢复首次修改前 Display 1 的逻辑尺寸。", "恢复原值", () ->
-                CoverApp.bridge(this).run("cover_size_restore", 1, 0, saved, result -> {
-                    toast(result.message); if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(read, 700); }
+        sizeReset.setEnabled(!sizeRestorePoint.isEmpty());
+        Runnable readSize = () -> CoverApp.bridge(this).run("cover_display_read", 1, 0, "", result -> {
+            if (isDestroyed() || !route.equals("cover_density")) return;
+            if (!result.ok) { sizeStatus.setText("读取分辨率失败：" + result.message); return; }
+            String override = displayLineMatch(result.output, "Override size");
+            String active = displayLineMatch(result.output, "Active mode");
+            String currentSize = !override.isEmpty() ? override : active.replaceAll("@.*$", "").replaceAll("Hz$", "");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("([0-9]{3,4})x([0-9]{3,4})").matcher(currentSize);
+            if (m.find()) {
+                syncingSize[0] = true; widthInput.setText(m.group(1)); heightInput.setText(m.group(2)); syncingSize[0] = false;
+            }
+            sizeStatus.setText("当前逻辑尺寸：" + (currentSize.isEmpty() ? "系统未报告" : currentSize)
+                    + (override.isEmpty() ? "（未设置覆盖）" : "（系统覆盖）"));
+            sizeStatus.setTextColor(SettingsUi.TEXT);
+        });
+        readSize.run();
+
+        // 2. DPI
+        LinearLayout dpiGroup = group("cover-dpi-settings");
+        SettingsUi.section(dpiGroup, "系统 DPI");
+        TextView dpiStatus = SettingsUi.text(this, "正在读取外屏系统 DPI…", 13, SettingsUi.MUTED);
+        dpiGroup.addView(dpiStatus);
+        EditText dpiInput = new EditText(this);
+        dpiInput.setSingleLine(true); dpiInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        dpiInput.setText("340"); dpiInput.setHint("输入 72–600");
+        dpiInput.setTextColor(SettingsUi.TEXT); dpiInput.setHintTextColor(SettingsUi.MUTED);
+        dpiInput.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+        dpiGroup.addView(dpiInput, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
+        LinearLayout presets = SettingsUi.row(this);
+        for (int dpi : new int[]{280, 300, 320, 340, 360, 380, 400}) {
+            Button preset = SettingsUi.button(this, String.valueOf(dpi), () -> dpiInput.setText(String.valueOf(dpi)));
+            preset.setTextSize(12); presets.addView(preset, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1));
+        }
+        dpiGroup.addView(presets);
+        View[] dpiResetRef = {null};
+        Button dpiReset = SettingsUi.button(this, "重置", () -> {
+            String saved = prefs.data.getString("cover_density_restore_point", "");
+            if (saved.isEmpty()) { toast("尚未保存 DPI 恢复点；请先应用一次 DPI"); return; }
+            confirm("重置外屏 DPI？", "只恢复首次修改前 Display 1 的系统 DPI，不影响分辨率和刷新率。", "恢复原 DPI", () -> {
+                boolean previous = prefs.data.getBoolean("cover_density_system_override_active", false);
+                prefs.data.edit().putBoolean("cover_density_system_override_active", !saved.equals("reset")).apply();
+                CoverApp.bridge(this).run("cover_density_restore", 1, 0, saved, result -> {
+                    if (!result.ok) prefs.data.edit().putBoolean("cover_density_system_override_active", previous).apply();
+                    if (isDestroyed()) return;
+                    toast(result.message);
+                    dpiStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
+                    dpiStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                    if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDpi, 700); }
+                });
+            });
+        });
+        Button dpiApply = SettingsUi.button(this, "应用", () -> {
+            final int dpi;
+            try { dpi = Integer.parseInt(dpiInput.getText().toString().trim()); }
+            catch (NumberFormatException error) { toast("请输入有效 DPI 数值"); return; }
+            if (dpi < 72 || dpi > 600) { toast("DPI 范围为 72–600"); return; }
+            confirm("应用外屏 DPI？", "只修改 Display 1 的系统 DPI。", "应用 " + dpi + " DPI", () ->
+                CoverApp.bridge(this).run("cover_density_read", 1, 0, "", before -> {
+                    if (!before.ok) { toast("读取 DPI 原值失败，已取消：" + before.message); return; }
+                    if (!prefs.data.getBoolean("cover_density_restore_point_saved", false)) {
+                        String old = densityMatch(before.output, "Override density");
+                        prefs.data.edit().putString("cover_density_restore_point", old.isEmpty() ? "reset" : "override:" + old)
+                                .putBoolean("cover_density_restore_point_saved", true).apply();
+                        dpiReset.setEnabled(true);
+                    }
+                    boolean previous = prefs.data.getBoolean("cover_density_system_override_active", false);
+                    prefs.data.edit().putBoolean("cover_density_system_override_active", true).apply();
+                    CoverApp.bridge(this).run("cover_density_set", 1, dpi, "", result -> {
+                        if (!result.ok) prefs.data.edit().putBoolean("cover_density_system_override_active", previous).apply();
+                        if (isDestroyed()) return;
+                        toast(result.message);
+                        dpiStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
+                        dpiStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                        if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDpi, 700); }
+                    });
                 }));
         });
-        restoreSize.setEnabled(!sizeRestorePoint.isEmpty()); extras.addView(restoreSize);
-        String modeRestorePoint = prefs.data.getString("cover_mode_restore_point", "");
-        SettingsUi.ValueRow restoreMode = SettingsUi.valueRow(this, "恢复首次修改前的刷新率／显示模式", modeRestorePoint.isEmpty() ? "尚未保存恢复点" : modeRestorePoint.equals("reset") ? "恢复系统自动管理" : "原偏好：" + modeRestorePoint, () -> {
+        LinearLayout dpiActions = SettingsUi.row(this);
+        dpiActions.addView(dpiReset, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
+        dpiActions.addView(dpiApply, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
+        dpiGroup.addView(dpiActions);
+        String dpiRestorePoint = prefs.data.getString("cover_density_restore_point", "");
+        dpiReset.setEnabled(!dpiRestorePoint.isEmpty());
+        Runnable readDpi = () -> CoverApp.bridge(this).run("cover_density_read", 1, 0, "", result -> {
+            if (isDestroyed() || !route.equals("cover_density")) return;
+            if (!result.ok) { dpiStatus.setText("读取 DPI 失败：" + result.message); return; }
+            String physical = densityMatch(result.output, "Physical density");
+            String override = densityMatch(result.output, "Override density");
+            String active = override.isEmpty() ? physical : override;
+            if (!active.isEmpty()) dpiInput.setText(active);
+            dpiStatus.setText("物理 DPI：" + (physical.isEmpty() ? "未知" : physical)
+                    + " · 当前覆盖：" + (override.isEmpty() ? "无" : override)
+                    + " · 生效 DPI：" + (active.isEmpty() ? "未知" : active));
+            dpiStatus.setTextColor(SettingsUi.TEXT);
+        });
+        readDpi.run();
+
+        // 3. Refresh rate / preferred display mode
+        LinearLayout modeGroup = group("cover-refresh-settings");
+        SettingsUi.section(modeGroup, "屏幕刷新率");
+        TextView modeStatus = SettingsUi.text(this, "正在读取外屏支持的刷新率…", 13, SettingsUi.MUTED);
+        modeGroup.addView(modeStatus);
+        LinearLayout modeChoices = SettingsUi.row(this);
+        modeChoices.setGravity(Gravity.CENTER_VERTICAL);
+        modeGroup.addView(modeChoices);
+        final String[] selectedMode = {""};
+        final java.util.LinkedHashSet<String> supportedModes = new java.util.LinkedHashSet<>();
+        Runnable readModes = () -> CoverApp.bridge(this).run("cover_display_read", 1, 0, "", result -> {
+            if (isDestroyed() || !route.equals("cover_density")) return;
+            if (!result.ok) { modeStatus.setText("读取刷新率失败：" + result.message); return; }
+            supportedModes.clear(); modeChoices.removeAllViews();
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?m)^([0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\.[0-9]+)?)Hz$").matcher(result.output);
+            while (matcher.find()) supportedModes.add(matcher.group(1));
+            String active = displayLineMatch(result.output, "Active mode");
+            if (selectedMode[0].isEmpty() && !active.isEmpty()) selectedMode[0] = active.replace("Hz", "");
+            for (String mode : supportedModes) {
+                Button choice = SettingsUi.button(this, mode.substring(mode.indexOf('@') + 1) + " Hz", () -> {
+                    selectedMode[0] = mode;
+                    modeStatus.setText("已选择显示模式：" + mode + "Hz");
+                });
+                choice.setTextSize(12);
+                modeChoices.addView(choice, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1));
+            }
+            modeStatus.setText("当前活动模式：" + (active.isEmpty() ? "未知" : active)
+                    + "；可选模式：" + (supportedModes.isEmpty() ? "系统未报告" : String.join("、", supportedModes)));
+        });
+        View[] modeResetRef = {null};
+        Button modeReset = SettingsUi.button(this, "重置", () -> {
             String saved = prefs.data.getString("cover_mode_restore_point", "");
-            if (saved.isEmpty()) { toast("尚未保存刷新率恢复点"); return; }
-            confirm("恢复外屏原始刷新率？", "恢复首次记录的系统偏好或交回系统自动管理。", "恢复原值", () ->
+            if (saved.isEmpty()) { toast("尚未保存刷新率恢复点；请先应用一次刷新率"); return; }
+            confirm("重置外屏刷新率？", "只恢复首次修改前的显示模式偏好，不影响分辨率和 DPI。", "恢复原刷新率", () ->
                 CoverApp.bridge(this).run("cover_mode_restore", 1, 0, saved, result -> {
-                    toast(result.message); if (result.ok) main.postDelayed(readModes, 900);
+                    if (isDestroyed()) return;
+                    toast(result.message);
+                    modeStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
+                    modeStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                    if (result.ok) { selectedMode[0] = ""; main.postDelayed(readModes, 700); }
                 }));
         });
-        restoreMode.setEnabled(!modeRestorePoint.isEmpty()); extras.addView(restoreMode);
-        note("分辨率允许自定义逻辑尺寸（320–4096）；大于面板原生尺寸只会由系统缩放，不会增加物理像素，过大的逻辑尺寸可能影响性能与触控映射。同比例模式按外屏原生比例 748:720 联动；自由模式可输入正方形、横屏或竖屏尺寸。刷新率只允许选择系统报告支持的模式。");
+        Button modeApply = SettingsUi.button(this, "应用", () -> {
+            String requested = selectedMode[0];
+            if (requested.isEmpty() || !supportedModes.contains(requested)) { toast("请先选择系统报告支持的显示模式"); return; }
+            confirm("应用外屏刷新率？", "将尝试应用系统支持的显示模式 " + requested + "Hz。外屏硬件不支持的刷新率不会被强行伪造。", "应用所选刷新率", () ->
+                CoverApp.bridge(this).run("cover_display_read", 1, 0, "", before -> {
+                    if (!before.ok) { toast("读取刷新率原值失败，已取消：" + before.message); return; }
+                    if (!prefs.data.getBoolean("cover_mode_restore_point_saved", false)) {
+                        String old = displayLineMatch(before.output, "Preferred mode");
+                        if (old.isEmpty() || old.startsWith("unavailable")) { toast("无法读取原刷新率偏好，已取消"); return; }
+                        prefs.data.edit().putString("cover_mode_restore_point", old.equals("null") ? "reset" : old)
+                                .putBoolean("cover_mode_restore_point_saved", true).apply();
+                        modeReset.setEnabled(true);
+                    }
+                    CoverApp.bridge(this).run("cover_mode_set", 1, 0, requested, result -> {
+                        if (isDestroyed()) return;
+                        toast(result.message);
+                        modeStatus.setText(result.message + (result.output.isEmpty() ? "" : "\n" + result.output));
+                        modeStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
+                        if (result.ok) { selectedMode[0] = requested; main.postDelayed(readModes, 700); }
+                    });
+                }));
+        });
+        LinearLayout modeActions = SettingsUi.row(this);
+        modeActions.addView(modeReset, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
+        modeActions.addView(modeApply, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1));
+        modeGroup.addView(modeActions);
+        String modeRestorePoint = prefs.data.getString("cover_mode_restore_point", "");
+        modeReset.setEnabled(!modeRestorePoint.isEmpty());
         readModes.run();
 
+        note("分辨率为系统逻辑尺寸，范围 320–4096；超过 748×720 只会缩放，不会增加面板物理像素。自由尺寸可设置正方形、长条形或其他比例。刷新率只列出系统报告支持的模式；Z Flip5 外屏通常为 60Hz，不能将内屏 120Hz 直接套用到外屏。");
+        related("权限中心", "permissions");
     }
     private static String displayLineMatch(String output, String label) {
         java.util.regex.Matcher match = java.util.regex.Pattern.compile("(?m)^" + java.util.regex.Pattern.quote(label) + ":\\\\s*(.*)$").matcher(output == null ? "" : output);
