@@ -93,9 +93,9 @@ final class LauncherWidgetViews {
             return;
         }
         int w = Math.max(1, width), h = Math.max(1, height);
-        // Keep the bitmap comfortably below Binder's transaction limit; RemoteViews
+        // Keep the bitmap well below Binder's transaction limit; RemoteViews
         // transports the rendered image to Samsung's widget host with every update.
-        float reduction = Math.min(1f, (float) Math.sqrt(180000d / ((double) w * h)));
+        float reduction = Math.min(1f, (float) Math.sqrt(100000d / ((double) w * h)));
         w = Math.max(1, Math.round(w * reduction));
         h = Math.max(1, Math.round(h * reduction));
         int opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
