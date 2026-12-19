@@ -1111,13 +1111,7 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, intent);
         if (result != RESULT_OK || intent == null || intent.getData() == null) return;
         if (request == 203) {
-            android.net.Uri uri = intent.getData();
-            try {
-                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                prefs.launcherWallpaperUri(uri.toString());
-                showRoute("background");
-                toast("壁纸已保存，预览已更新；应用中心将同步刷新");
-            } catch (SecurityException error) { toast("图片授权失败，请重新选择图片"); }
+            saveLauncherWallpaper(intent.getData());
             return;
         }
         if (request != 201 && request != 202) return;
@@ -1130,6 +1124,49 @@ public final class MainActivity extends Activity {
                 try (java.io.OutputStream stream = getContentResolver().openOutputStream(intent.getData())) { stream.write(encoded); }
                 toast("配置已导出");
             } catch (Exception error) { toast("配置操作失败：" + error.getMessage()); }
+        });
+    }
+    private void saveLauncherWallpaper(android.net.Uri source) {
+        toast("正在导入壁纸图片…");
+        worker.execute(() -> {
+            java.io.File destination = null;
+            try {
+                java.io.File directory = new java.io.File(getFilesDir(), "launcher-wallpapers");
+                if (!directory.exists() && !directory.mkdirs()) throw new java.io.IOException("无法创建壁纸目录");
+                destination = new java.io.File(directory, "wallpaper-" + java.util.UUID.randomUUID() + ".img");
+                java.io.File temporary = new java.io.File(directory, destination.getName() + ".tmp");
+                long total = 0;
+                try (java.io.InputStream input = getContentResolver().openInputStream(source);
+                     java.io.OutputStream output = new java.io.FileOutputStream(temporary)) {
+                    if (input == null) throw new java.io.IOException("图片来源不可读取");
+                    byte[] buffer = new byte[32 * 1024];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        total += count;
+                        if (total > 64L * 1024L * 1024L) throw new java.io.IOException("图片文件超过 64 MB");
+                        output.write(buffer, 0, count);
+                    }
+                    output.flush();
+                }
+                android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(temporary.getAbsolutePath(), bounds);
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new java.io.IOException("所选文件不是可读取的图片");
+                if (!temporary.renameTo(destination)) throw new java.io.IOException("无法保存壁纸文件");
+                android.net.Uri saved = android.net.Uri.fromFile(destination);
+                main.post(() -> {
+                    String previous = prefs.launcherWallpaperUri();
+                    prefs.launcherWallpaperUri(saved.toString());
+                    showRoute("background");
+                    toast("壁纸已保存，应用中心将同步刷新");
+                    if (previous != null && previous.startsWith("file://")) {
+                        try { new java.io.File(android.net.Uri.parse(previous).getPath()).delete(); } catch (RuntimeException ignored) { }
+                    }
+                });
+            } catch (Exception error) {
+                if (destination != null) destination.delete();
+                main.post(() -> toast("壁纸导入失败：" + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage())));
+            }
         });
     }
     private void readImport(android.net.Uri uri) {
