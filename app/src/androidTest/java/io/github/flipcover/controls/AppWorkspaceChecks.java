@@ -88,8 +88,8 @@ final class AppWorkspaceChecks {
         List<AppCatalogCache.Entry> apps = CoverApp.catalog(activity).entriesBlocking(); require(apps.size() >= 3, "catalog provides page fixtures");
         try {
             if (!phase.isEmpty()) {
-                int expected = phase.equals("reboot") ? 0 : 1;
-                require(prefs.launcherPage() == expected, "page survives process restart and expires after emulator reboot"); mount(null);
+                int expected = 0;
+                require(prefs.launcherPage() == expected, "a fresh app-center session resets its saved page to the first page"); mount(null);
                 require(grid.page() == expected, "new process restores the page for the current system boot");
             } else {
                 prefs.data.edit().clear().putString("hub_sort", "manual").commit();
@@ -97,8 +97,8 @@ final class AppWorkspaceChecks {
                 prefs.saveWorkspace(new AppWorkspaceLayout(slots), false); mount(null);
                 require(grid.page() == 0 && grid.pageCount() >= 3, "first open starts on the first page");
                 main(() -> grid.settlePage(1, false)); require(new Prefs(activity).launcherPage() == 1, "completed paging saves shared navigation");
-                mount(null); require(grid.page() == 1, "closing and reopening restores the page without an explicit view snapshot");
-                main(() -> { hub.setExpanded(false); hub.setExpanded(true); }); require(grid.page() == 1, "Dock collapse and expansion preserve the page");
+                mount(null); require(grid.page() == 0 && prefs.launcherPage() == 0, "closing and reopening starts at the first page");
+                main(() -> { grid.settlePage(1, false); hub.setExpanded(false); hub.setExpanded(true); }); require(grid.page() == 1, "Dock collapse and expansion preserve the page within the same session");
                 main(() -> ((EditText) hub.findViewWithTag("hub-search")).setText("__missing_page_fixture__"));
                 require(grid.getCount() == 0 && prefs.launcherPage() == 1, "empty search does not overwrite workspace navigation");
                 main(() -> ((EditText) hub.findViewWithTag("hub-search")).setText("")); require(grid.page() == 1, "clearing search restores the browsing page");
