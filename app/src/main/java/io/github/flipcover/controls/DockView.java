@@ -154,7 +154,7 @@ public final class DockView extends InputSurface {
             button.setEnabled(!disabled);
             if (disabled) RuntimeVisuals.control(button).cancel();
             button.setStateDescription(disabled ? "应用中心已显示，此入口暂不可用" : null);
-            android.graphics.drawable.Drawable icon = ActionCatalog.icon(getContext(), actionButtons.get(button));
+            android.graphics.drawable.Drawable icon = dockIcon(getContext(), actionButtons.get(button));
             if (disabled) {
                 icon = icon.mutate(); icon.setTint(Ui.TEXT); icon.setAlpha(Math.round(255 * .3f));
                 android.graphics.drawable.Drawable mark = Ui.icon(getContext(), R.drawable.ic_ms_block, Ui.TEXT);
