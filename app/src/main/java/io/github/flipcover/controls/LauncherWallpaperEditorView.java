@@ -21,6 +21,7 @@ final class LauncherWallpaperEditorView extends View {
         horizontal = Math.max(0f, Math.min(1f, prefs.data.getInt("launcher_wallpaper_x", 50) / 100f));
         vertical = Math.max(0f, Math.min(1f, prefs.data.getInt("launcher_wallpaper_y", 50) / 100f));
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        setClickable(true);
         opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
         String value = prefs.launcherWallpaperUri();
         if (value.startsWith("coveros:color:")) {
@@ -101,8 +102,14 @@ final class LauncherWallpaperEditorView extends View {
     }
     @Override public boolean onTouchEvent(MotionEvent e) {
         switch(e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN -> { lastX=e.getX(); lastY=e.getY(); pinching=false; return true; }
-            case MotionEvent.ACTION_POINTER_DOWN -> { if(e.getPointerCount()>=2){pinchDistance=distance(e);pinching=true;} return true; }
+            case MotionEvent.ACTION_DOWN -> {
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                lastX=e.getX(); lastY=e.getY(); pinching=false; return true;
+            }
+            case MotionEvent.ACTION_POINTER_DOWN -> {
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                if(e.getPointerCount()>=2){pinchDistance=distance(e);pinching=true;} return true;
+            }
             case MotionEvent.ACTION_MOVE -> {
                 if(bitmap==null)return true;
                 if(e.getPointerCount()>=2) {
@@ -124,7 +131,16 @@ final class LauncherWallpaperEditorView extends View {
                 if (e.getPointerCount()>1) { lastX=e.getX(remaining); lastY=e.getY(remaining); }
                 return true;
             }
-            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { save();pinching=false;performClick();return true; }
+            case MotionEvent.ACTION_UP -> {
+                save(); pinching=false; pinchDistance=0;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+                performClick(); return true;
+            }
+            case MotionEvent.ACTION_CANCEL -> {
+                save(); pinching=false; pinchDistance=0;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+                return true;
+            }
         }
         return true;
     }
