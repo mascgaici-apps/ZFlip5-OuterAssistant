@@ -421,28 +421,35 @@ final class AppHubView extends PanelSurface {
     private void loadLauncherWallpaper() {
         String saved = prefs.launcherWallpaperUri();
         if (saved == null || saved.isEmpty()) return;
-        Bitmap bitmap = null;
         try {
-            if (saved.startsWith("coveros:")) bitmap = builtInWallpaper(saved.substring("coveros:".length()));
-            else {
-                Uri uri = Uri.parse(saved);
-                BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
-                try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(stream, null, bounds); }
-                int sample = 1;
-                int largest = Math.max(bounds.outWidth, bounds.outHeight);
-                while (largest / sample > 2048) sample *= 2;
-                BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
-                try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
-            }
-            if (bitmap != null) {
+            int opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
+            LauncherWallpaperDrawable wallpaper;
+            if (saved.startsWith("coveros:color:")) {
+                int color = android.graphics.Color.parseColor("#" + saved.substring("coveros:color:".length()));
+                wallpaper = new LauncherWallpaperDrawable(color, opacity);
+            } else {
+                Bitmap bitmap;
+                if (saved.startsWith("coveros:")) bitmap = builtInWallpaper(saved.substring("coveros:".length()));
+                else {
+                    Uri uri = Uri.parse(saved);
+                    BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
+                    try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(stream, null, bounds); }
+                    int sample = 1;
+                    int largest = Math.max(bounds.outWidth, bounds.outHeight);
+                    while (largest / sample > 2048) sample *= 2;
+                    BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
+                    try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
+                }
+                if (bitmap == null) throw new java.io.IOException("壁纸图片不可用");
                 float zoom = prefs.data.getInt("launcher_wallpaper_zoom", 100) / 100f;
                 float horizontal = prefs.data.getInt("launcher_wallpaper_x", 50) / 100f;
                 float vertical = prefs.data.getInt("launcher_wallpaper_y", 50) / 100f;
-                setBackground(new LauncherWallpaperDrawable(bitmap, zoom, horizontal, vertical)); launcherWallpaper = true;
-                int surface = 0xD916181C;
-                rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
-                catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                wallpaper = new LauncherWallpaperDrawable(bitmap, zoom, horizontal, vertical, opacity);
             }
+            setBackground(wallpaper); launcherWallpaper = true;
+            int surface = 0xD916181C;
+            rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
+            catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         } catch (Exception error) { prefs.launcherWallpaperUri(""); }
     }
     void setBackdropBlur(boolean enabled) {
