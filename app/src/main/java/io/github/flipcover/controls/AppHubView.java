@@ -435,7 +435,6 @@ final class AppHubView extends PanelSurface {
             launcherWallpaper = false;
             String saved = prefs.launcherWallpaperUri();
             if (saved == null || saved.isEmpty()) return;
-        try {
             int opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
             LauncherWallpaperDrawable wallpaper;
             if (saved.startsWith("coveros:color:")) {
@@ -448,8 +447,9 @@ final class AppHubView extends PanelSurface {
                     Uri uri = Uri.parse(saved);
                     BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
                     try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(stream, null, bounds); }
-                    int sample = 1;
                     int largest = Math.max(bounds.outWidth, bounds.outHeight);
+                    if (largest <= 0) throw new java.io.IOException("壁纸图片尺寸不可用");
+                    int sample = 1;
                     while (largest / sample > 2048) sample *= 2;
                     BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
                     try (java.io.InputStream stream = getContext().getContentResolver().openInputStream(uri)) { bitmap = BitmapFactory.decodeStream(stream, null, decode); }
@@ -460,14 +460,17 @@ final class AppHubView extends PanelSurface {
                 float vertical = prefs.data.getInt("launcher_wallpaper_y", 50) / 100f;
                 wallpaper = new LauncherWallpaperDrawable(bitmap, zoom, horizontal, vertical, opacity);
             }
-            setBackground(wallpaper); launcherWallpaper = true;
-            int surface = 0xD916181C;
-            rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
+            setBackground(wallpaper);
+            launcherWallpaper = true;
+            rail.setBackground(Ui.background(getContext(), 0xD916181C, AppLauncherStyle.panelRadius(getContext())));
             catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         } catch (Exception error) {
-            setBackground(null); launcherWallpaper = false;
+            setBackground(null);
+            launcherWallpaper = false;
             prefs.launcherWallpaperUri("");
-        } finally { loadingWallpaper = false; }
+        } finally {
+            loadingWallpaper = false;
+        }
     }
     void setBackdropBlur(boolean enabled) {
         if (cardHosted) {
