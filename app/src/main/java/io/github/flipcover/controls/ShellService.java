@@ -324,16 +324,19 @@ public final class ShellService extends IShellService.Stub {
         if (!size.ok() || !size.text.contains("Physical size:")) return reply(false, "读取外屏分辨率失败", size.text);
         StringBuilder out = new StringBuilder(size.text.trim());
         android.view.Display.Mode active = target.getMode();
-        out.append("\nActive mode: ").append(active.getPhysicalWidth()).append("x").append(active.getPhysicalHeight())
-                .append("@").append(active.getRefreshRate()).append("Hz");
+        out.append("\nActive mode: ").append(modeSummary(active)).append("Hz");
         out.append("\nSupported modes:");
         for (android.view.Display.Mode mode : target.getSupportedModes()) {
-            out.append("\n").append(mode.getPhysicalWidth()).append("x").append(mode.getPhysicalHeight())
-                    .append("@").append(mode.getRefreshRate()).append("Hz");
+            out.append("\n").append(modeSummary(mode)).append("Hz");
         }
         Output preferred = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
         out.append("\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
         return reply(true, "已读取外屏分辨率与显示模式", out.toString());
+    }
+    private static String modeSummary(android.view.Display.Mode mode) {
+        String value = mode == null ? "" : mode.toString();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("width\\\\s*[=:]\\\\s*(\\\\d+).*?height\\\\s*[=:]\\\\s*(\\\\d+).*?fps\\\\s*[=:]\\\\s*([0-9.]+)", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(value);
+        return m.find() ? m.group(1) + "x" + m.group(2) + "@" + m.group(3) : value;
     }
     private static String normalizePreferredMode(String text) {
         if (text == null || text.toLowerCase(java.util.Locale.ROOT).contains("null")) return "null";
@@ -389,7 +392,7 @@ public final class ShellService extends IShellService.Stub {
         float fps = Float.parseFloat(parsed.group(3));
         android.view.Display.Mode supported = null;
         for (android.view.Display.Mode mode : target.getSupportedModes()) {
-            if (mode.getPhysicalWidth() == width && mode.getPhysicalHeight() == height && Math.abs(mode.getRefreshRate() - fps) < 0.2f) { supported = mode; break; }
+            if (modeSummary(mode).equals(width + "x" + height + "@" + Float.toString(fps))) { supported = mode; break; }
         }
         if (supported == null) throw new IllegalArgumentException("外屏不支持 " + selected + "；只能选择系统报告的支持模式");
         Output write = run("cmd", "display", "set-user-preferred-display-mode", String.valueOf(width), String.valueOf(height), Float.toString(fps), String.valueOf(display));
@@ -397,7 +400,7 @@ public final class ShellService extends IShellService.Stub {
         Output verify = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
         String normalized = verify.ok() ? normalizePreferredMode(verify.text) : "unavailable";
         boolean ok = verify.ok() && normalized.equals(width + "x" + height + "@" + Float.toString(fps));
-        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\n偏好模式： " + verify.text + "\n当前活动模式：" + target.getMode().getPhysicalWidth() + "x" + target.getMode().getPhysicalHeight() + "@" + target.getMode().getRefreshRate() + "Hz");
+        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\n偏好模式： " + verify.text + "\n当前活动模式：" + modeSummary(target.getMode()) + "Hz");
     }
     private String coverDensity(int display, String action, int density, String restore) throws Exception {
         if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)
