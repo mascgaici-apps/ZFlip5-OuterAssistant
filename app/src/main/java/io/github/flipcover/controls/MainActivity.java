@@ -405,6 +405,10 @@ public final class MainActivity extends Activity {
         slider(options, "壁纸透明度", "launcher_wallpaper_opacity", 0, 100,
             Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))), "%",
             editor::opacity, value -> prefs.data.edit().putInt("launcher_wallpaper_opacity", value).apply());
+        options.addView(SettingsUi.settingRow(this, 0, "完全透明", "将壁纸层透明度设为 0%，显示窗口下方内容", () -> {
+            prefs.data.edit().putInt("launcher_wallpaper_opacity", 0).apply();
+            showRoute("background");
+        }));
         note("透明度 0% 为完全透明，100% 为不透明；可用于图片、纯色和内置渐变。透明效果只作用于 CoverOS 自身背景，不会改变系统壁纸。");
         SettingsUi.section(options, "内置壁纸 · 一键应用");
         options.addView(SettingsUi.settingRow(this, R.drawable.ic_ms_view_carousel, "极光蓝", "深蓝与青绿色渐变", () -> applyBuiltInWallpaper("aurora")));
