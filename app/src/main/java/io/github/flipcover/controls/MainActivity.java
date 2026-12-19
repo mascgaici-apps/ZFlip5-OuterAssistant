@@ -943,11 +943,11 @@ public final class MainActivity extends Activity {
         related("权限中心", "permissions");
     }
     private static String displayLineMatch(String output, String label) {
-        java.util.regex.Matcher match = java.util.regex.Pattern.compile("(?m)^" + java.util.regex.Pattern.quote(label) + ":\\\\s*(.*)$").matcher(output == null ? "" : output);
+        java.util.regex.Matcher match = java.util.regex.Pattern.compile("(?m)^" + java.util.regex.Pattern.quote(label) + ":\\s*(.*)$").matcher(output == null ? "" : output);
         return match.find() ? match.group(1).trim() : "";
     }
     private static String densityMatch(String output, String label) {
-        java.util.regex.Matcher match = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(label) + ":\\\\s*([0-9]+)").matcher(output == null ? "" : output);
+        java.util.regex.Matcher match = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(label) + ":\\s*([0-9]+)").matcher(output == null ? "" : output);
         return match.find() ? match.group(1) : "";
     }
     private void chooseDisplay() {
