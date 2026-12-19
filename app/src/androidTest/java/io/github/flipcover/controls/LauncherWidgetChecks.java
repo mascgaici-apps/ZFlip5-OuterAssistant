@@ -65,6 +65,40 @@ final class LauncherWidgetChecks {
         main(() -> prefs.launcherWallpaperUri(""));
         until(() -> layer.getVisibility() == View.GONE, "clearing wallpaper hides the native wallpaper layer");
     }
+    private android.view.MotionEvent pointerEvent(long down, long time, int action, float[] xs) {
+        android.view.MotionEvent.PointerProperties[] properties = new android.view.MotionEvent.PointerProperties[xs.length];
+        android.view.MotionEvent.PointerCoords[] coordinates = new android.view.MotionEvent.PointerCoords[xs.length];
+        for (int i = 0; i < xs.length; i++) {
+            properties[i] = new android.view.MotionEvent.PointerProperties(); properties[i].id = i; properties[i].toolType = android.view.MotionEvent.TOOL_TYPE_FINGER;
+            coordinates[i] = new android.view.MotionEvent.PointerCoords(); coordinates[i].x = xs[i]; coordinates[i].y = 120; coordinates[i].pressure = 1; coordinates[i].size = 1;
+        }
+        return android.view.MotionEvent.obtain(down, time, action, xs.length, properties, coordinates, 0, 0, 1, 1, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+    }
+    private void wallpaperEditorPinch(Prefs prefs) {
+        String previousUri = prefs.launcherWallpaperUri();
+        int previousZoom = prefs.data.getInt("launcher_wallpaper_zoom", 100);
+        main(() -> {
+            prefs.launcherWallpaperUri("coveros:aurora");
+            prefs.data.edit().putInt("launcher_wallpaper_zoom", 100).commit();
+            LauncherWallpaperEditorView editor = new LauncherWallpaperEditorView(activity, prefs);
+            editor.layout(0, 0, 320, 260);
+            long down = SystemClock.uptimeMillis();
+            android.view.MotionEvent first = pointerEvent(down, down, android.view.MotionEvent.ACTION_DOWN, new float[]{120});
+            android.view.MotionEvent second = pointerEvent(down, down + 20, android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{120, 200});
+            android.view.MotionEvent move1 = pointerEvent(down, down + 60, android.view.MotionEvent.ACTION_MOVE, new float[]{90, 230});
+            android.view.MotionEvent move2 = pointerEvent(down, down + 100, android.view.MotionEvent.ACTION_MOVE, new float[]{70, 250});
+            android.view.MotionEvent upSecond = pointerEvent(down, down + 130, android.view.MotionEvent.ACTION_POINTER_UP | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{70, 250});
+            android.view.MotionEvent upFirst = pointerEvent(down, down + 150, android.view.MotionEvent.ACTION_UP, new float[]{70});
+            try {
+                editor.dispatchTouchEvent(first); editor.dispatchTouchEvent(second); editor.dispatchTouchEvent(move1); editor.dispatchTouchEvent(move2); editor.dispatchTouchEvent(upSecond); editor.dispatchTouchEvent(upFirst);
+            } finally {
+                first.recycle(); second.recycle(); move1.recycle(); move2.recycle(); upSecond.recycle(); upFirst.recycle();
+            }
+            require(prefs.data.getInt("launcher_wallpaper_zoom", 100) > 100, "two-finger spread updates and persists wallpaper zoom");
+            prefs.launcherWallpaperUri(previousUri);
+            prefs.data.edit().putInt("launcher_wallpaper_zoom", previousZoom).commit();
+        });
+    }
     private void sharedHubLayout(Prefs prefs) {
         sharedHubLayout(prefs, 0);
     }
@@ -455,6 +489,7 @@ final class LauncherWidgetChecks {
             });
             until(() -> text(card, "共享别名") != null, "card displays the visible aliased app while the folder fixture is intentionally below the first viewport");
             wallpaperLayer(prefs);
+            wallpaperEditorPinch(prefs);
             main(() -> {
                 Bundle shown = new Bundle(), hidden = new Bundle(); shown.putBoolean("visible", true); hidden.putBoolean("visible", false);
                 bridge.optionsChanged(-1, shown); require(!bridge.visible(target), "unknown widget cannot hide launcher entry");
