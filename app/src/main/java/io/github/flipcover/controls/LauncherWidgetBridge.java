@@ -61,7 +61,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         public void iconsChanged(Set<String> ids) { if (!java.util.Collections.disjoint(ids, shownIcons) || !requestedIcons.containsAll(shownIcons)) schedule(); }
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences = (data, key) -> {
-        if (key == null || key.startsWith("hub_") || key.equals("display") || key.equals("favorites") || key.equals("hand_side")) { requestedIcons.clear(); schedule(); }
+        if (key == null || key.startsWith("hub_") || key.startsWith("launcher_wallpaper_") || key.equals("display") || key.equals("favorites") || key.equals("hand_side")) { requestedIcons.clear(); schedule(); }
     };
     private final Runnable connection = this::connectionChanged;
     private void connectionChanged() { if (!CoverApp.bridge(context).connected()) recentFailure("Shizuku 连接中断"); }
