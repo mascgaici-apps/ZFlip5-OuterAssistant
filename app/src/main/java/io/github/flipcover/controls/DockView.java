@@ -3,7 +3,6 @@ package io.github.flipcover.controls;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -123,14 +122,10 @@ public final class DockView extends InputSurface {
         dots.setLayerType(LAYER_TYPE_SOFTWARE, null); dots.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); addView(dots, new FrameLayout.LayoutParams(-1, -1));
         page = Math.max(0, Math.min(total - 1, initialPage)); snap(false);
     }
-    private Drawable dockIcon(Context context, String id) {
-        Drawable glyph = DockGlyphDrawable.create(context, id);
-        return glyph != null ? glyph : ActionCatalog.icon(context, id);
-    }
     private ImageButton actionButton(Context context, String id, int length) {
         ImageButton button = new RuntimeVisuals.Button(context); RuntimeVisuals.surface(button, android.graphics.Color.TRANSPARENT, 12);
         RuntimeVisuals.control(button);
-        button.setImageDrawable(Ui.chromeIcon(context, dockIcon(context, id), prefs, !id.startsWith("app:") && !id.startsWith("tile:"))); button.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        button.setImageDrawable(Ui.chromeIcon(context, ActionCatalog.icon(context, id), prefs, !id.startsWith("app:") && !id.startsWith("tile:"))); button.setScaleType(ImageView.ScaleType.FIT_CENTER);
         DockGeometry.Box touch = placement.touch(), icons = chrome.icons();
         int thickness = placement.vertical() ? icons.width() : icons.height();
         int requestedSize = Ui.dp(context, 23 * prefs.dockButtonScale() / 100f);
@@ -154,7 +149,7 @@ public final class DockView extends InputSurface {
             button.setEnabled(!disabled);
             if (disabled) RuntimeVisuals.control(button).cancel();
             button.setStateDescription(disabled ? "应用中心已显示，此入口暂不可用" : null);
-            android.graphics.drawable.Drawable icon = dockIcon(getContext(), actionButtons.get(button));
+            android.graphics.drawable.Drawable icon = ActionCatalog.icon(getContext(), actionButtons.get(button));
             if (disabled) {
                 icon = icon.mutate(); icon.setTint(Ui.TEXT); icon.setAlpha(Math.round(255 * .3f));
                 android.graphics.drawable.Drawable mark = Ui.icon(getContext(), R.drawable.ic_ms_block, Ui.TEXT);
@@ -162,7 +157,7 @@ public final class DockView extends InputSurface {
                 android.graphics.drawable.LayerDrawable marked = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{icon, mark});
                 marked.setLayerSize(1, Math.max(1, Math.round(icon.getIntrinsicWidth() * AppLauncherStyle.DOCK_DISABLED_SCALE)), Math.max(1, Math.round(icon.getIntrinsicHeight() * AppLauncherStyle.DOCK_DISABLED_SCALE)));
                 marked.setLayerGravity(1, android.view.Gravity.CENTER); button.setImageDrawable(marked);
-            } else button.setImageDrawable(Ui.chromeIcon(getContext(), dockIcon(getContext(), actionButtons.get(button)), prefs, true));
+            } else button.setImageDrawable(Ui.chromeIcon(getContext(), icon, prefs, true));
         }
     }
     String launcherEntryDiagnostics() { return "disabled=" + launcherDisabled; }
