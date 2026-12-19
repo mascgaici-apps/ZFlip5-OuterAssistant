@@ -125,6 +125,7 @@ final class LauncherWidgetViews {
             paint.setAlpha(opacity);
             if (source.startsWith("coveros:color:")) {
                 paint.setColor(Color.parseColor("#" + source.substring("coveros:color:".length())));
+                paint.setAlpha(opacity);
                 canvas.drawRect(0, 0, width, height, paint);
                 return output;
             }
