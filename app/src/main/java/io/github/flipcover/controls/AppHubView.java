@@ -175,6 +175,9 @@ final class AppHubView extends PanelSurface {
             public boolean outsideDragVisual() { return true; }
             public void dragVisualChanged() { invalidate(); }
         });
+        // Opening the app center is a fresh browsing session: never inherit a stale page-two offset.
+        // Explicit workspaceState restoration still takes precedence when this same hub is reconstructed.
+        grid.startAtFirstPage();
         grid.hidePager(true);
         workspaceTools = new AppWorkspaceTools(this, grid, prefs);
         grid.launcherForce(launcherForce, this::wakeLauncherForce); sidebar.launcherForce(launcherForce, this::wakeLauncherForce);
