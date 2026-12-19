@@ -10,6 +10,8 @@ import android.view.View;
 final class LauncherWallpaperEditorView extends View {
     private final Prefs prefs;
     private Bitmap bitmap;
+    private int solidColor = android.graphics.Color.TRANSPARENT;
+    private int opacity;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private float zoom, horizontal, vertical, lastX, lastY, pinchDistance;
     private boolean pinching;
@@ -19,8 +21,13 @@ final class LauncherWallpaperEditorView extends View {
         horizontal = Math.max(0f, Math.min(1f, prefs.data.getInt("launcher_wallpaper_x", 50) / 100f));
         vertical = Math.max(0f, Math.min(1f, prefs.data.getInt("launcher_wallpaper_y", 50) / 100f));
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
         String value = prefs.launcherWallpaperUri();
-        if (!value.isEmpty() && !value.startsWith("coveros:")) try {
+        if (value.startsWith("coveros:color:")) {
+            try { solidColor = Color.parseColor("#" + value.substring("coveros:color:".length())); } catch (IllegalArgumentException ignored) { solidColor = android.graphics.Color.TRANSPARENT; }
+        } else if (value.startsWith("coveros:")) {
+            try { bitmap = builtInWallpaper(value.substring("coveros:".length())); } catch (RuntimeException ignored) { bitmap = null; }
+        } else if (!value.isEmpty()) try {
             Uri uri = Uri.parse(value);
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
@@ -42,6 +49,23 @@ final class LauncherWallpaperEditorView extends View {
         setContentDescription("壁纸预览；单指拖动图片，双指捏合缩放");
     }
     void resetPosition() { zoom = 1f; horizontal = vertical = .5f; save(); invalidate(); }
+    void opacity(int percent) { opacity = Math.max(0, Math.min(100, percent)) * 255 / 100; invalidate(); }
+    private Bitmap builtInWallpaper(String preset) {
+        int[] colors = switch (preset) {
+            case "aurora" -> new int[]{0xFF071B36, 0xFF075B70, 0xFF19A68F, 0xFF10233F};
+            case "violet" -> new int[]{0xFF160D35, 0xFF542B78, 0xFF9A4D86, 0xFF24143F};
+            case "sunset" -> new int[]{0xFF35152D, 0xFF9B3E4A, 0xFFE9824A, 0xFF3A203B};
+            default -> throw new IllegalArgumentException("未知的内置壁纸");
+        };
+        Bitmap result = Bitmap.createBitmap(1080, 1440, Bitmap.Config.RGB_565);
+        Canvas canvas = new Canvas(result); Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setShader(new LinearGradient(0, 0, 1080, 1440, colors, null, Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, 1080, 1440, fill); fill.setShader(null);
+        fill.setColor(0x44FFFFFF); canvas.drawCircle(820, 340, 260, fill);
+        fill.setColor(0x2200D9FF); canvas.drawCircle(180, 1050, 420, fill);
+        fill.setColor(0x18FFFFFF); canvas.drawCircle(540, 760, 300, fill);
+        return result;
+    }
     private void save() {
         prefs.data.edit().putInt("launcher_wallpaper_zoom", Math.round(zoom * 100))
             .putInt("launcher_wallpaper_x", Math.round(horizontal * 100))
@@ -54,6 +78,13 @@ final class LauncherWallpaperEditorView extends View {
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         canvas.drawColor(0xff151922);
+        if (solidColor != android.graphics.Color.TRANSPARENT) {
+            paint.setColor(solidColor); paint.setAlpha(opacity); canvas.drawRect(0, 0, getWidth(), getHeight(), paint); paint.setAlpha(255);
+            paint.setColor(0x33000000); canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+            paint.setColor(0xfff5f7fa); paint.setTextSize(11*getResources().getDisplayMetrics().density);
+            canvas.drawText("纯色背景 · 可调整透明度",12*getResources().getDisplayMetrics().density,getHeight()-14*getResources().getDisplayMetrics().density,paint);
+            return;
+        }
         if (bitmap == null || bitmap.isRecycled()) {
             paint.setColor(0xffc5ccd6); paint.setTextSize(14*getResources().getDisplayMetrics().density);
             canvas.drawText("先选择一张相册图片", 18*getResources().getDisplayMetrics().density, getHeight()/2f, paint);
@@ -63,7 +94,7 @@ final class LauncherWallpaperEditorView extends View {
         float w=bitmap.getWidth()*scale,h=bitmap.getHeight()*scale;
         float left=-(Math.max(0,w-getWidth())*horizontal),top=-(Math.max(0,h-getHeight())*vertical);
         canvas.save(); canvas.clipRect(0,0,getWidth(),getHeight());
-        canvas.drawBitmap(bitmap,null,new RectF(left,top,left+w,top+h),paint); canvas.restore();
+        paint.setAlpha(opacity); canvas.drawBitmap(bitmap,null,new RectF(left,top,left+w,top+h),paint); paint.setAlpha(255); canvas.restore();
         paint.setColor(0x33000000); canvas.drawRect(0,0,getWidth(),getHeight(),paint);
         paint.setColor(0xfff5f7fa); paint.setTextSize(11*getResources().getDisplayMetrics().density);
         canvas.drawText("拖动调整位置 · 双指缩放",12*getResources().getDisplayMetrics().density,getHeight()-14*getResources().getDisplayMetrics().density,paint);
