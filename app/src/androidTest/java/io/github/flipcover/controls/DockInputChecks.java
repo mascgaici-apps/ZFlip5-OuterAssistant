@@ -32,6 +32,7 @@ final class DockInputChecks {
                 for (edge = 0; edge < 4; edge++) for (String hand : List.of("left", "right")) {
                     prefs.data.edit().putString("hand_side", hand).commit(); checkButtonTaps(); checkLauncherTail(); checkLauncherInitialVisibility(); checkLauncherVisibility(); checkPaging(); checkCrossAxisGuard(); checkNoPanels();
                 }
+                checkButtonScaleAndHitArea();
                 prefs.data.edit().putBoolean("gestures_enabled", false).commit(); edge = DockGeometry.BOTTOM; mount(false, 1);
                 drag(point(.25f, .5f), 0, -dp(40), MotionEvent.ACTION_UP);
                 require(begins == 0 && actions.isEmpty() && dock.page() == 1, "disabling panel gestures does not turn an inward swipe into paging");
@@ -117,6 +118,29 @@ final class DockInputChecks {
     private float[] center(View view) {
         int[] origin = new int[2], position = new int[2]; dock.getLocationOnScreen(origin); view.getLocationOnScreen(position);
         return new float[]{position[0] - origin[0] + view.getWidth() / 2f, position[1] - origin[1] + view.getHeight() / 2f};
+    }
+    private void checkButtonScaleAndHitArea() {
+        int[] scales = {75, 100, 140}, alongInsets = new int[scales.length];
+        int slotLength = -1;
+        for (int i = 0; i < scales.length; i++) {
+            prefs.data.edit().putInt("dock_button_scale", scales[i]).commit();
+            mount(false, 0);
+            FrameLayout pager = dock.findViewWithTag("paging-area");
+            LinearLayout first = (LinearLayout) ((LinearLayout) pager.getChildAt(0)).getChildAt(0);
+            View button = first.getChildAt(0);
+            int length = vertical() ? button.getHeight() : button.getWidth();
+            if (slotLength < 0) slotLength = length;
+            require(length == slotLength, "changing icon size preserves the complete shortcut slot hit area");
+            alongInsets[i] = vertical() ? button.getPaddingTop() : button.getPaddingLeft();
+            float[] center = center(button);
+            float fraction = vertical() ? center[1] / dock.getHeight() : center[0] / dock.getWidth();
+            int before = actions.size();
+            drag(point(fraction, dp(22)), 0, 0, MotionEvent.ACTION_UP);
+            require(actions.size() == before + 1 && actions.get(before).equals(prefs.scrollingActions().get(0)),
+                "small and large icon sizes remain tappable across the full 44dp hit depth");
+        }
+        require(alongInsets[0] != alongInsets[2], "icon artwork responds to the selected size while touch bounds stay fixed");
+        prefs.data.edit().putInt("dock_button_scale", 100).commit();
     }
     private void checkButtonTaps() {
         mount(false, 0); FrameLayout pager = dock.findViewWithTag("paging-area"); LinearLayout first = (LinearLayout) ((LinearLayout) pager.getChildAt(0)).getChildAt(0);
