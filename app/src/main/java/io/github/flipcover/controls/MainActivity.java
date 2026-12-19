@@ -389,6 +389,23 @@ public final class MainActivity extends Activity {
         LauncherWallpaperEditorView editor = new LauncherWallpaperEditorView(this, prefs);
         options.addView(editor, new LinearLayout.LayoutParams(-1, Ui.dp(this, 260)));
         options.addView(SettingsUi.settingRow(this, 0, "恢复默认取景", "图片恢复铺满屏幕及居中位置", editor::resetPosition));
+        SettingsUi.section(options, "纯色背景 · 选择颜色");
+        String[] wallpaperColors = {"#101820", "#173B57", "#4B326B", "#A64F35", "#E7E4DC"};
+        String[] wallpaperColorLabels = {"石墨黑", "深海蓝", "暮紫", "暖橙", "雾白"};
+        choice(options, "桌面背景颜色", "launcher-wallpaper-color", wallpaperColorLabels, wallpaperColors,
+            () -> {
+                String saved = prefs.launcherWallpaperUri();
+                return saved.startsWith("coveros:color:") ? "#" + saved.substring("coveros:color:".length()) : "";
+            },
+            value -> {
+                String color = ((String) value).replace("#", "");
+                prefs.launcherWallpaperUri("coveros:color:" + color);
+                main.post(() -> showRoute("background"));
+            });
+        slider(options, "壁纸透明度", "launcher_wallpaper_opacity", 0, 100,
+            Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))), "%",
+            editor::opacity, value -> prefs.data.edit().putInt("launcher_wallpaper_opacity", value).apply());
+        note("透明度 0% 为完全透明，100% 为不透明；可用于图片、纯色和内置渐变。透明效果只作用于 CoverOS 自身背景，不会改变系统壁纸。");
         SettingsUi.section(options, "内置壁纸 · 一键应用");
         options.addView(SettingsUi.settingRow(this, R.drawable.ic_ms_view_carousel, "极光蓝", "深蓝与青绿色渐变", () -> applyBuiltInWallpaper("aurora")));
         options.addView(SettingsUi.settingRow(this, R.drawable.ic_ms_view_carousel, "暮色紫", "紫罗兰与深空渐变", () -> applyBuiltInWallpaper("violet")));
@@ -401,6 +418,7 @@ public final class MainActivity extends Activity {
     private void applyBuiltInWallpaper(String preset) {
         prefs.launcherWallpaperUri("coveros:" + preset);
         toast("已应用内置壁纸，重新打开应用中心后生效");
+        main.post(() -> showRoute("background"));
     }
     private void chooseLauncherWallpaper() {
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
