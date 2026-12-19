@@ -350,7 +350,8 @@ public final class ShellService extends IShellService.Stub {
         if (!before.ok() || !before.text.contains("Physical size:")) return reply(false, "读取外屏物理分辨率失败", before.text);
         java.util.regex.Matcher physical = java.util.regex.Pattern.compile("Physical size:\\\\s*(\\\\d+)x(\\\\d+)").matcher(before.text);
         if (!physical.find()) return reply(false, "无法解析外屏物理分辨率", before.text);
-        int maxW = Integer.parseInt(physical.group(1)), maxH = Integer.parseInt(physical.group(2));
+        // Logical dimensions may be larger or use a different aspect ratio than the panel.
+        // This changes compositor scaling only; it cannot create additional physical pixels.
         String command;
         String expected;
         if (restore) {
@@ -362,7 +363,7 @@ public final class ShellService extends IShellService.Stub {
             if (request == null || !request.matches("[0-9]{3,4}x[0-9]{3,4}")) throw new IllegalArgumentException("分辨率格式应为 宽x高");
             expected = request;
             String[] parts = request.split("x"); int width = Integer.parseInt(parts[0]), height = Integer.parseInt(parts[1]);
-            if (width < 320 || height < 320 || width > maxW || height > maxH) throw new IllegalArgumentException("分辨率必须在 320x320 至外屏物理尺寸 " + maxW + "x" + maxH + " 之间");
+            if (width < 320 || height < 320 || width > 4096 || height > 4096) throw new IllegalArgumentException("逻辑分辨率宽、高均须在 320–4096 之间");
             command = request;
         }
         Output write = run("wm", "size", command, "-d", String.valueOf(display));
