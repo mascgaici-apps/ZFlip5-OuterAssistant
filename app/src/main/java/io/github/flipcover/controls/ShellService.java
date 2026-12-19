@@ -403,7 +403,7 @@ public final class ShellService extends IShellService.Stub {
         float fps = Float.parseFloat(parsed.group(3));
         android.view.Display.Mode supported = null;
         for (android.view.Display.Mode mode : target.getSupportedModes()) {
-            if (modeSummary(mode).equals(width + "x" + height + "@" + Float.toString(fps))) { supported = mode; break; }
+            if (mode.getPhysicalWidth() == width && mode.getPhysicalHeight() == height && Math.abs(mode.getRefreshRate() - fps) < 0.01f) { supported = mode; break; }
         }
         if (supported == null) throw new IllegalArgumentException("外屏不支持 " + selected + "；只能选择系统报告的支持模式");
         Output write = run("cmd", "display", "set-user-preferred-display-mode", String.valueOf(width), String.valueOf(height), Float.toString(fps), String.valueOf(display));
