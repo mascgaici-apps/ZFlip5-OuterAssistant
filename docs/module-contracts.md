@@ -103,7 +103,7 @@
 - CoverOS 壁纸只属于自有启动器界面，由 `AppHubView` 统一承载在透明的 `AppWorkspaceView` 网格及应用目录内容下方；两个区域共用同一壁纸来源与透明度，不另建第二份布局或偏好。
 - 壁纸来源保存在 `Prefs.launcherWallpaperUri`：保留既有相册文档 URI 和 `coveros:` 渐变预设，并支持 `coveros:color:` 纯色。图片仍使用原有 `launcher_wallpaper_zoom`、`launcher_wallpaper_x`、`launcher_wallpaper_y` 取景数据；不得因切换颜色、渐变或透明度而清除图片取景值。
 - `launcher_wallpaper_opacity` 为本机0–100%透明度，缺省100%；图片、渐变及纯色共用该值。0%只使壁纸 Drawable 完全透明，不修改宿主窗口参数、系统壁纸或其他界面表面。
-- 设置预览须与运行时使用相同的图片裁剪、颜色/渐变和透明度语义。`InterfaceCard` 包装浮窗启动器时必须保留 `AppHubView` 自己的背景 Drawable，不得用透明色覆盖；`CoverService` 对 `launcher_wallpaper_*` 偏好变更原位刷新既有启动器，清除壁纸也须清除旧 Drawable。撤销或失效的图片文档授权只清除无效 URI，不能清理其他壁纸偏好。
+- 设置预览须与运行时使用相同的图片裁剪、颜色/渐变和透明度语义。图片编辑器在拖动与双指缩放期间须请求父容器不拦截触摸，并在手势结束或取消时恢复；取消事件不能伪造点击。`InterfaceCard` 包装浮窗启动器时必须保留 `AppHubView` 自己的背景 Drawable，不得用透明色覆盖；`CoverService` 对 `launcher_wallpaper_*` 偏好变更原位刷新既有启动器，清除壁纸也须清除旧 Drawable。撤销或失效的图片文档授权只清除无效 URI，不能清理其他壁纸偏好。
 - 壁纸改动限定在设置页、壁纸 Drawable 与 `AppHubView` 背景加载；不改变 Dock、图标、触摸/拖拽、应用启动、通知、控制中心模糊和任务页行为。三星原生锁屏壁纸属于独立后续验证，不由本模块隐式写入系统壁纸。
 
 ## 快捷栏、状态栏与显示器
