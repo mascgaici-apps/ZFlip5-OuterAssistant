@@ -415,13 +415,13 @@ public final class MainActivity extends Activity {
         options.addView(SettingsUi.settingRow(this, R.drawable.ic_ms_view_carousel, "暮色紫", "紫罗兰与深空渐变", () -> applyBuiltInWallpaper("violet")));
         options.addView(SettingsUi.settingRow(this, R.drawable.ic_ms_view_carousel, "日落暖橙", "暖橙与玫瑰色渐变", () -> applyBuiltInWallpaper("sunset")));
         options.addView(SettingsUi.settingRow(this, 0, "清除桌面壁纸", "恢复默认背景", () -> { prefs.launcherWallpaperUri(""); prefs.data.edit().putInt("launcher_wallpaper_zoom",100).putInt("launcher_wallpaper_x",50).putInt("launcher_wallpaper_y",50).apply(); toast("已清除壁纸"); showRoute("background"); }));
-        note("直接在上方预览图操作：单指拖动改变取景位置，双指捏合或张开缩小、放大。调整会自动保存；重新打开应用中心后显示新背景。仅影响 CoverOS 桌面，不会替换三星锁屏或时钟界面。");
+        note("直接在上方预览图操作：单指拖动改变取景位置，双指捏合或张开放大；松手后自动保存并同步到当前应用中心。仅影响 CoverOS 桌面，不会替换三星锁屏或时钟界面。");
         note("通知、控制中心与多任务的背景模糊仍按原有取样策略运行。");
         related("问题诊断", "diagnostics");
     }
     private void applyBuiltInWallpaper(String preset) {
         prefs.launcherWallpaperUri("coveros:" + preset);
-        toast("已应用内置壁纸，重新打开应用中心后生效");
+        toast("已应用内置壁纸，应用中心将同步刷新");
         main.post(() -> showRoute("background"));
     }
     private void chooseLauncherWallpaper() {
@@ -1116,7 +1116,7 @@ public final class MainActivity extends Activity {
                 getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 prefs.launcherWallpaperUri(uri.toString());
                 showRoute("background");
-                toast("壁纸已保存，预览已更新；重新打开应用中心后生效");
+                toast("壁纸已保存，预览已更新；应用中心将同步刷新");
             } catch (SecurityException error) { toast("图片授权失败，请重新选择图片"); }
             return;
         }
