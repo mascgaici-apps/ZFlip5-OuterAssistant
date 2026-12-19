@@ -324,15 +324,15 @@ public final class ShellService extends IShellService.Stub {
         if (!size.ok() || !size.text.contains("Physical size:")) return reply(false, "读取外屏分辨率失败", size.text);
         StringBuilder out = new StringBuilder(size.text.trim());
         android.view.Display.Mode active = target.getMode();
-        out.append("\\nActive mode: ").append(active.getPhysicalWidth()).append("x").append(active.getPhysicalHeight())
+        out.append("\nActive mode: ").append(active.getPhysicalWidth()).append("x").append(active.getPhysicalHeight())
                 .append("@").append(active.getRefreshRate()).append("Hz");
-        out.append("\\nSupported modes:");
+        out.append("\nSupported modes:");
         for (android.view.Display.Mode mode : target.getSupportedModes()) {
-            out.append("\\n").append(mode.getPhysicalWidth()).append("x").append(mode.getPhysicalHeight())
+            out.append("\n").append(mode.getPhysicalWidth()).append("x").append(mode.getPhysicalHeight())
                     .append("@").append(mode.getRefreshRate()).append("Hz");
         }
         Output preferred = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
-        out.append("\\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
+        out.append("\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
         return reply(true, "已读取外屏分辨率与显示模式", out.toString());
     }
     private static String normalizePreferredMode(String text) {
@@ -363,13 +363,13 @@ public final class ShellService extends IShellService.Stub {
             command = request;
         }
         Output write = run("wm", "size", command, "-d", String.valueOf(display));
-        if (!write.ok()) return reply(false, restore ? "恢复外屏分辨率失败" : "系统拒绝修改外屏分辨率", before.text + "\\n" + write.text);
+        if (!write.ok()) return reply(false, restore ? "恢复外屏分辨率失败" : "系统拒绝修改外屏分辨率", before.text + "\n" + write.text);
         Output after = run("wm", "size", "-d", String.valueOf(display));
         if (!after.ok()) return reply(false, "命令已提交，但无法重新读取分辨率", after.text);
         java.util.regex.Matcher override = java.util.regex.Pattern.compile("Override size:\\\\s*(\\\\d+x\\\\d+)").matcher(after.text);
         boolean verified = restore ? expected.isEmpty() ? !override.find() : override.find() && expected.equals(override.group(1))
                 : override.find() && expected.equals(override.group(1));
-        return reply(verified, verified ? restore ? "外屏原始分辨率状态已恢复并确认" : "外屏逻辑分辨率已修改并确认" : "系统命令已执行，但分辨率校验未通过", before.text + "\\n操作结果：\\n" + write.text + "\\n修改后：\\n" + after.text);
+        return reply(verified, verified ? restore ? "外屏原始分辨率状态已恢复并确认" : "外屏逻辑分辨率已修改并确认" : "系统命令已执行，但分辨率校验未通过", before.text + "\n操作结果：\n" + write.text + "\n修改后：\n" + after.text);
     }
     private String coverMode(int display, String request, boolean restore) throws Exception {
         android.view.Display target = coverDisplay(display);
@@ -379,7 +379,7 @@ public final class ShellService extends IShellService.Stub {
             if (!clear.ok()) return reply(false, "恢复系统自动刷新率失败；设备可能不支持按屏幕清除显示模式", clear.text);
             Output verify = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
             boolean ok = verify.ok() && normalizePreferredMode(verify.text).equals("null");
-            return reply(ok, ok ? "已清除外屏强制显示模式，交回系统管理" : "已提交恢复，但无法确认系统已清除偏好模式", clear.text + "\\n" + verify.text);
+            return reply(ok, ok ? "已清除外屏强制显示模式，交回系统管理" : "已提交恢复，但无法确认系统已清除偏好模式", clear.text + "\n" + verify.text);
         }
         if (restore && request != null && request.matches("[0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\\\.[0-9]+)?")) selected = request;
         if (!restore && (request == null || !request.matches("[0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\\\.[0-9]+)?"))) throw new IllegalArgumentException("显示模式格式应为 宽x高@刷新率");
@@ -397,7 +397,7 @@ public final class ShellService extends IShellService.Stub {
         Output verify = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
         String normalized = verify.ok() ? normalizePreferredMode(verify.text) : "unavailable";
         boolean ok = verify.ok() && normalized.equals(width + "x" + height + "@" + Float.toString(fps));
-        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\\n偏好模式： " + verify.text + "\\n当前活动模式：" + target.getMode().getPhysicalWidth() + "x" + target.getMode().getPhysicalHeight() + "@" + target.getMode().getRefreshRate() + "Hz");
+        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\n偏好模式： " + verify.text + "\n当前活动模式：" + target.getMode().getPhysicalWidth() + "x" + target.getMode().getPhysicalHeight() + "@" + target.getMode().getRefreshRate() + "Hz");
     }
     private String coverDensity(int display, String action, int density, String restore) throws Exception {
         if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)
