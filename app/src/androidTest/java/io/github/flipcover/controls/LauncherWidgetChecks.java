@@ -50,20 +50,21 @@ final class LauncherWidgetChecks {
         require(transparent(card.findViewById(R.id.launcher_rail_surface)), "sidebar surface does not paint a solid card panel");
     }
     private void wallpaperLayer(Prefs prefs) {
-        View layer = card.findViewById(R.id.launcher_wallpaper);
-        require(layer instanceof android.widget.ImageView, "native launcher exposes a dedicated wallpaper image layer behind its content");
+        require(card.findViewById(R.id.launcher_wallpaper) instanceof android.widget.ImageView, "native launcher exposes a dedicated wallpaper image layer behind its content");
         main(() -> prefs.launcherWallpaperUri("coveros:color:173B57"));
-        until(() -> layer.getVisibility() == View.VISIBLE && ((android.widget.ImageView) layer).getDrawable() != null,
-                "native launcher refreshes its wallpaper layer after a preference change");
+        until(() -> {
+            View layer = card.findViewById(R.id.launcher_wallpaper);
+            return layer != null && layer.getVisibility() == View.VISIBLE && ((android.widget.ImageView) layer).getDrawable() != null;
+        }, "native launcher refreshes its wallpaper layer after a preference change");
         main(() -> {
-            android.graphics.drawable.Drawable drawable = ((android.widget.ImageView) layer).getDrawable();
+            android.graphics.drawable.Drawable drawable = ((android.widget.ImageView) card.findViewById(R.id.launcher_wallpaper)).getDrawable();
             require(drawable instanceof android.graphics.drawable.BitmapDrawable, "native wallpaper is delivered as a RemoteViews bitmap");
             android.graphics.Bitmap bitmap = ((android.graphics.drawable.BitmapDrawable) drawable).getBitmap();
             require(bitmap.getWidth() > 0 && bitmap.getHeight() > 0 && bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2) == 0xFF173B57,
                     "native wallpaper bitmap contains the selected solid color");
         });
         main(() -> prefs.launcherWallpaperUri(""));
-        until(() -> layer.getVisibility() == View.GONE, "clearing wallpaper hides the native wallpaper layer");
+        until(() -> card.findViewById(R.id.launcher_wallpaper).getVisibility() == View.GONE, "clearing wallpaper hides the native wallpaper layer");
     }
     private android.view.MotionEvent pointerEvent(long down, long time, int action, float[] xs) {
         android.view.MotionEvent.PointerProperties[] properties = new android.view.MotionEvent.PointerProperties[xs.length];
