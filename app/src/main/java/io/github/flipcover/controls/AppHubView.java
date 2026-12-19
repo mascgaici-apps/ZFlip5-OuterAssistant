@@ -467,7 +467,7 @@ final class AppHubView extends PanelSurface {
         } catch (Exception error) {
             setBackground(null);
             launcherWallpaper = false;
-            prefs.launcherWallpaperUri("");
+            android.util.Log.w("AppHubWallpaper", "Unable to load saved launcher wallpaper; keeping its URI for recovery", error);
         } finally {
             loadingWallpaper = false;
         }
