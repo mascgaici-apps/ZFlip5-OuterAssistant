@@ -795,13 +795,13 @@ public final class MainActivity extends Activity {
                     if (isDestroyed()) return;
                     toast(result.message); displayStatus.setText(result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
                     displayStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                    if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDisplay, 700); }
+                    if (result.ok) { if (CoverService.instance != null) CoverService.instance.refreshSafeArea(); main.postDelayed(readDisplay[0], 700); }
                 }));
         });
         restoreSize.setEnabled(!sizeRestorePoint.isEmpty()); displayActions.addView(restoreSize);
         SettingsUi.section(displayControls, "强制选择外屏刷新率／显示模式");
         EditText modeValue = new EditText(this); modeValue.setTag("cover-mode-value"); modeValue.setSingleLine(true);
-        modeValue.setInputType(android.text.InputType.TYPE_CLASS_TEXT); modeValue.setText("748x720@60.0"); modeValue.setHint("从支持模式中选择，例如 748x720@60.0");
+        modeValue.setInputType(android.text.InputType.TYPE_CLASS_TEXT); modeValue.setText(""); modeValue.setHint("从支持模式中选择，例如 748x720@60.0");
         modeValue.setTextColor(SettingsUi.TEXT); modeValue.setHintTextColor(SettingsUi.MUTED); modeValue.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
         displayControls.addView(modeValue, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
         TextView modeHelp = SettingsUi.text(this, "可选模式会根据系统实际支持的分辨率与 Hz 自动列出。若外屏只支持 60Hz，就不会提供 90Hz／120Hz 强制选项。", 12, SettingsUi.MUTED);
@@ -837,7 +837,7 @@ public final class MainActivity extends Activity {
                     if (isDestroyed()) return;
                     toast(result.message); displayStatus.setText(result.message + (result.output.isEmpty() ? "" : "\\n" + result.output));
                     displayStatus.setTextColor(result.ok ? SettingsUi.ACCENT : SettingsUi.DANGER);
-                    if (result.ok) main.postDelayed(readDisplay, 900);
+                    if (result.ok) main.postDelayed(readDisplay[0], 900);
                 }));
         });
         restoreMode.setEnabled(!modeRestorePoint.isEmpty()); modeActions.addView(restoreMode);
