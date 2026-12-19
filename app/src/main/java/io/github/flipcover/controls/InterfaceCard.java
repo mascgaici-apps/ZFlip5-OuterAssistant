@@ -74,7 +74,10 @@ final class InterfaceCard extends FrameLayout {
         notificationMotion = motion;
         contentTop = content.getPaddingTop(); refreshControlMotion();
         setTag("interface-card:" + definition.id()); setMotionEventSplittingEnabled(false); setClipChildren(true);
-        content.setBackgroundColor(Color.TRANSPARENT); addView(content, new LayoutParams(-1, -1)); fallback();
+        // The launcher owns its background drawable (including the user's wallpaper).
+        // Other pages keep the card shell's transparent-content contract.
+        if (!(definition.id().equals("launcher") && content instanceof AppHubView)) content.setBackgroundColor(Color.TRANSPARENT);
+        addView(content, new LayoutParams(-1, -1)); fallback();
         status = definition.showStatusBar() ? new StatusBarView(context, prefs, true) : null;
         if (status != null) { status.setTag("panel-status"); addView(status, new LayoutParams(-1, status.heightPixels())); statusBounds(new DockGeometry.Box(0, 0, SafeAreaManager.contentBounds(context).width(), status.heightPixels())); }
     }
