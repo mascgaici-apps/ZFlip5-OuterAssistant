@@ -81,25 +81,38 @@ final class LauncherWidgetChecks {
         main(() -> {
             prefs.launcherWallpaperUri("coveros:aurora");
             prefs.data.edit().putInt("launcher_wallpaper_zoom", 100).commit();
+            FrameLayout content = activity.findViewById(android.R.id.content);
             LauncherWallpaperEditorView editor = new LauncherWallpaperEditorView(activity, prefs);
-            editor.layout(0, 0, 320, 260);
-            long down = SystemClock.uptimeMillis();
-            // Start well above Android's device-dependent minimum scaling span.
-            // Android's minimum scaling span is density-dependent; use a wide initial span.
-            android.view.MotionEvent first = pointerEvent(down, down, android.view.MotionEvent.ACTION_DOWN, new float[]{20});
-            android.view.MotionEvent second = pointerEvent(down, down + 20, android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{20, 300});
-            android.view.MotionEvent move1 = pointerEvent(down, down + 60, android.view.MotionEvent.ACTION_MOVE, new float[]{0, 320});
-            android.view.MotionEvent move2 = pointerEvent(down, down + 100, android.view.MotionEvent.ACTION_MOVE, new float[]{-20, 340});
-            android.view.MotionEvent upSecond = pointerEvent(down, down + 130, android.view.MotionEvent.ACTION_POINTER_UP | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{-20, 340});
-            android.view.MotionEvent upFirst = pointerEvent(down, down + 150, android.view.MotionEvent.ACTION_UP, new float[]{-20});
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 260), android.view.Gravity.TOP | android.view.Gravity.LEFT);
+            content.addView(editor, params);
             try {
-                editor.dispatchTouchEvent(first); editor.dispatchTouchEvent(second); editor.dispatchTouchEvent(move1); editor.dispatchTouchEvent(move2); editor.dispatchTouchEvent(upSecond); editor.dispatchTouchEvent(upFirst);
+                editor.measure(View.MeasureSpec.makeMeasureSpec(content.getWidth(), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(Ui.dp(activity, 260), View.MeasureSpec.EXACTLY));
+                editor.layout(0, 0, content.getWidth(), Ui.dp(activity, 260));
+                require(editor.isAttachedToWindow() && editor.getWidth() >= 600 && editor.getHeight() > 0,
+                        "wallpaper pinch fixture is attached to a real activity window at full display width");
+                long down = SystemClock.uptimeMillis();
+                // Keep every pointer inside the attached view and exceed the emulator's
+                // density-dependent minimum scaling span without relying on out-of-bounds events.
+                android.view.MotionEvent first = pointerEvent(down, down, android.view.MotionEvent.ACTION_DOWN, new float[]{100});
+                android.view.MotionEvent second = pointerEvent(down, down + 20, android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{100, 620});
+                android.view.MotionEvent move1 = pointerEvent(down, down + 60, android.view.MotionEvent.ACTION_MOVE, new float[]{60, 660});
+                android.view.MotionEvent move2 = pointerEvent(down, down + 100, android.view.MotionEvent.ACTION_MOVE, new float[]{40, 680});
+                android.view.MotionEvent upSecond = pointerEvent(down, down + 130, android.view.MotionEvent.ACTION_POINTER_UP | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT), new float[]{40, 680});
+                android.view.MotionEvent upFirst = pointerEvent(down, down + 150, android.view.MotionEvent.ACTION_UP, new float[]{40});
+                try {
+                    editor.dispatchTouchEvent(first); editor.dispatchTouchEvent(second); editor.dispatchTouchEvent(move1); editor.dispatchTouchEvent(move2); editor.dispatchTouchEvent(upSecond); editor.dispatchTouchEvent(upFirst);
+                } finally {
+                    first.recycle(); second.recycle(); move1.recycle(); move2.recycle(); upSecond.recycle(); upFirst.recycle();
+                }
+                require(prefs.data.getInt("launcher_wallpaper_zoom", 100) > 100,
+                        "two-finger spread updates and persists wallpaper zoom");
             } finally {
-                first.recycle(); second.recycle(); move1.recycle(); move2.recycle(); upSecond.recycle(); upFirst.recycle();
+                content.removeView(editor);
+                prefs.launcherWallpaperUri(previousUri);
+                prefs.data.edit().putInt("launcher_wallpaper_zoom", previousZoom).commit();
             }
-            require(prefs.data.getInt("launcher_wallpaper_zoom", 100) > 100, "two-finger spread updates and persists wallpaper zoom");
-            prefs.launcherWallpaperUri(previousUri);
-            prefs.data.edit().putInt("launcher_wallpaper_zoom", previousZoom).commit();
         });
     }
     private void sharedHubLayout(Prefs prefs) {
