@@ -25,6 +25,9 @@ final class SafeAreaManager {
     /** Hardware identity only. This is unrotated and is not a UI viewport. */
     static Point physicalSize(Display display) { Display.Mode mode = display.getMode(); return new Point(mode.getPhysicalWidth(), mode.getPhysicalHeight()); }
     static int rotation(Display display) { return display.getRotation(); }
+    /** Physical mode dimensions are hardware metadata, not UI layout coordinates. */
+    static int modePhysicalWidth(Display.Mode mode) { return mode.getPhysicalWidth(); }
+    static int modePhysicalHeight(Display.Mode mode) { return mode.getPhysicalHeight(); }
     static DisplayCutout cutout(Display display) { return display.getCutout(); }
     static WindowMetrics maximumWindowMetrics(WindowManager windows) { return windows.getMaximumWindowMetrics(); }
     private static WindowMetrics currentWindowMetrics(Context context) { return context.getSystemService(WindowManager.class).getCurrentWindowMetrics(); }
