@@ -418,9 +418,23 @@ final class AppHubView extends PanelSurface {
         canvas.drawCircle(540, 760, 300, paint);
         return bitmap;
     }
+    void wallpaperPreferencesChanged() {
+        if (loadingWallpaper) return;
+        Boolean previousBlur = backdropBlur;
+        loadLauncherWallpaper();
+        backdropBlur = null;
+        setBackdropBlur(cardHosted ? false : previousBlur != null ? previousBlur : prefs.panelBlur());
+        invalidate();
+    }
+    private boolean loadingWallpaper;
     private void loadLauncherWallpaper() {
-        String saved = prefs.launcherWallpaperUri();
-        if (saved == null || saved.isEmpty()) return;
+        if (loadingWallpaper) return;
+        loadingWallpaper = true;
+        try {
+            setBackground(null);
+            launcherWallpaper = false;
+            String saved = prefs.launcherWallpaperUri();
+            if (saved == null || saved.isEmpty()) return;
         try {
             int opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
             LauncherWallpaperDrawable wallpaper;
@@ -450,7 +464,10 @@ final class AppHubView extends PanelSurface {
             int surface = 0xD916181C;
             rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
             catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        } catch (Exception error) { prefs.launcherWallpaperUri(""); }
+        } catch (Exception error) {
+            setBackground(null); launcherWallpaper = false;
+            prefs.launcherWallpaperUri("");
+        } finally { loadingWallpaper = false; }
     }
     void setBackdropBlur(boolean enabled) {
         if (cardHosted) {
