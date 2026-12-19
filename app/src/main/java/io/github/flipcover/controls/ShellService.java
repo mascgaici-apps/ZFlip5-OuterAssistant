@@ -408,9 +408,9 @@ public final class ShellService extends IShellService.Stub {
             boolean ok = verify.ok() && normalizePreferredMode(verify.text).equals("null");
             return reply(ok, ok ? "已清除外屏强制显示模式，交回系统管理" : "已提交恢复，但无法确认系统已清除偏好模式", clear.text + "\n" + verify.text);
         }
-        if (restore && request != null && request.matches("[0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\\\.[0-9]+)?")) selected = request;
-        if (!restore && (request == null || !request.matches("[0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\\\.[0-9]+)?"))) throw new IllegalArgumentException("显示模式格式应为 宽x高@刷新率");
-        java.util.regex.Matcher parsed = java.util.regex.Pattern.compile("(\\\\d+)x(\\\\d+)@([0-9]+(?:\\\\.[0-9]+)?)").matcher(selected == null ? "" : selected);
+        if (restore && request != null && request.matches("[0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\.[0-9]+)?")) selected = request;
+        if (!restore && (request == null || !request.matches("[0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\.[0-9]+)?"))) throw new IllegalArgumentException("显示模式格式应为 宽x高@刷新率");
+        java.util.regex.Matcher parsed = java.util.regex.Pattern.compile("(\\d+)x(\\d+)@([0-9]+(?:\\.[0-9]+)?)").matcher(selected == null ? "" : selected);
         if (!parsed.matches()) throw new IllegalArgumentException("显示模式恢复点无效");
         int width = Integer.parseInt(parsed.group(1)), height = Integer.parseInt(parsed.group(2));
         float fps = Float.parseFloat(parsed.group(3));
