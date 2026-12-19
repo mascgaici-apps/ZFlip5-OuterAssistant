@@ -2,7 +2,8 @@ package io.github.flipcover.controls;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Paint;\nimport android.graphics.drawable.Drawable;
+import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -122,7 +123,11 @@ public final class DockView extends InputSurface {
         dots.setLayerType(LAYER_TYPE_SOFTWARE, null); dots.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); addView(dots, new FrameLayout.LayoutParams(-1, -1));
         page = Math.max(0, Math.min(total - 1, initialPage)); snap(false);
     }
-    private Drawable dockIcon(Context context, String id) {\n        Drawable glyph = DockGlyphDrawable.create(context, id);\n        return glyph != null ? glyph : ActionCatalog.icon(context, id);\n    }\n    private ImageButton actionButton(Context context, String id, int length) {
+    private Drawable dockIcon(Context context, String id) {
+        Drawable glyph = DockGlyphDrawable.create(context, id);
+        return glyph != null ? glyph : ActionCatalog.icon(context, id);
+    }
+    private ImageButton actionButton(Context context, String id, int length) {
         ImageButton button = new RuntimeVisuals.Button(context); RuntimeVisuals.surface(button, android.graphics.Color.TRANSPARENT, 12);
         RuntimeVisuals.control(button);
         button.setImageDrawable(Ui.chromeIcon(context, dockIcon(context, id), prefs, !id.startsWith("app:") && !id.startsWith("tile:"))); button.setScaleType(ImageView.ScaleType.FIT_CENTER);
