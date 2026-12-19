@@ -682,6 +682,7 @@ final class AppHubView extends PanelSurface {
             appContent.setVisibility(GONE); dockHost.setVisibility(GONE); addView(taskPage, 0, new LayoutParams(-1, 0, 1)); syncTaskPage();
         } else { taskPage.dispose(); removeView(taskPage); taskPage = null; tasks = coverTasks(tasks); appContent.setVisibility(VISIBLE); dockHost.setVisibility(expanded ? GONE : VISIBLE); if (prefs.hubSort().equals("recent")) filter(); recentBusy(recentBusy); }
         listener.taskPageChanged(taskPage);
+        if (taskPage != null) listener.refreshRecents();
         if (taskPage != null && !listener.managesTaskEntrance()) revealTasks(taskPage);
     }
     void toggle() {
