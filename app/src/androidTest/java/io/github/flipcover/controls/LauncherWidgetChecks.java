@@ -73,14 +73,20 @@ final class LauncherWidgetChecks {
         main(() -> prefs.launcherWallpaperUri(android.net.Uri.fromFile(imageFile).toString()));
         until(() -> {
             View layer = card.findViewById(R.id.launcher_wallpaper);
-            return layer != null && layer.getVisibility() == View.VISIBLE
-                    && ((android.widget.ImageView) layer).getDrawable() instanceof android.graphics.drawable.BitmapDrawable;
-        }, "native launcher opens and renders an imported private-storage file URI");
+            if (layer == null || layer.getVisibility() != View.VISIBLE
+                    || !(((android.widget.ImageView) layer).getDrawable() instanceof android.graphics.drawable.BitmapDrawable)) return false;
+            android.graphics.Bitmap bitmap = ((android.graphics.drawable.BitmapDrawable)
+                    ((android.widget.ImageView) layer).getDrawable()).getBitmap();
+            return bitmap.getWidth() > 0 && bitmap.getHeight() > 0
+                    && bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2) == android.graphics.Color.RED;
+        }, "native launcher replaces the previous wallpaper bitmap with the imported private-storage PNG");
         main(() -> {
             android.graphics.Bitmap bitmap = ((android.graphics.drawable.BitmapDrawable)
                     ((android.widget.ImageView) card.findViewById(R.id.launcher_wallpaper)).getDrawable()).getBitmap();
-            require(bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2) == android.graphics.Color.RED,
-                    "private-storage PNG is decoded and painted into the native wallpaper bitmap");
+            int center = bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2);
+            require(center == android.graphics.Color.RED,
+                    "private-storage PNG is decoded and painted into the native wallpaper bitmap (actual center pixel 0x"
+                            + Integer.toHexString(center) + ")");
         });
         main(() -> prefs.launcherWallpaperUri(""));
         until(() -> card.findViewById(R.id.launcher_wallpaper).getVisibility() == View.GONE, "clearing wallpaper hides the native wallpaper layer");
