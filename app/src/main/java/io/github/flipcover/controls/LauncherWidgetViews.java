@@ -93,6 +93,11 @@ final class LauncherWidgetViews {
             return;
         }
         int w = Math.max(1, width), h = Math.max(1, height);
+        // Keep the bitmap comfortably below Binder's transaction limit; RemoteViews
+        // transports the rendered image to Samsung's widget host with every update.
+        float reduction = Math.min(1f, (float) Math.sqrt(180000d / ((double) w * h)));
+        w = Math.max(1, Math.round(w * reduction));
+        h = Math.max(1, Math.round(h * reduction));
         int opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
         int zoom = Math.max(100, Math.min(250, prefs.data.getInt("launcher_wallpaper_zoom", 100)));
         int x = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_x", 50)));
@@ -130,7 +135,7 @@ final class LauncherWidgetViews {
                     case "sunset" -> new int[]{0xFF35152D, 0xFF9B3E4A, 0xFFE9824A, 0xFF3A203B};
                     default -> null;
                 };
-                if (colors == null) return null;
+                if (colors == null) throw new java.io.IOException("未知的内置壁纸");
                 paint.setShader(new LinearGradient(0, 0, width, height, colors, null, Shader.TileMode.CLAMP));
                 canvas.drawRect(0, 0, width, height, paint);
                 paint.setShader(null);
