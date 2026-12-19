@@ -39,6 +39,11 @@ public final class ShellService extends IShellService.Stub {
                 case "cover_density_read" -> coverDensity(displayId, "read", 0, "");
                 case "cover_density_set" -> coverDensity(displayId, "set", value, "");
                 case "cover_density_restore" -> coverDensity(displayId, "restore", 0, component);
+                case "cover_display_read" -> coverDisplayRead(displayId);
+                case "cover_size_set" -> coverSize(displayId, component, false);
+                case "cover_size_restore" -> coverSize(displayId, component, true);
+                case "cover_mode_set" -> coverMode(displayId, component, false);
+                case "cover_mode_restore" -> coverMode(displayId, component, true);
                 case "states" -> states(displayId);
                 case "system_controls" -> systemControls(value);
                 case "location" -> location(displayId, value);
@@ -300,6 +305,99 @@ public final class ShellService extends IShellService.Stub {
         if (power.ok()) report.append(PowerDiagnostics.system(power.text));
         else report.append("电源服务省电状态：读取失败（退出码 ").append(power.code).append("）\n");
         return reply(true, "只读检测完成", report.toString());
+    }
+    private void validateCoverDisplay(int display) throws Exception {
+        if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)
+                || android.os.Build.MODEL == null
+                || !android.os.Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-F731")
+                || display != 1) throw new SecurityException("仅允许在 SM-F731 系列的外屏 Display 1 操作");
+        android.view.Display target = ownerContext.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(display);
+        if (target == null || !target.isValid()) throw new IllegalStateException("外屏 Display 1 不可用");
+    }
+    private android.view.Display coverDisplay(int display) throws Exception {
+        validateCoverDisplay(display);
+        return ownerContext.getSystemService(android.hardware.display.DisplayManager.class).getDisplay(display);
+    }
+    private String coverDisplayRead(int display) throws Exception {
+        android.view.Display target = coverDisplay(display);
+        Output size = run("wm", "size", "-d", String.valueOf(display));
+        if (!size.ok() || !size.text.contains("Physical size:")) return reply(false, "读取外屏分辨率失败", size.text);
+        StringBuilder out = new StringBuilder(size.text.trim());
+        android.view.Display.Mode active = target.getMode();
+        out.append("\\nActive mode: ").append(active.getPhysicalWidth()).append("x").append(active.getPhysicalHeight())
+                .append("@").append(active.getRefreshRate()).append("Hz");
+        out.append("\\nSupported modes:");
+        for (android.view.Display.Mode mode : target.getSupportedModes()) {
+            out.append("\\n").append(mode.getPhysicalWidth()).append("x").append(mode.getPhysicalHeight())
+                    .append("@").append(mode.getRefreshRate()).append("Hz");
+        }
+        Output preferred = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
+        out.append("\\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
+        return reply(true, "已读取外屏分辨率与显示模式", out.toString());
+    }
+    private static String normalizePreferredMode(String text) {
+        if (text == null || text.toLowerCase(java.util.Locale.ROOT).contains("null")) return "null";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("width\\\\s*[=:]\\\\s*(\\\\d+).*?height\\\\s*[=:]\\\\s*(\\\\d+).*?fps\\\\s*[=:]\\\\s*([0-9.]+)", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL).matcher(text);
+        if (m.find()) return m.group(1) + "x" + m.group(2) + "@" + m.group(3);
+        return text.trim().replaceAll("\\\\s+", " ");
+    }
+    private String coverSize(int display, String request, boolean restore) throws Exception {
+        coverDisplay(display);
+        Output before = run("wm", "size", "-d", String.valueOf(display));
+        if (!before.ok() || !before.text.contains("Physical size:")) return reply(false, "读取外屏物理分辨率失败", before.text);
+        java.util.regex.Matcher physical = java.util.regex.Pattern.compile("Physical size:\\\\s*(\\\\d+)x(\\\\d+)").matcher(before.text);
+        if (!physical.find()) return reply(false, "无法解析外屏物理分辨率", before.text);
+        int maxW = Integer.parseInt(physical.group(1)), maxH = Integer.parseInt(physical.group(2));
+        String command;
+        String expected;
+        if (restore) {
+            if ("reset".equals(request)) { command = "reset"; expected = ""; }
+            else if (request != null && request.matches("override:[0-9]{3,4}x[0-9]{3,4}")) {
+                expected = request.substring("override:".length()); command = expected;
+            } else throw new IllegalArgumentException("分辨率恢复点无效");
+        } else {
+            if (request == null || !request.matches("[0-9]{3,4}x[0-9]{3,4}")) throw new IllegalArgumentException("分辨率格式应为 宽x高");
+            expected = request;
+            String[] parts = request.split("x"); int width = Integer.parseInt(parts[0]), height = Integer.parseInt(parts[1]);
+            if (width < 320 || height < 320 || width > maxW || height > maxH) throw new IllegalArgumentException("分辨率必须在 320x320 至外屏物理尺寸 " + maxW + "x" + maxH + " 之间");
+            command = request;
+        }
+        Output write = run("wm", "size", command, "-d", String.valueOf(display));
+        if (!write.ok()) return reply(false, restore ? "恢复外屏分辨率失败" : "系统拒绝修改外屏分辨率", before.text + "\\n" + write.text);
+        Output after = run("wm", "size", "-d", String.valueOf(display));
+        if (!after.ok()) return reply(false, "命令已提交，但无法重新读取分辨率", after.text);
+        java.util.regex.Matcher override = java.util.regex.Pattern.compile("Override size:\\\\s*(\\\\d+x\\\\d+)").matcher(after.text);
+        boolean verified = restore ? expected.isEmpty() ? !override.find() : override.find() && expected.equals(override.group(1))
+                : override.find() && expected.equals(override.group(1));
+        return reply(verified, verified ? restore ? "外屏原始分辨率状态已恢复并确认" : "外屏逻辑分辨率已修改并确认" : "系统命令已执行，但分辨率校验未通过", before.text + "\\n操作结果：\\n" + write.text + "\\n修改后：\\n" + after.text);
+    }
+    private String coverMode(int display, String request, boolean restore) throws Exception {
+        android.view.Display target = coverDisplay(display);
+        String selected = request;
+        if (restore && "reset".equals(request)) {
+            Output clear = run("cmd", "display", "clear-user-preferred-display-mode", String.valueOf(display));
+            if (!clear.ok()) return reply(false, "恢复系统自动刷新率失败；设备可能不支持按屏幕清除显示模式", clear.text);
+            Output verify = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
+            boolean ok = verify.ok() && normalizePreferredMode(verify.text).equals("null");
+            return reply(ok, ok ? "已清除外屏强制显示模式，交回系统管理" : "已提交恢复，但无法确认系统已清除偏好模式", clear.text + "\\n" + verify.text);
+        }
+        if (restore && request != null && request.matches("[0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\\\.[0-9]+)?")) selected = request;
+        if (!restore && (request == null || !request.matches("[0-9]{3,4}x[0-9]{3,4}@[0-9]+(?:\\\\.[0-9]+)?"))) throw new IllegalArgumentException("显示模式格式应为 宽x高@刷新率");
+        java.util.regex.Matcher parsed = java.util.regex.Pattern.compile("(\\\\d+)x(\\\\d+)@([0-9]+(?:\\\\.[0-9]+)?)").matcher(selected == null ? "" : selected);
+        if (!parsed.matches()) throw new IllegalArgumentException("显示模式恢复点无效");
+        int width = Integer.parseInt(parsed.group(1)), height = Integer.parseInt(parsed.group(2));
+        float fps = Float.parseFloat(parsed.group(3));
+        android.view.Display.Mode supported = null;
+        for (android.view.Display.Mode mode : target.getSupportedModes()) {
+            if (mode.getPhysicalWidth() == width && mode.getPhysicalHeight() == height && Math.abs(mode.getRefreshRate() - fps) < 0.2f) { supported = mode; break; }
+        }
+        if (supported == null) throw new IllegalArgumentException("外屏不支持 " + selected + "；只能选择系统报告的支持模式");
+        Output write = run("cmd", "display", "set-user-preferred-display-mode", String.valueOf(width), String.valueOf(height), Float.toString(fps), String.valueOf(display));
+        if (!write.ok()) return reply(false, "系统拒绝设置外屏刷新率／显示模式", write.text);
+        Output verify = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
+        String normalized = verify.ok() ? normalizePreferredMode(verify.text) : "unavailable";
+        boolean ok = verify.ok() && normalized.equals(width + "x" + height + "@" + Float.toString(fps));
+        return reply(ok, ok ? "外屏显示模式偏好已设置并确认；实际生效帧率仍以系统活动模式为准" : "命令已提交，但系统未确认所请求的显示模式", write.text + "\\n偏好模式： " + verify.text + "\\n当前活动模式：" + target.getMode().getPhysicalWidth() + "x" + target.getMode().getPhysicalHeight() + "@" + target.getMode().getRefreshRate() + "Hz");
     }
     private String coverDensity(int display, String action, int density, String restore) throws Exception {
         if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)
