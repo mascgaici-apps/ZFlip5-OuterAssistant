@@ -151,4 +151,8 @@ adb -s <TEST_EMULATOR_SERIAL> shell am instrument -w -e scenario app-update io.g
 
 ## Launcher wallpaper
 
-The app-hub background can use a user-selected image from Android's document picker. The selected document URI and read permission are persisted locally; the image is decoded at a display-sized sample and rendered behind translucent launcher surfaces. This affects the Cover OS app-hub surface only, not Samsung's system cover-screen clock, lock screen, or other system UI. A failed or revoked document grant falls back to the default surface.
+CoverOS launcher wallpaper is owned by `AppHubView`, which is the shared background host behind the transparent `AppWorkspaceView` grid and app-center catalog. The wallpaper is local to CoverOS; it does not modify Samsung's native cover-screen lock screen, clock, system icons, or other system UI.
+
+Supported sources are a persisted image document URI, the built-in gradient presets, and the built-in solid-color palette. `launcher_wallpaper_uri` remains the source selector; legacy image URIs and the existing zoom / horizontal / vertical crop preferences are preserved. `launcher_wallpaper_opacity` stores a 0–100% opacity value (default 100); 0% makes the CoverOS wallpaper layer fully transparent. The same opacity applies to images, gradients, and solid colors. The settings preview supports image drag/pinch crop, built-in gradients, solid colors, and live opacity adjustment.
+
+A revoked or unreadable image document grant falls back to the default surface and clears only the invalid wallpaper URI. Wallpaper changes take effect when the app center is reopened. The opacity control applies only to the CoverOS wallpaper drawable; it does not change the overlay window, app icons, Dock, notification / control-center blur policy, or Samsung's system wallpaper.
