@@ -299,6 +299,8 @@ public final class Prefs {
         data.edit().putString("pinned_action", id).putString("dock", new JSONArray(ids).toString()).apply();
     }
     public int damping() { return Math.max(0, Math.min(2, data.getInt("damping", BuildConfig.DEFAULTS_DOCK_DAMPING))); }
+    /** Icon artwork scale only; DockView hit testing remains based on the full slot. */
+    public int dockButtonScale() { int value = data.getInt("dock_button_scale", 100); return value >= 75 && value <= 140 ? value : 100; }
     public int panelColumns() { int value = data.getInt("panel_columns", BuildConfig.DEFAULTS_CONTROL_CENTER_COLUMNS); return validPanelColumns(value) ? value : BuildConfig.DEFAULTS_CONTROL_CENTER_COLUMNS; }
     static boolean validPanelColumns(int value) { return value >= 3 && value <= 5; }
     public int panelDensity() { int value = data.getInt("panel_density", BuildConfig.DEFAULTS_CONTROL_CENTER_DENSITY); return value >= 0 && value <= 2 ? value : BuildConfig.DEFAULTS_CONTROL_CENTER_DENSITY; }
@@ -387,7 +389,7 @@ public final class Prefs {
     public float heightRatio() { return Math.max(.05f, Math.min(.22f, data.getFloat("dock_height", BuildConfig.DEFAULTS_DOCK_HEIGHT_RATIO))); }
     JSONObject layoutSnapshot() throws JSONException {
         JSONObject panelOptions = panelSnapshot(); panelOptions.remove("columns");
-        JSONObject layout = new JSONObject().put("version", 11).put("workspace", workspaceJson(workspace())).put("workspaceColumns", workspace().columns()).put("workspaceRows", workspace().rows()).put("workspaceLocked", workspaceLocked()).put("workspaceLabels", workspaceLabels()).put("workspaceBadges", workspaceBadges()).put("workspaceDensity", workspaceDensity()).put("workspaceAliases", workspaceAliases()).put("workspaceCompact", workspaceCompact()).put("panelColumns", panelColumns()).put("panelOptions", panelOptions).put("hubPins", new JSONArray(hubPins())).put("hubSort", hubSort()).put("chrome", chromeStyle()).put("statusScale", statusScale()).put("statusSafeLeft", statusSafeLeft()).put("statusSafeRight", statusSafeRight()).put("batteryPercent", batteryPercent()).put("avoidNavigation", avoidNavigation()).put("navigationGap", navigationGap()).put("tapHandles", tapHandles()).put("hand", handSide()).put("perPage", perPage()).put("pinned", pinnedAction()).put("hubPinned", hubPinned()).put("damping", damping())
+        JSONObject layout = new JSONObject().put("version", 11).put("workspace", workspaceJson(workspace())).put("workspaceColumns", workspace().columns()).put("workspaceRows", workspace().rows()).put("workspaceLocked", workspaceLocked()).put("workspaceLabels", workspaceLabels()).put("workspaceBadges", workspaceBadges()).put("workspaceDensity", workspaceDensity()).put("workspaceAliases", workspaceAliases()).put("workspaceCompact", workspaceCompact()).put("panelColumns", panelColumns()).put("panelOptions", panelOptions).put("hubPins", new JSONArray(hubPins())).put("hubSort", hubSort()).put("chrome", chromeStyle()).put("statusScale", statusScale()).put("statusSafeLeft", statusSafeLeft()).put("statusSafeRight", statusSafeRight()).put("batteryPercent", batteryPercent()).put("avoidNavigation", avoidNavigation()).put("navigationGap", navigationGap()).put("tapHandles", tapHandles()).put("hand", handSide()).put("perPage", perPage()).put("pinned", pinnedAction()).put("hubPinned", hubPinned()).put("damping", damping()).put("dockButtonScale", dockButtonScale())
             .put("dock", new JSONArray(actions("dock"))).put("panel", new JSONArray(actions("panel"))).put("favorites", new JSONArray(actions("favorites")))
             .put("automatic", data.getBoolean("auto_placement", true)).put("width", widthRatio()).put("height", heightRatio()).put("blur", panelBlur()).put("statusEnabled", statusEnabled());
         layout.put("homeAction", homeAction()).put("statusHiddenApps", new JSONArray(statusHiddenApps())).put("dockExpandable", dockExpandable()).put("clockFollowsDockRules", clockFollowsDockRules()).put("dockAutoReturnFirstPage", dockAutoReturnFirstPage());
@@ -450,7 +452,10 @@ public final class Prefs {
                 .putBoolean("avoid_navigation", layout.getBoolean("avoidNavigation")).putInt("navigation_gap", ((Number) gap).intValue()).putBoolean("tap_handles", layout.getBoolean("tapHandles"));
         }
         String hand = version == 1 ? "auto" : layout.getString("hand"); if (!validHand(hand)) throw new IllegalArgumentException("无效单手布局");
-        int count = layout.getInt("perPage"), damping = layout.getInt("damping"); double width = layout.getDouble("width"), height = layout.getDouble("height");
+        int count = layout.getInt("perPage"), damping = layout.getInt("damping");
+        Object rawButtonScale = layout.has("dockButtonScale") ? layout.get("dockButtonScale") : 100;
+        if (!(rawButtonScale instanceof Number buttonScaleNumber) || buttonScaleNumber.doubleValue() != buttonScaleNumber.intValue() || buttonScaleNumber.intValue() < 75 || buttonScaleNumber.intValue() > 140) throw new IllegalArgumentException("快捷栏按钮大小无效");
+        int buttonScale = buttonScaleNumber.intValue(); double width = layout.getDouble("width"), height = layout.getDouble("height");
         if (count < 2 || count > 5 || damping < 0 || damping > 2 || !Double.isFinite(width) || !Double.isFinite(height) || width < .25 || width > .70 || height < .05 || height > .22) throw new IllegalArgumentException("布局尺寸或按钮数量无效");
         String pinned = layout.getString("pinned"), hubPinned = layout.getString("hubPinned");
         if (!ActionCatalog.valid(pinned) || !hubPinned.isEmpty() && (!hubPinned.startsWith("app:") || !ActionCatalog.valid(hubPinned))) throw new IllegalArgumentException("布局按钮无效");
@@ -465,7 +470,7 @@ public final class Prefs {
         JSONArray corners = layout.getJSONArray("corners"); if (corners.length() != 4) throw new IllegalArgumentException("缺少四方向位置");
         for (int rotation = 0; rotation < 4; rotation++) { int corner = workspaceInteger(corners.get(rotation)); if (corner < 0 || corner > 3) throw new IllegalArgumentException("无效停靠位置"); update.putInt("corner_" + rotation, corner); }
         JSONObject status = layout.getJSONObject("statusItems"); for (String item : STATUS_ITEMS) { if (!(status.get(item) instanceof Boolean)) throw new IllegalArgumentException("状态栏开关值无效"); update.putBoolean("status_" + item, status.getBoolean(item)); }
-        return update.putString("hand_side", hand).putInt("per_page", count).putInt("damping", damping).putString("pinned_action", pinned)
+        return update.putString("hand_side", hand).putInt("per_page", count).putInt("damping", damping).putInt("dock_button_scale", buttonScale).putString("pinned_action", pinned)
             .putBoolean("auto_placement", layout.getBoolean("automatic")).putFloat("dock_width", (float) width).putFloat("dock_height", (float) height)
             .putBoolean("panel_blur", layout.getBoolean("blur")).putBoolean("status_enabled", layout.getBoolean("statusEnabled"));
     }
@@ -480,7 +485,7 @@ public final class Prefs {
         update.remove("home_action");
         update.remove("status_hidden_apps");
         update.remove("hub_workspace").remove("hub_workspace_compact").remove("hub_workspace_locked").remove("hub_workspace_labels").remove("hub_workspace_badges").remove("hub_workspace_density").remove("hub_workspace_aliases");
-        for (String key : new String[]{"panel_columns", "panel_density", "panel_labels", "panel_label_size", "panel_tools_position", "panel_brightness", "panel_volume", "panel_media", "panel_media_idle", "panel_undo", "hub_pins", "hub_sort", "chrome_style", "status_scale", "status_safe_left", "status_safe_right", "battery_percent", "avoid_navigation", "navigation_gap", "tap_handles", "hand_side", "per_page", "damping", "pinned_action", "hub_pinned", "dock", "panel", "favorites", "auto_placement", "dock_width", "dock_height", "panel_blur", "status_enabled"}) update.remove(key);
+        for (String key : new String[]{"panel_columns", "panel_density", "panel_labels", "panel_label_size", "panel_tools_position", "panel_brightness", "panel_volume", "panel_media", "panel_media_idle", "panel_undo", "hub_pins", "hub_sort", "chrome_style", "status_scale", "status_safe_left", "status_safe_right", "battery_percent", "avoid_navigation", "navigation_gap", "tap_handles", "hand_side", "per_page", "damping", "dock_button_scale", "pinned_action", "hub_pinned", "dock", "panel", "favorites", "auto_placement", "dock_width", "dock_height", "panel_blur", "status_enabled"}) update.remove(key);
         for (int rotation = 0; rotation < 4; rotation++) update.remove("corner_" + rotation);
         for (String item : STATUS_ITEMS) update.remove("status_" + item); update.apply();
     }
