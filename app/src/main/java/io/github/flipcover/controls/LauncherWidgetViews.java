@@ -212,7 +212,7 @@ final class LauncherWidgetViews {
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = 1; state.page = 0;
         RemoteViews view = base(context, hubLayout);
-        if (hubLayout) applyWallpaper(view, frame.width(), frame.height());
+        if (hubLayout) applyWallpaper(view, Math.max(1, Math.round(frame.width())), Math.max(1, Math.round(frame.height())));
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
