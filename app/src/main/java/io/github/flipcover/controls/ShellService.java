@@ -324,15 +324,15 @@ public final class ShellService extends IShellService.Stub {
         String physical = physicalSize(target, size.text);
         StringBuilder out = new StringBuilder("Physical size: ").append(physical);
         java.util.regex.Matcher override = java.util.regex.Pattern.compile("Override size:\\s*(\\d+x\\d+)").matcher(size.text == null ? "" : size.text);
-        if (override.find()) out.append("\\nOverride size: ").append(override.group(1));
-        out.append("\\nActive mode: ").append(modeSummary(target.getMode())).append("Hz");
-        out.append("\\nSupported modes:");
+        if (override.find()) out.append("\nOverride size: ").append(override.group(1));
+        out.append("\nActive mode: ").append(modeSummary(target.getMode())).append("Hz");
+        out.append("\nSupported modes:");
         for (android.view.Display.Mode mode : target.getSupportedModes()) {
-            out.append("\\n").append(modeSummary(mode)).append("Hz");
+            out.append("\n").append(modeSummary(mode)).append("Hz");
         }
         Output preferred = run("cmd", "display", "get-user-preferred-display-mode", String.valueOf(display));
-        out.append("\\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
-        if (!size.ok()) out.append("\\nwm size diagnostic: ").append(size.text.trim());
+        out.append("\nPreferred mode: ").append(preferred.ok() ? normalizePreferredMode(preferred.text) : "unavailable (" + preferred.text.trim() + ")");
+        if (!size.ok()) out.append("\nwm size diagnostic: ").append(size.text.trim());
         return reply(true, "已读取外屏分辨率与显示模式", out.toString());
     }
     private static String physicalSize(android.view.Display target, String wmOutput) {
@@ -367,11 +367,12 @@ public final class ShellService extends IShellService.Stub {
         return text.trim().replaceAll("\\s+", " ");
     }
     private String coverSize(int display, String request, boolean restore) throws Exception {
-        coverDisplay(display);
+        android.view.Display target = coverDisplay(display);
         Output before = run("wm", "size", "-d", String.valueOf(display));
+        if (!before.ok() && (target.getSupportedModes() == null || target.getSupportedModes().length == 0))
+            return reply(false, "读取外屏物理分辨率失败，Display API 也未提供可用模式", before.text);
         String physical = physicalSize(target, before.text);
         if (physical.isEmpty()) return reply(false, "系统没有报告外屏物理尺寸，且 Display API 未提供可用模式", before.text);
-        if (!physical.find()) return reply(false, "无法解析外屏物理分辨率", before.text);
         // Logical dimensions may be larger or use a different aspect ratio than the panel.
         // This changes compositor scaling only; it cannot create additional physical pixels.
         String command;
