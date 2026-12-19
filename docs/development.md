@@ -151,7 +151,7 @@ adb -s <TEST_EMULATOR_SERIAL> shell am instrument -w -e scenario app-update io.g
 
 ## Launcher wallpaper
 
-CoverOS launcher wallpaper is owned by `AppHubView`, which is the shared background host behind the transparent `AppWorkspaceView` grid and app-center catalog. The wallpaper is local to CoverOS; it does not modify Samsung's native cover-screen lock screen, clock, system icons, or other system UI.
+CoverOS launcher wallpaper is shared by the floating launcher (`AppHubView`) and the Samsung native launcher card (`LauncherWidgetViews`), behind their transparent app grids and catalog content. Both hosts read the same local source, crop, and opacity preferences. The native card receives a size-bounded rendered bitmap through `RemoteViews`. The wallpaper is local to CoverOS; it does not modify Samsung's lock screen, clock, or unrelated system UI.
 
 Supported sources are a persisted image document URI, the built-in gradient presets, and the built-in solid-color palette. `launcher_wallpaper_uri` remains the source selector; legacy image URIs and the existing zoom / horizontal / vertical crop preferences are preserved. `launcher_wallpaper_opacity` stores a 0–100% opacity value (default 100); 0% makes the CoverOS wallpaper layer fully transparent. The same opacity applies to images, gradients, and solid colors. The settings preview supports image drag/pinch crop, built-in gradients, solid colors, and live opacity adjustment.
 
