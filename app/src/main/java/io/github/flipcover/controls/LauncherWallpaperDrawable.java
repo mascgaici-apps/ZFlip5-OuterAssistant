@@ -13,7 +13,7 @@ import android.graphics.drawable.Drawable;
 final class LauncherWallpaperDrawable extends Drawable {
     private final Bitmap bitmap;
     private final int solidColor;
-    private final int opacity;
+    private int alpha;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     private final Rect source = new Rect();
     private final RectF destination = new RectF();
@@ -27,8 +27,8 @@ final class LauncherWallpaperDrawable extends Drawable {
         if (bitmap == null || bitmap.isRecycled()) throw new IllegalArgumentException("壁纸图片不可用");
         this.bitmap = bitmap;
         this.solidColor = android.graphics.Color.TRANSPARENT;
-        this.opacity = Math.max(0, Math.min(255, opacity));
-        paint.setAlpha(this.opacity);
+        this.alpha = Math.max(0, Math.min(255, opacity));
+        paint.setAlpha(this.alpha);
         this.zoom = Math.max(1f, Math.min(2.5f, zoom));
         this.horizontal = Math.max(0f, Math.min(1f, horizontal));
         this.vertical = Math.max(0f, Math.min(1f, vertical));
@@ -38,10 +38,10 @@ final class LauncherWallpaperDrawable extends Drawable {
     LauncherWallpaperDrawable(int solidColor, int opacity) {
         this.bitmap = null;
         this.solidColor = solidColor;
-        this.opacity = Math.max(0, Math.min(255, opacity));
+        this.alpha = Math.max(0, Math.min(255, opacity));
         this.zoom = 1f; this.horizontal = .5f; this.vertical = .5f;
         paint.setColor(solidColor);
-        paint.setAlpha(this.opacity);
+        paint.setAlpha(this.alpha);
     }
 
     @Override public void draw(Canvas canvas) {
@@ -49,7 +49,7 @@ final class LauncherWallpaperDrawable extends Drawable {
         if (bounds.isEmpty()) return;
         if (bitmap == null) {
             paint.setColor(solidColor);
-            paint.setAlpha(opacity);
+            paint.setAlpha(alpha);
             canvas.drawRect(bounds, paint);
             return;
         }
@@ -67,7 +67,7 @@ final class LauncherWallpaperDrawable extends Drawable {
         canvas.restoreToCount(save);
     }
 
-    @Override public void setAlpha(int alpha) { paint.setAlpha(Math.max(0, Math.min(255, alpha))); invalidateSelf(); }
+    @Override public void setAlpha(int alpha) { this.alpha = Math.max(0, Math.min(255, alpha)); paint.setAlpha(this.alpha); invalidateSelf(); }
     @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     @Override public int getIntrinsicWidth() { return bitmap == null ? -1 : bitmap.getWidth(); }
