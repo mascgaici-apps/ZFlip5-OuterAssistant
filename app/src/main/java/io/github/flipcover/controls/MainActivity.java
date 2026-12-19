@@ -1130,11 +1130,12 @@ public final class MainActivity extends Activity {
         toast("正在导入壁纸图片…");
         worker.execute(() -> {
             java.io.File destination = null;
+            java.io.File temporary = null;
             try {
                 java.io.File directory = new java.io.File(getFilesDir(), "launcher-wallpapers");
                 if (!directory.exists() && !directory.mkdirs()) throw new java.io.IOException("无法创建壁纸目录");
                 destination = new java.io.File(directory, "wallpaper-" + java.util.UUID.randomUUID() + ".img");
-                java.io.File temporary = new java.io.File(directory, destination.getName() + ".tmp");
+                temporary = new java.io.File(directory, destination.getName() + ".tmp");
                 long total = 0;
                 try (java.io.InputStream input = getContentResolver().openInputStream(source);
                      java.io.OutputStream output = new java.io.FileOutputStream(temporary)) {
@@ -1152,6 +1153,13 @@ public final class MainActivity extends Activity {
                 bounds.inJustDecodeBounds = true;
                 android.graphics.BitmapFactory.decodeFile(temporary.getAbsolutePath(), bounds);
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new java.io.IOException("所选文件不是可读取的图片");
+                android.graphics.BitmapFactory.Options verify = new android.graphics.BitmapFactory.Options();
+                int sample = 1;
+                while (Math.max(bounds.outWidth, bounds.outHeight) / sample > 512) sample *= 2;
+                verify.inSampleSize = sample;
+                android.graphics.Bitmap decoded = android.graphics.BitmapFactory.decodeFile(temporary.getAbsolutePath(), verify);
+                if (decoded == null) throw new java.io.IOException("图片数据不完整或无法解码");
+                decoded.recycle();
                 if (!temporary.renameTo(destination)) throw new java.io.IOException("无法保存壁纸文件");
                 android.net.Uri saved = android.net.Uri.fromFile(destination);
                 main.post(() -> {
@@ -1164,6 +1172,7 @@ public final class MainActivity extends Activity {
                     }
                 });
             } catch (Exception error) {
+                if (temporary != null) temporary.delete();
                 if (destination != null) destination.delete();
                 main.post(() -> toast("壁纸导入失败：" + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage())));
             }
