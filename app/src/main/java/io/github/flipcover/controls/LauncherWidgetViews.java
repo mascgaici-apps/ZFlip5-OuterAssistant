@@ -7,12 +7,18 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
+import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.View;
@@ -25,6 +31,9 @@ import org.json.JSONObject;
 
 /** RemoteViews adapter for the same workspace, folder tree, launcher rules and design tokens. */
 final class LauncherWidgetViews {
+    private static final LruCache<String, Bitmap> WALLPAPER_CACHE = new LruCache<>(8 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+    };
     private final Context context;
     private final Prefs prefs;
     private final AppCatalogCache cache;
@@ -77,6 +86,89 @@ final class LauncherWidgetViews {
         }
         return view;
     }
+    private void applyWallpaper(RemoteViews view, int width, int height) {
+        String source = prefs.launcherWallpaperUri();
+        if (source == null || source.isEmpty()) {
+            view.setViewVisibility(R.id.launcher_wallpaper, View.GONE);
+            return;
+        }
+        int w = Math.max(1, width), h = Math.max(1, height);
+        int opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
+        int zoom = Math.max(100, Math.min(250, prefs.data.getInt("launcher_wallpaper_zoom", 100)));
+        int x = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_x", 50)));
+        int y = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_y", 50)));
+        String key = source + "|" + opacity + "|" + zoom + "|" + x + "|" + y + "|" + w + "x" + h;
+        Bitmap rendered = WALLPAPER_CACHE.get(key);
+        if (rendered == null) {
+            rendered = renderWallpaper(source, opacity, zoom / 100f, x / 100f, y / 100f, w, h);
+            if (rendered != null) WALLPAPER_CACHE.put(key, rendered);
+        }
+        if (rendered == null) {
+            view.setViewVisibility(R.id.launcher_wallpaper, View.GONE);
+            return;
+        }
+        view.setImageViewBitmap(R.id.launcher_wallpaper, rendered);
+        view.setViewVisibility(R.id.launcher_wallpaper, View.VISIBLE);
+    }
+
+    private Bitmap renderWallpaper(String source, int opacity, float zoom, float horizontal, float vertical, int width, int height) {
+        Bitmap output = null, image = null;
+        try {
+            output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(output);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+            paint.setAlpha(opacity);
+            if (source.startsWith("coveros:color:")) {
+                paint.setColor(Color.parseColor("#" + source.substring("coveros:color:".length())));
+                canvas.drawRect(0, 0, width, height, paint);
+                return output;
+            }
+            if (source.startsWith("coveros:")) {
+                int[] colors = switch (source.substring("coveros:".length())) {
+                    case "aurora" -> new int[]{0xFF071B36, 0xFF075B70, 0xFF19A68F, 0xFF10233F};
+                    case "violet" -> new int[]{0xFF160D35, 0xFF542B78, 0xFF9A4D86, 0xFF24143F};
+                    case "sunset" -> new int[]{0xFF35152D, 0xFF9B3E4A, 0xFFE9824A, 0xFF3A203B};
+                    default -> null;
+                };
+                if (colors == null) return null;
+                paint.setShader(new LinearGradient(0, 0, width, height, colors, null, Shader.TileMode.CLAMP));
+                canvas.drawRect(0, 0, width, height, paint);
+                paint.setShader(null);
+                paint.setColor(0x44FFFFFF); paint.setAlpha((0x44 * opacity) / 255); canvas.drawCircle(width * .76f, height * .24f, Math.min(width, height) * .36f, paint);
+                paint.setColor(0x2200D9FF); paint.setAlpha((0x22 * opacity) / 255); canvas.drawCircle(width * .17f, height * .78f, Math.min(width, height) * .58f, paint);
+                paint.setColor(0x18FFFFFF); paint.setAlpha((0x18 * opacity) / 255); canvas.drawCircle(width * .5f, height * .53f, Math.min(width, height) * .42f, paint);
+                return output;
+            }
+            android.net.Uri uri = Uri.parse(source);
+            BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
+            try (java.io.InputStream stream = context.getContentResolver().openInputStream(uri)) {
+                if (stream == null) throw new java.io.IOException("壁纸 URI 不可读");
+                BitmapFactory.decodeStream(stream, null, bounds);
+            }
+            int largest = Math.max(bounds.outWidth, bounds.outHeight);
+            if (largest <= 0) throw new java.io.IOException("壁纸图片尺寸不可用");
+            int sample = 1;
+            while (largest / sample > 2048) sample *= 2;
+            BitmapFactory.Options decode = new BitmapFactory.Options(); decode.inSampleSize = sample; decode.inPreferredConfig = Bitmap.Config.RGB_565;
+            try (java.io.InputStream stream = context.getContentResolver().openInputStream(uri)) {
+                if (stream == null) throw new java.io.IOException("壁纸 URI 不可读");
+                image = BitmapFactory.decodeStream(stream, null, decode);
+            }
+            if (image == null) throw new java.io.IOException("壁纸图片不可用");
+            float scale = Math.max(width / (float) image.getWidth(), height / (float) image.getHeight()) * Math.max(1f, Math.min(2.5f, zoom));
+            float drawWidth = image.getWidth() * scale, drawHeight = image.getHeight() * scale;
+            float left = -Math.max(0f, drawWidth - width) * horizontal;
+            float top = -Math.max(0f, drawHeight - height) * vertical;
+            canvas.drawBitmap(image, null, new RectF(left, top, left + drawWidth, top + drawHeight), paint);
+            return output;
+        } catch (Exception error) {
+            if (output != null && !output.isRecycled()) output.recycle();
+            return null;
+        } finally {
+            if (image != null && !image.isRecycled()) image.recycle();
+        }
+    }
+
     RemoteViews render() {
         if (Build.VERSION.SDK_INT < 31) return message(context, "原生启动器卡片需要 Android 12 或更新版本");
         boolean hubLayout = true; // The Samsung cover card uses the same app-first catalog in every orientation.
@@ -114,6 +206,7 @@ final class LauncherWidgetViews {
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = 1; state.page = 0;
         RemoteViews view = base(context, hubLayout);
+        if (hubLayout) applyWallpaper(view, frame.width(), frame.height());
         geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
