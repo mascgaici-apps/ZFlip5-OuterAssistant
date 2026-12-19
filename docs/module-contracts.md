@@ -100,7 +100,7 @@
 
 ## 启动器壁纸
 
-- CoverOS 壁纸只属于自有启动器界面，由 `AppHubView` 统一承载在透明的 `AppWorkspaceView` 网格及应用目录内容下方；两个区域共用同一壁纸来源与透明度，不另建第二份布局或偏好。
+- CoverOS 壁纸只属于自有启动器界面，浮窗由 `AppHubView` 绘制在透明的 `AppWorkspaceView` 网格及应用目录内容下方，三星原生启动器卡片由 `LauncherWidgetViews` 在 `launcher_background` 下方绘制同一壁纸；两个宿主共用 `Prefs.launcherWallpaperUri`、取景与透明度偏好，不另建第二份布局或偏好。原生卡片壁纸通过受限尺寸的 RemoteViews 位图传递，刷新订阅随卡片生命周期启停。
 - 壁纸来源保存在 `Prefs.launcherWallpaperUri`：保留既有相册文档 URI 和 `coveros:` 渐变预设，并支持 `coveros:color:` 纯色。图片仍使用原有 `launcher_wallpaper_zoom`、`launcher_wallpaper_x`、`launcher_wallpaper_y` 取景数据；不得因切换颜色、渐变或透明度而清除图片取景值。
 - `launcher_wallpaper_opacity` 为本机0–100%透明度，缺省100%；图片、渐变及纯色共用该值。0%只使壁纸 Drawable 完全透明，不修改宿主窗口参数、系统壁纸或其他界面表面。
 - 设置预览须与运行时使用相同的图片裁剪、颜色/渐变和透明度语义。图片编辑器在拖动与双指缩放期间须请求父容器不拦截触摸，并在手势结束或取消时恢复；取消事件不能伪造点击。`InterfaceCard` 包装浮窗启动器时必须保留 `AppHubView` 自己的背景 Drawable，不得用透明色覆盖；`CoverService` 对 `launcher_wallpaper_*` 偏好变更原位刷新既有启动器，清除壁纸也须清除旧 Drawable。撤销或失效的图片文档授权只清除无效 URI，不能清理其他壁纸偏好。
