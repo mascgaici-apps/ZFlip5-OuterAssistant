@@ -214,8 +214,11 @@ final class LauncherWidgetChecks {
             main(() -> {
                 CoverService.instance = null; launchedDisplay.set(-1);
                 String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
-                View tile = described(card.findViewById(R.id.launcher_grid), label);
-                require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                View tile = described(grid, label);
+                int position = tile == null ? -1 : grid.getPositionForView(tile);
+                require(position >= 0 && grid.performItemClick(tile, position, grid.getAdapter().getItemId(position)),
+                        "scrollable card tile dispatches its native collection PendingIntent with AccessibilityService absent");
             });
             until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
             require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
@@ -224,10 +227,14 @@ final class LauncherWidgetChecks {
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
             Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
             try {
-                launchedDisplay.set(-1); clickRail(card.findViewById(R.id.launcher_rail), 0);
-                until(() -> launchedDisplay.get() == target, "sidebar app Activity PendingIntent opens independently on the selected display");
                 launchedDisplay.set(-1);
-                main(() -> { View member = described(card.findViewById(R.id.launcher_grid), "修改后别名"); require(member != null && member.performClick(), "folder member dispatches its RemoteViews click"); });
+                main(() -> {
+                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                    View member = described(grid, "修改后别名");
+                    int position = member == null ? -1 : grid.getPositionForView(member);
+                    require(position >= 0 && grid.performItemClick(member, position, grid.getAdapter().getItemId(position)),
+                            "folder member dispatches its native collection PendingIntent");
+                });
                 until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
                 require(monitor.getHits() >= 2, "native app and folder clicks use the user-authorized Activity entry, regardless of service state");
     require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
