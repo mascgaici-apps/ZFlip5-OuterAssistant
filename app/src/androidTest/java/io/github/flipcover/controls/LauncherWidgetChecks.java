@@ -683,7 +683,27 @@ final class LauncherWidgetChecks {
                 main(() -> { filledBackground(); fixedGrid(prefs); });
             }
             main(() -> { CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, new DockGeometry.Box(160, 60, 560, 608)); bridge.action(ids[0], target, "edit", ""); });
-            until(() -> Math.abs(card.findViewById(R.id.launcher_panel).getLeft() - Ui.dp(activity, 80)) <= 1, "native card follows rotated-edge safe area");
+            long rotatedSafeDeadline = SystemClock.uptimeMillis() + 8000;
+            boolean[] rotatedSafeReady = {false};
+            while (SystemClock.uptimeMillis() < rotatedSafeDeadline) {
+                main(() -> {
+                    View panel = card.findViewById(R.id.launcher_panel);
+                    rotatedSafeReady[0] = panel != null && Math.abs(panel.getLeft() - Ui.dp(activity, 80)) <= 1;
+                });
+                if (rotatedSafeReady[0]) break;
+                SystemClock.sleep(80);
+            }
+            if (!rotatedSafeReady[0]) {
+                String[] geometry = {""};
+                main(() -> {
+                    View panel = card.findViewById(R.id.launcher_panel);
+                    geometry[0] = panel == null ? "panel=null" : "left=" + panel.getLeft()
+                            + ", top=" + panel.getTop() + ", width=" + panel.getWidth()
+                            + ", height=" + panel.getHeight() + ", cardWidth=" + card.getWidth()
+                            + ", density=" + activity.getResources().getDisplayMetrics().density;
+                });
+                throw new AssertionError("native card follows rotated-edge safe area; " + geometry[0]);
+            }
             main(() -> {
                 View panel = card.findViewById(R.id.launcher_panel);
                 require(panel.getVisibility() == View.VISIBLE && Math.abs(panel.getTop() - Ui.dp(activity, 30)) <= 1, "Toast does not cover or replace the native panel");
