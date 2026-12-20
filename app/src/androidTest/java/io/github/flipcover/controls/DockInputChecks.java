@@ -120,7 +120,7 @@ final class DockInputChecks {
         return new float[]{position[0] - origin[0] + view.getWidth() / 2f, position[1] - origin[1] + view.getHeight() / 2f};
     }
     private void checkButtonScaleAndHitArea() {
-        int[] scales = {75, 100, 140}, alongInsets = new int[scales.length];
+        int[] scales = {75, 100, 200}, alongInsets = new int[scales.length];
         int slotLength = -1;
         for (int i = 0; i < scales.length; i++) {
             prefs.data.edit().putInt("dock_button_scale", scales[i]).commit();
