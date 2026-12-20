@@ -574,10 +574,26 @@ final class LauncherWidgetChecks {
             frame("apps");
             // RemoteViews collection updates are delivered asynchronously by the widget host.
             // Wait for the injected 60-entry catalog before asserting its long-list behavior.
-            until(() -> {
+            long catalogDeadline = SystemClock.uptimeMillis() + 8000;
+            boolean[] longCatalogReady = {false};
+            do {
+                main(() -> {
+                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                    longCatalogReady[0] = grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 30;
+                });
+                if (!longCatalogReady[0]) SystemClock.sleep(80);
+            } while (!longCatalogReady[0] && SystemClock.uptimeMillis() < catalogDeadline);
+            if (!longCatalogReady[0]) {
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                return grid != null && grid.getAdapter() != null && grid.getAdapter().getCount() > 30;
-            }, "native widget host receives the injected long app catalog");
+                int adapterCount = grid == null || grid.getAdapter() == null ? -1 : grid.getAdapter().getCount();
+                throw new AssertionError("native widget host receives the injected long app catalog"
+                        + "; adapterCount=" + adapterCount
+                        + "; gridChildren=" + (grid == null ? -1 : grid.getChildCount())
+                        + "; cacheReady=" + cache.ready()
+                        + "; cacheSnapshot=" + cache.snapshot().size()
+                        + "; savedWorkspaceItems=" + prefs.workspace().ordered().size()
+                        + "; renderFailure=" + bridge.lastRenderFailure());
+            }
             main(() -> {
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
