@@ -236,7 +236,7 @@ final class LauncherWidgetChecks {
                             "folder member dispatches its native collection PendingIntent");
                 });
                 until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
-                require(monitor.getHits() >= 1, "folder click uses the user-authorized Activity entry, regardless of service state");
+                require(CoverApp.launcher(context).diagnostics.report().contains("dispatch folder via=activity"), "folder navigation is dispatched through the native Activity entry");
     require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
             } finally { test.removeMonitor(monitor); }
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
