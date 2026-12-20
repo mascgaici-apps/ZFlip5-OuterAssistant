@@ -172,7 +172,23 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - name: Install emulator image
-        run: sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="system-images;android-35;google_apis;x86_64"
+          # Retry transient/truncated Google SDK downloads; discard partial packages before retrying.
+          for attempt in 1 2 3; do
+            if sdkmanager "emulator" "$IMAGE"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              rm -rf "$ANDROID_HOME/system-images/android-35/google_apis/x86_64" "$ANDROID_HOME/emulator"
+              find "$HOME/.android/cache" -type f -delete 2>/dev/null || true
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Android emulator SDK packages could not be downloaded after 3 attempts"
+          exit 1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: coveros-test-apks-${{ github.run_id }}
