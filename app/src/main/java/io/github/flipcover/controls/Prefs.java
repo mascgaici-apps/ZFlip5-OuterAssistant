@@ -300,7 +300,7 @@ public final class Prefs {
     }
     public int damping() { return Math.max(0, Math.min(2, data.getInt("damping", BuildConfig.DEFAULTS_DOCK_DAMPING))); }
     /** Icon artwork scale only; DockView hit testing remains based on the full slot. */
-    public int dockButtonScale() { int value = data.getInt("dock_button_scale", 100); return value >= 75 && value <= 140 ? value : 100; }
+    public int dockButtonScale() { int value = data.getInt("dock_button_scale", 100); return value >= 75 && value <= 200 ? value : 100; }
     public int panelColumns() { int value = data.getInt("panel_columns", BuildConfig.DEFAULTS_CONTROL_CENTER_COLUMNS); return validPanelColumns(value) ? value : BuildConfig.DEFAULTS_CONTROL_CENTER_COLUMNS; }
     static boolean validPanelColumns(int value) { return value >= 3 && value <= 5; }
     public int panelDensity() { int value = data.getInt("panel_density", BuildConfig.DEFAULTS_CONTROL_CENTER_DENSITY); return value >= 0 && value <= 2 ? value : BuildConfig.DEFAULTS_CONTROL_CENTER_DENSITY; }
@@ -454,7 +454,7 @@ public final class Prefs {
         String hand = version == 1 ? "auto" : layout.getString("hand"); if (!validHand(hand)) throw new IllegalArgumentException("无效单手布局");
         int count = layout.getInt("perPage"), damping = layout.getInt("damping");
         Object rawButtonScale = layout.has("dockButtonScale") ? layout.get("dockButtonScale") : 100;
-        if (!(rawButtonScale instanceof Number buttonScaleNumber) || buttonScaleNumber.doubleValue() != buttonScaleNumber.intValue() || buttonScaleNumber.intValue() < 75 || buttonScaleNumber.intValue() > 140) throw new IllegalArgumentException("快捷栏按钮大小无效");
+        if (!(rawButtonScale instanceof Number buttonScaleNumber) || buttonScaleNumber.doubleValue() != buttonScaleNumber.intValue() || buttonScaleNumber.intValue() < 75 || buttonScaleNumber.intValue() > 200) throw new IllegalArgumentException("快捷栏按钮大小无效");
         int buttonScale = buttonScaleNumber.intValue(); double width = layout.getDouble("width"), height = layout.getDouble("height");
         if (count < 2 || count > 5 || damping < 0 || damping > 2 || !Double.isFinite(width) || !Double.isFinite(height) || width < .25 || width > .70 || height < .05 || height > .22) throw new IllegalArgumentException("布局尺寸或按钮数量无效");
         String pinned = layout.getString("pinned"), hubPinned = layout.getString("hubPinned");
