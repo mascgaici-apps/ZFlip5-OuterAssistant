@@ -127,12 +127,20 @@ public final class DockView extends InputSurface {
         RuntimeVisuals.control(button);
         button.setImageDrawable(Ui.chromeIcon(context, ActionCatalog.icon(context, id), prefs, !id.startsWith("app:") && !id.startsWith("tile:"))); button.setScaleType(ImageView.ScaleType.FIT_CENTER);
         DockGeometry.Box touch = placement.touch(), icons = chrome.icons();
-        int thickness = placement.vertical() ? icons.width() : icons.height();
+        int crossLength = placement.vertical() ? touch.width() : touch.height();
+        int iconRegionStart = placement.vertical() ? icons.x() : icons.y();
+        int iconRegionLength = placement.vertical() ? icons.width() : icons.height();
+        // The safe artwork strip is intentionally narrower than the 44dp touch
+        // target. It is a centering reference, not a hard icon-size ceiling:
+        // let large icons use the full touch depth while keeping the hit box fixed.
         int requestedSize = Ui.dp(context, 23 * prefs.dockButtonScale() / 100f);
-        int size = Math.max(1, Math.min(requestedSize, Math.min(thickness, length - Ui.dp(context, 8))));
-        int along = Math.max(0, (length - size) / 2), across = Math.max(0, (thickness - size) / 2);
-        if (placement.vertical()) button.setPadding(icons.x() + across, along, touch.width() - icons.x() - across - size, along);
-        else button.setPadding(along, icons.y() + across, along, touch.height() - icons.y() - across - size);
+        int size = Math.max(1, Math.min(requestedSize, Math.min(crossLength, length - Ui.dp(context, 4))));
+        int along = Math.max(0, (length - size) / 2);
+        int crossCenter = iconRegionStart + iconRegionLength / 2;
+        crossCenter = Math.max(size / 2, Math.min(crossLength - (size - size / 2), crossCenter));
+        int across = Math.max(0, crossCenter - size / 2);
+        if (placement.vertical()) button.setPadding(across, along, touch.width() - across - size, touch.height() - along - size);
+        else button.setPadding(along, across, touch.width() - along - size, touch.height() - across - size);
         button.setContentDescription(ActionCatalog.label(context, id));
         actionButtons.put(button, id);
         boolean launcher = id.equals("app_hub") || id.equals("app_dock");
