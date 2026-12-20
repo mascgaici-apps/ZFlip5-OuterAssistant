@@ -550,9 +550,26 @@ final class LauncherWidgetChecks {
                     "vertical scrolling reveals the shared folder beyond the initial viewport");
             require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
                     "folder navigation uses continuous scroll position rather than a page index");
-            main(() -> described(card, "共享文件夹，文件夹").performClick());
-            until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
-                    "native folder click opens the in-card folder and exposes its return row");
+            Instrumentation.ActivityMonitor folderMonitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
+            try {
+                main(() -> {
+                    View folderCell = described(card, "共享文件夹，文件夹");
+                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                    int position = grid.getPositionForView(folderCell);
+                    require(position >= 0, "shared folder is a real native collection item");
+                    require(grid.performItemClick(folderCell, position, grid.getAdapter().getItemId(position)),
+                            "native collection host dispatches the folder item's PendingIntent on item click");
+                });
+                Activity folderActivity = folderMonitor.waitForActivityWithTimeout(5000);
+                require(folderActivity != null, "native folder collection click starts the card-owned PendingIntent Activity");
+                require("folder".equals(folderActivity.getIntent().getStringExtra("operation"))
+                                && sharedFolderId.equals(folderActivity.getIntent().getStringExtra("item")),
+                        "native folder PendingIntent preserves folder operation and stable item id: operation="
+                                + folderActivity.getIntent().getStringExtra("operation")
+                                + ", item=" + folderActivity.getIntent().getStringExtra("item"));
+                until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
+                        "native folder Activity dispatch opens the in-card folder and exposes its return row");
+            } finally { test.removeMonitor(folderMonitor); }
             until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null,
                     "opened folder renders the shared app alias: title="
                             + ((TextView) card.findViewById(R.id.launcher_title)).getText()
