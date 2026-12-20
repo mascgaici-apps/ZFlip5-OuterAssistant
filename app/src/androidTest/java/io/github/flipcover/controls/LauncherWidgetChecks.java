@@ -621,8 +621,11 @@ final class LauncherWidgetChecks {
             context.registerReceiver(launched, new android.content.IntentFilter("fixture.LAUNCHER_RESULT"), Context.RECEIVER_EXPORTED);
             try {
                 main(() -> {
-                    View member = described(card.findViewById(R.id.launcher_grid), "修改后别名");
-                    require(member != null && member.performClick(), "folder member dispatches its native RemoteViews click");
+                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                    View member = described(grid, "修改后别名");
+                    int position = member == null ? -1 : grid.getPositionForView(member);
+                    require(position >= 0 && grid.performItemClick(member, position, grid.getAdapter().getItemId(position)),
+                            "folder member dispatches its native collection PendingIntent");
                 }); until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
                 String launchReport = CoverApp.launcher(context).diagnostics.report();
                 require(launchReport.contains("source=native_card") && launchReport.contains("preflight") && launchReport.contains("start_activity returned visibility=unconfirmed"), "native PendingIntent diagnostics cover lifecycle, checks and accepted launch");
