@@ -643,8 +643,9 @@ final class LauncherWidgetChecks {
             main(() -> prefs.saveActions("favorites", List.of("app_dock", all.get(0))));
             require(prefs.actions("favorites").equals(List.of("app_dock", all.get(0))), "favorite configuration remains persisted without requiring the hidden legacy sidebar");
             require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE, "native folder remains visible when the floating service is unavailable");
-            main(() -> card.findViewById(R.id.launcher_back).performClick());
-            until(() -> text(card, "共享文件夹") != null, "back returns to workspace");
+            main(() -> require(card.findViewById(R.id.launcher_back).performClick(), "native folder return row accepts a click"));
+            until(() -> "desktop".equals(bridge.inputFolder(ids[0])), "native folder return PendingIntent closes the folder state");
+            until(() -> text(card, "共享文件夹") != null, "back returns to workspace view");
             String folder = prefs.workspace().parent(all.get(0));
             main(() -> prefs.saveWorkspace(prefs.workspace().rename(folder, "同步改名"), false));
             until(() -> text(card, "同步改名") != null, "folder rename from shared model refreshes card");
