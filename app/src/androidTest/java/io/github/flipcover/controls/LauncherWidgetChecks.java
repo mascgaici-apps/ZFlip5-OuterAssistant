@@ -551,7 +551,13 @@ final class LauncherWidgetChecks {
             require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
                     "folder navigation uses continuous scroll position rather than a page index");
             main(() -> described(card, "共享文件夹，文件夹").performClick());
-            until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "folder opens inside the card with shared alias");
+            until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
+                    "native folder click opens the in-card folder and exposes its return row");
+            until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null,
+                    "opened folder renders the shared app alias: title="
+                            + ((TextView) card.findViewById(R.id.launcher_title)).getText()
+                            + ", back=" + card.findViewById(R.id.launcher_back).getVisibility()
+                            + ", gridCount=" + ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getAdapter().getCount());
             main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
             require(text(second, "共享文件夹") != null && text(second.findViewById(R.id.launcher_grid), "共享别名") == null, "separate card instances keep independent navigation");
             main(() -> prefs.workspaceAlias(all.get(0), "修改后别名"));
