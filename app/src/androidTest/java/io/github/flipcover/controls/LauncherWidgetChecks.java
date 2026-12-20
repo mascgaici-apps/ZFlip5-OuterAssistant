@@ -576,7 +576,7 @@ final class LauncherWidgetChecks {
                             + ", back=" + card.findViewById(R.id.launcher_back).getVisibility()
                             + ", gridCount=" + ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getAdapter().getCount());
             main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
-            require(text(second, "共享文件夹") != null && text(second.findViewById(R.id.launcher_grid), "共享别名") == null, "separate card instances keep independent navigation");
+            require(sharedFolderId.equals(bridge.inputFolder(ids[0])) && "desktop".equals(bridge.inputFolder(ids[1])), "separate card instances keep independent navigation state: first=" + bridge.inputFolder(ids[0]) + ", second=" + bridge.inputFolder(ids[1]));
             main(() -> prefs.workspaceAlias(all.get(0), "修改后别名"));
             until(() -> text(card, "修改后别名") != null, "shared alias edit updates open card folder");
             main(() -> {
