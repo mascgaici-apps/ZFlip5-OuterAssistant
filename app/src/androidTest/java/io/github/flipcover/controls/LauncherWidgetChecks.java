@@ -649,7 +649,10 @@ final class LauncherWidgetChecks {
             String folder = prefs.workspace().parent(all.get(0));
             main(() -> prefs.saveWorkspace(prefs.workspace().rename(folder, "同步改名"), false));
             main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); grid.smoothScrollToPosition(grid.getAdapter().getCount() - 1); });
-            until(() -> text(card, "同步改名") != null, "renamed off-screen folder appears after scrolling to its workspace position");
+            long renameDeadline = SystemClock.uptimeMillis() + 8000;
+            while (text(card, "同步改名") == null && SystemClock.uptimeMillis() < renameDeadline) {
+                test.waitForIdleSync(); SystemClock.sleep(80);
+            }
             if (text(card, "同步改名") == null) {
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
                 StringBuilder visible = new StringBuilder();
@@ -658,7 +661,7 @@ final class LauncherWidgetChecks {
                     TextView label = child.findViewById(R.id.launcher_label);
                     if (label != null) visible.append('[').append(grid.getFirstVisiblePosition() + i).append(':').append(label.getText()).append(']');
                 }
-                throw new AssertionError("rename diagnostics count=" + (grid.getAdapter() == null ? -1 : grid.getAdapter().getCount())
+                throw new AssertionError("renamed off-screen folder missing; count=" + (grid.getAdapter() == null ? -1 : grid.getAdapter().getCount())
                         + ", first=" + grid.getFirstVisiblePosition() + ", last=" + grid.getLastVisiblePosition()
                         + ", folderPosition=" + prefs.workspace().ordered().indexOf(folder)
                         + ", visible=" + visible);
