@@ -417,6 +417,7 @@ final class LauncherWidgetChecks {
             // Application.onCreate must finish before capturing the process-wide cache.
             // Early instrumentation access can create a provisional cache which onCreate replaces.
             cache = CoverApp.catalog(context);
+            final AppCatalogCache widgetCache = cache;
             List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
             prefs.data.edit().clear().putInt("display", target).putString("hub_sort", "manual").commit();
             List<AppCatalogCache.Entry> testCatalog = new ArrayList<>(apps);
@@ -451,7 +452,7 @@ final class LauncherWidgetChecks {
             int[] collectionState = new int[5];
             until(() -> {
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                collectionState[0] = cache.snapshot().size();
+                collectionState[0] = widgetCache.snapshot().size();
                 collectionState[1] = prefs.workspace().size();
                 collectionState[2] = grid == null || grid.getAdapter() == null ? -1 : grid.getAdapter().getCount();
                 collectionState[3] = grid == null ? -1 : grid.getChildCount();
@@ -705,9 +706,9 @@ final class LauncherWidgetChecks {
             }
             rotateDisplay(target, android.view.Surface.ROTATION_0);
             until(() -> card.findViewById(R.id.launcher_catalog) == null, "returning to zero degrees restores the existing card presentation");
-            until(() -> cache.pendingIconCount() == 0, "icon queue drains"); int decodes = cache.decodeCount(); SystemClock.sleep(400); require(cache.decodeCount() == decodes, "idle card updates do not restart icon decoding");
-            main(() -> { cache.trimMemory(); bridge.refresh(); }); SystemClock.sleep(200);
-            require(cache.decodeCount() == decodes, "shared-cache eviction preserves current card bitmaps without decode loops");
+            until(() -> widgetCache.pendingIconCount() == 0, "icon queue drains"); int decodes = widgetCache.decodeCount(); SystemClock.sleep(400); require(widgetCache.decodeCount() == decodes, "idle card updates do not restart icon decoding");
+            main(() -> { widgetCache.trimMemory(); bridge.refresh(); }); SystemClock.sleep(200);
+            require(widgetCache.decodeCount() == decodes, "shared-cache eviction preserves current card bitmaps without decode loops");
             before = prefs.data.getAll();
             android.widget.Toast previousToast = nativeToast(bridge);
             main(() -> bridge.action(ids[0], 0, "edit", "")); SystemClock.sleep(100);
