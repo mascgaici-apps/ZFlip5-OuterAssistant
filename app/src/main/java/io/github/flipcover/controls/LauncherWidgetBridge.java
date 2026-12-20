@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Native-card lifecycle; the shared workspace page belongs to Prefs, folders remain ephemeral. */
 final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
@@ -60,7 +61,10 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         public void catalogChanged() { requestedIcons.clear(); visibleIcons.clear(); schedule(); }
         public void iconsChanged(Set<String> ids) { if (!java.util.Collections.disjoint(ids, shownIcons) || !requestedIcons.containsAll(shownIcons)) schedule(); }
     };
+    private final AtomicLong workspaceRevision = new AtomicLong();
+    private long notifiedWorkspaceRevision;
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences = (data, key) -> {
+        if ("hub_workspace".equals(key)) workspaceRevision.incrementAndGet();
         if (key == null || key.startsWith("hub_") || key.equals("display") || key.equals("favorites") || key.equals("hand_side")) { requestedIcons.clear(); schedule(); }
     };
     private final Runnable connection = this::connectionChanged;
@@ -121,12 +125,16 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         if (!listening) { listening = true; catalog.observe(apps); }
         if (CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(selected)) return;
         shownIcons.clear();
+        long renderedWorkspaceRevision = workspaceRevision.get();
+        boolean workspaceChanged = renderedWorkspaceRevision != notifiedWorkspaceRevision;
+        boolean allCardsRendered = true;
         for (int id : cards) {
             State state = state(id);
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
-            try { android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); manager.updateAppWidget(id, rendered); lastRenderFailure = ""; if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
-            catch (RuntimeException error) { lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()); android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error); manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸")); }
+            try { android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); manager.updateAppWidget(id, rendered); if (workspaceChanged) manager.notifyAppWidgetViewDataChanged(id, R.id.launcher_grid); lastRenderFailure = ""; if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
+            catch (RuntimeException error) { allCardsRendered = false; lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()); android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error); manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸")); }
         }
+        if (workspaceChanged && allCardsRendered) notifiedWorkspaceRevision = renderedWorkspaceRevision;
         visibleIcons.keySet().retainAll(shownIcons);
         requestedIcons.retainAll(shownIcons);
     }
