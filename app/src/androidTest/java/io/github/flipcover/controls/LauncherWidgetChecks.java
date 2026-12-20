@@ -648,7 +648,7 @@ final class LauncherWidgetChecks {
             until(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); return grid != null && grid.getNumColumns() == 6 && grid.getAdapter() != null && grid.getAdapter().getCount() > 30 && grid.canScrollVertically(1); }, "back restores the six-column scrollable workspace");
             String folder = prefs.workspace().parent(all.get(0));
             main(() -> prefs.saveWorkspace(prefs.workspace().rename(folder, "同步改名"), false));
-            main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); grid.smoothScrollToPosition(grid.getAdapter().getCount() - 1); });
+            main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); grid.smoothScrollToPosition(prefs.workspace().ordered().indexOf(folder)); });
             long renameDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] renamedVisible = {false};
             while (SystemClock.uptimeMillis() < renameDeadline) {
