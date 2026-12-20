@@ -689,7 +689,7 @@ final class LauncherWidgetChecks {
             while (SystemClock.uptimeMillis() < rotatedSafeDeadline) {
                 main(() -> {
                     View panel = card.findViewById(R.id.launcher_panel);
-                    DockGeometry.Box hostBounds = CoverService.instance == null ? null : CoverService.instance.nativeHostBounds(target);
+                    DockGeometry.Box hostBounds = CoverService.instance == null ? null : CoverService.instance.nativeHostBounds(display.getDisplay());
                     int hostLeft = hostBounds == null ? 0 : hostBounds.x();
                     float expectedLocalLeft = Math.max(0, (160 - hostLeft) / 2f);
                     rotatedSafeReady[0] = panel != null && Math.abs(panel.getLeft() - Ui.dp(activity, expectedLocalLeft)) <= 1;
