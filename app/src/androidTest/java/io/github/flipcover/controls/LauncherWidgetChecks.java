@@ -92,6 +92,55 @@ final class LauncherWidgetChecks {
         until(() -> card.findViewById(R.id.launcher_wallpaper).getVisibility() == View.GONE, "clearing wallpaper hides the native wallpaper layer");
         imageFile.delete();
     }
+    private void floatingWallpaper(Prefs prefs) {
+        String previous = prefs.launcherWallpaperUri();
+        int previousOpacity = prefs.data.getInt("launcher_wallpaper_opacity", 100);
+        main(() -> {
+            AppHubView hub = null;
+            try {
+                prefs.data.edit().putInt("launcher_wallpaper_opacity", 100).commit();
+                prefs.launcherWallpaperUri("coveros:color:173B57");
+                hub = new AppHubView(activity, prefs, new AppHubView.Listener() {
+                    public void action(String id) { }
+                    public void editFavorites() { }
+                    public void editPinned() { }
+                    public void expand(boolean expanded) { }
+                    public void close() { }
+                });
+                int width = Ui.dp(activity, 320), height = Ui.dp(activity, 280);
+                hub.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+                hub.layout(0, 0, width, height);
+                require(hub.getBackground() instanceof LauncherWallpaperDrawable,
+                        "floating app center applies the saved wallpaper to its own background");
+                android.graphics.Bitmap sample = android.graphics.Bitmap.createBitmap(12, 12, android.graphics.Bitmap.Config.ARGB_8888);
+                try {
+                    android.graphics.Canvas canvas = new android.graphics.Canvas(sample);
+                    android.graphics.drawable.Drawable background = hub.getBackground();
+                    background.setBounds(0, 0, sample.getWidth(), sample.getHeight());
+                    background.draw(canvas);
+                    require(sample.getPixel(6, 6) == 0xFF173B57,
+                            "floating app center actually paints the selected wallpaper color");
+                    prefs.launcherWallpaperUri("coveros:color:A64F35");
+                    hub.wallpaperPreferencesChanged();
+                    android.graphics.Canvas refreshed = new android.graphics.Canvas(sample);
+                    background = hub.getBackground();
+                    require(background instanceof LauncherWallpaperDrawable,
+                            "wallpaper preference refresh retains a drawable on the floating app center");
+                    background.setBounds(0, 0, sample.getWidth(), sample.getHeight());
+                    background.draw(refreshed);
+                    require(sample.getPixel(6, 6) == 0xFFA64F35,
+                            "changing the saved wallpaper repaints the floating app center without reopening it");
+                } finally {
+                    sample.recycle();
+                }
+            } finally {
+                if (hub != null) hub.dispose();
+                prefs.launcherWallpaperUri(previous);
+                prefs.data.edit().putInt("launcher_wallpaper_opacity", previousOpacity).commit();
+            }
+        });
+    }
     private android.view.MotionEvent pointerEvent(long down, long time, int action, float[] xs) {
         android.view.MotionEvent.PointerProperties[] properties = new android.view.MotionEvent.PointerProperties[xs.length];
         android.view.MotionEvent.PointerCoords[] coordinates = new android.view.MotionEvent.PointerCoords[xs.length];
@@ -541,6 +590,7 @@ final class LauncherWidgetChecks {
             until(() -> text(card, "共享别名") != null, "card displays the visible aliased app while the folder fixture is intentionally below the first viewport");
             wallpaperLayer(prefs);
             wallpaperEditorPinch(prefs);
+            floatingWallpaper(prefs);
             main(() -> {
                 Bundle shown = new Bundle(), hidden = new Bundle(); shown.putBoolean("visible", true); hidden.putBoolean("visible", false);
                 bridge.optionsChanged(-1, shown); require(!bridge.visible(target), "unknown widget cannot hide launcher entry");
