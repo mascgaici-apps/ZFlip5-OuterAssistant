@@ -600,7 +600,8 @@ final class LauncherWidgetChecks {
                 floating.dispose();
             }); frame("folder");
             main(() -> { prefs.saveActions("favorites", List.of(all.get(0), "rotation")); prefs.data.edit().putString("hand_side", "right").commit(); });
-            until(() -> described(card, "侧栏：修改后别名") != null && card.findViewById(R.id.launcher_rail).getLeft() > card.findViewById(R.id.launcher_grid).getLeft(), "favorite edits and right-side preference update the native adapter");
+            until(() -> text(card, "修改后别名") != null && ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getNumColumns() == 6 && ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getAdapter().getCount() > 0, "native six-column catalog remains rendered after preference changes");
+            require(prefs.actions("favorites").equals(List.of(all.get(0), "rotation")) && "right".equals(prefs.handSide()), "favorite and hand-side preferences are persisted without requiring the hidden legacy rail in the app-first card");
             main(() -> {
                 try { AppRecentTasks.tasks(new org.json.JSONArray().put(SystemRecentTasks.json(tasks.get(0))).put(SystemRecentTasks.json(tasks.get(0))), target); require(false, "duplicate task must be rejected"); } catch (Exception expected) { require(true, "shared task boundary rejects duplicate identities"); }
                 try { AppRecentTasks.task(SystemRecentTasks.json(tasks.get(0)), 0); require(false, "primary task must be rejected"); } catch (Exception expected) { require(true, "shared task boundary rejects wrong display"); }
