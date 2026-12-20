@@ -411,6 +411,10 @@ final class LauncherWidgetChecks {
         VirtualDisplay display = context.getSystemService(DisplayManager.class).createVirtualDisplay("Launcher card checks", 720, 748, 320, surface, DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | (1 << 10));
         require(display != null, "secondary display created"); int target = display.getDisplay().getDisplayId(); int[] ids = new int[2]; LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
         try {
+            // Launch the host Activity before injecting process-local catalog fixtures.
+            // Activity startup may initialize/reconcile app state; the deterministic
+            // fixture must be the final writer before the widget is bound and rendered.
+            activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             prefs.data.edit().clear().putInt("display", target).putString("hub_sort", "manual").commit();
             List<AppCatalogCache.Entry> testCatalog = new ArrayList<>(apps);
             // Stable long-list fixture, independent of the emulator's installed-app count.
@@ -427,7 +431,6 @@ final class LauncherWidgetChecks {
             layout = layout.move(layout.parent(all.get(0)), 35, false); // Keep the folder beyond the first viewport so the scroll assertion exercises real continuous scrolling.
             prefs.saveWorkspace(layout, false); prefs.saveHubPins(List.of(all.get(2))); prefs.workspaceAlias(all.get(0), "共享别名"); prefs.workspaceAlias(all.get(3), "共享别名");
             prefs.saveActions("favorites", List.of("rotation", "screenshot", "notification_list", "media", "torch", "controls", "wifi", "bluetooth", all.get(0)));
-            activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             main(() -> {
                 host = new AppWidgetHost(context, 0x4c41554e); host.deleteHost(); Bundle options = new Bundle();
