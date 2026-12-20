@@ -536,7 +536,9 @@ public final class MainActivity extends Activity {
         if (kind.equals("dock")) {
             LinearLayout preview = group("dock-preview-group"); addDockPreview(preview);
             choice(preview, "每页按钮", "dock-count", new String[]{"2 个", "3 个", "4 个", "5 个"}, new Object[]{2, 3, 4, 5}, () -> prefs.perPage(), value -> { prefs.data.edit().putInt("per_page", (int) value).apply(); View old = preview.findViewWithTag("dock-preview"); preview.removeView(old); addDockPreview(preview); });
-            choice(preview, "按钮图标大小", "dock-button-scale", new String[]{"较小 · 75%", "标准 · 100%", "较大 · 125%", "更大 · 150%", "特大 · 175%", "最大 · 200%"}, new Object[]{75, 100, 125, 150, 175, 200}, () -> prefs.dockButtonScale(), value -> prefs.data.edit().putInt("dock_button_scale", (int) value).apply());
+            slider(preview, "按钮图标大小", "dock_button_scale", 75, 200, prefs.dockButtonScale(), "%", value -> { }, value -> prefs.data.edit().putInt("dock_button_scale", value).apply());
+            Button resetDockScale = SettingsUi.button(this, "恢复100%", () -> { prefs.data.edit().putInt("dock_button_scale", 100).apply(); editor("dock", false); }); resetDockScale.setTag("dock-button-scale-reset"); preview.addView(resetDockScale);
+            note("滑动调节 75%～200%；松手后应用。100% 为默认大小，只调整图标显示，不改变按钮槽位与触摸热区。");
             note("只调整图标显示大小；点击热区不随图标缩小，仍覆盖完整按钮槽位，并保留至少 44dp 的触摸深度。");
             LinearLayout options = group("dock-options"); options.addView(SettingsUi.valueRow(this, "固定按钮", ActionCatalog.label(this, prefs.pinnedAction()), () -> { editing = "pinned"; library("builtin", false); }));
             choice(options, "Home 按钮效果", "dock-home-action", new String[]{"返回锁屏页面（时钟首页）", "返回应用中心（需 Shizuku）"}, new Object[]{"clock", "cards"}, () -> prefs.homeAction(), value -> prefs.data.edit().putString("home_action", (String) value).apply());
