@@ -194,6 +194,15 @@ final class LauncherWidgetChecks {
             require(nativeToast(bridge) == previous, "wrong display, unknown card and unsupported surface operations are rejected before service dispatch");
         } finally { test.removeMonitor(monitor); }
     }
+    private void clickGridItem(String description) {
+        android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+        View item = described(grid, description);
+        require(item != null, "visible grid item exists before click: " + description);
+        int position = grid.getPositionForView(item);
+        require(position >= 0, "visible grid item belongs to the collection adapter: " + description);
+        require(grid.performItemClick(item, position, grid.getAdapter().getItemId(position)),
+                "collection host dispatches the selected item click: " + description);
+    }
     private int nativeGridTop() {
         View grid = card.findViewById(R.id.launcher_grid); android.graphics.Rect box = new android.graphics.Rect(0, 0, grid.getWidth(), grid.getHeight()); card.offsetDescendantRectToMyCoords(grid, box); return box.top;
     }
@@ -207,7 +216,7 @@ final class LauncherWidgetChecks {
             }, "folder fixture is present in the vertically scrollable catalog");
             main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(45));
             until(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹") != null, "vertical scrolling reveals the folder beyond the first five rows");
-            main(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹").performClick());
+            main(() -> clickGridItem("同步改名，文件夹"));
             until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "folder opens from a scrolled collection item");
             main(() -> {
                 View back = card.findViewById(R.id.launcher_back), header = card.findViewById(R.id.launcher_header);
@@ -626,7 +635,7 @@ final class LauncherWidgetChecks {
                     "vertical scrolling reveals the shared folder beyond the initial viewport");
             require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
                     "folder navigation uses continuous scroll position rather than a page index");
-            main(() -> described(card, "共享文件夹，文件夹").performClick());
+            main(() -> clickGridItem("共享文件夹，文件夹"));
             until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "folder opens inside the card with shared alias");
             main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
             require(text(second, "共享文件夹") != null && text(second.findViewById(R.id.launcher_grid), "共享别名") == null, "separate card instances keep independent navigation");
