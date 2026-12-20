@@ -139,7 +139,7 @@ final class DockInputChecks {
             require(actions.size() == before + 1 && actions.get(before).equals(prefs.scrollingActions().get(0)),
                 "small and large icon sizes remain tappable across the full 44dp hit depth");
         }
-        require(alongInsets[0] != alongInsets[2], "icon artwork responds to the selected size while touch bounds stay fixed");
+        require(alongInsets[0] > alongInsets[1] && alongInsets[1] > alongInsets[2], "75%, 100% and 200% produce progressively larger icon artwork while touch bounds stay fixed");
         prefs.data.edit().putInt("dock_button_scale", 100).commit();
     }
     private void checkButtonTaps() {
