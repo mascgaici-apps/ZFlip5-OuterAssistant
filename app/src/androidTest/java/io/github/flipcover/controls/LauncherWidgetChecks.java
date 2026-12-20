@@ -648,8 +648,7 @@ final class LauncherWidgetChecks {
             main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); require(grid.getNumColumns() == 6 && grid.canScrollVertically(1), "back restores the six-column scrollable workspace"); });
             String folder = prefs.workspace().parent(all.get(0));
             main(() -> prefs.saveWorkspace(prefs.workspace().rename(folder, "同步改名"), false));
-            main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); grid.smoothScrollToPosition(grid.getAdapter().getCount() - 1); });
-            until(() -> text(card, "同步改名") != null, "renamed off-screen folder appears after scrolling to its workspace position");
+            until(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); grid.smoothScrollToPosition(grid.getAdapter().getCount() - 1); return text(card, "同步改名") != null; }, "renamed off-screen folder appears after scrolling to its workspace position");
             // Insets arrive in current display coordinates. Exercise each camera-side edge.
             for (DockGeometry.Box safe : new DockGeometry.Box[]{new DockGeometry.Box(0, 0, 720, 648), new DockGeometry.Box(0, 0, 620, 748), new DockGeometry.Box(0, 100, 720, 648), new DockGeometry.Box(100, 0, 620, 748)}) {
                 main(() -> CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, safe));
