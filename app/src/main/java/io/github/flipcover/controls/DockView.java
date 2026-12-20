@@ -130,15 +130,21 @@ public final class DockView extends InputSurface {
         int crossLength = placement.vertical() ? touch.width() : touch.height();
         int iconRegionStart = placement.vertical() ? icons.x() : icons.y();
         int iconRegionLength = placement.vertical() ? icons.width() : icons.height();
-        // The safe artwork strip is intentionally narrower than the 44dp touch
-        // target. It is a centering reference, not a hard icon-size ceiling:
-        // let large icons use the full touch depth while keeping the hit box fixed.
-        int requestedSize = Ui.dp(context, 23 * prefs.dockButtonScale() / 100f);
-        int size = Math.max(1, Math.min(requestedSize, Math.min(crossLength, length - Ui.dp(context, 4))));
+        // Keep the original 100% artwork size, but scale that real baseline
+        // before applying the independent gesture-lane safety boundary.
+        int baseline = Math.max(1, Math.min(Ui.dp(context, 23), Math.min(iconRegionLength, length - Ui.dp(context, 8))));
+        int requestedSize = Math.max(1, Math.round(baseline * prefs.dockButtonScale() / 100f));
+        int handleBoundary = placement.vertical() ? chrome.firstHandle().x() : chrome.firstHandle().y();
+        int safeInset = Ui.dp(context, 3);
+        boolean edgeAtStart = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
+        int safeStart = edgeAtStart ? Math.min(crossLength, handleBoundary + safeInset) : 0;
+        int safeEnd = edgeAtStart ? crossLength : Math.max(0, handleBoundary - safeInset);
+        int safeLength = Math.max(1, safeEnd - safeStart);
+        int size = Math.max(1, Math.min(requestedSize, Math.min(safeLength, length - Ui.dp(context, 4))));
         int along = Math.max(0, (length - size) / 2);
         int crossCenter = iconRegionStart + iconRegionLength / 2;
-        crossCenter = Math.max(size / 2, Math.min(crossLength - (size - size / 2), crossCenter));
-        int across = Math.max(0, crossCenter - size / 2);
+        crossCenter = Math.max(safeStart + size / 2, Math.min(safeEnd - (size - size / 2), crossCenter));
+        int across = Math.max(safeStart, crossCenter - size / 2);
         if (placement.vertical()) button.setPadding(across, along, touch.width() - across - size, touch.height() - along - size);
         else button.setPadding(along, across, touch.width() - along - size, touch.height() - across - size);
         button.setContentDescription(ActionCatalog.label(context, id));
