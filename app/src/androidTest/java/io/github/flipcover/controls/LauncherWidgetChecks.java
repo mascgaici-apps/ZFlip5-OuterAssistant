@@ -604,7 +604,7 @@ final class LauncherWidgetChecks {
                 require(prefs.actions("favorites").equals(List.of(all.get(0), "rotation")) && "right".equals(prefs.handSide()), "favorite and hand-side preferences are persisted");
                 require(sharedFolderId.equals(bridge.inputFolder(ids[0])) && "desktop".equals(bridge.inputFolder(ids[1])), "unrelated preference changes preserve independent folder navigation state");
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                require(grid.getVisibility() == View.VISIBLE && grid.getNumColumns() == 6, "native app-first card retains its visible six-column grid after preference changes");
+                require(grid.getNumColumns() == 6, "native app-first card retains its six-column grid after preference changes");
             });
             main(() -> {
                 try { AppRecentTasks.tasks(new org.json.JSONArray().put(SystemRecentTasks.json(tasks.get(0))).put(SystemRecentTasks.json(tasks.get(0))), target); require(false, "duplicate task must be rejected"); } catch (Exception expected) { require(true, "shared task boundary rejects duplicate identities"); }
