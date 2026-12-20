@@ -203,7 +203,14 @@ final class LauncherWidgetViews {
             item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
-        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(intent("launch", null)));
+        // The collection template must not pre-populate operation/item: Android Intent.fillIn
+        // preserves existing extras, which otherwise turns every folder tap into an app launch.
+        Intent collection = new Intent().setData(new Uri.Builder().scheme("flipcover").authority("launcher-widget")
+                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId()))
+                .appendPath("collection").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+                .putExtra("display", display.getDisplayId());
+        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(collection));
         view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
