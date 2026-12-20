@@ -404,8 +404,7 @@ final class LauncherWidgetChecks {
     }
     String run() throws Exception {
         require(android.os.Build.HARDWARE.equals("ranchu") || android.os.Build.HARDWARE.equals("goldfish"), "disposable emulator guard");
-        Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache = CoverApp.catalog(context);
-        List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
+        Context context = test.getTargetContext(); Prefs prefs = new Prefs(context); AppCatalogCache cache;
         test.getUiAutomation().adoptShellPermissionIdentity("android.permission.BIND_APPWIDGET", "android.permission.ADD_TRUSTED_DISPLAY");
         SurfaceTexture texture = new SurfaceTexture(false); texture.setDefaultBufferSize(720, 748); Surface surface = new Surface(texture);
         VirtualDisplay display = context.getSystemService(DisplayManager.class).createVirtualDisplay("Launcher card checks", 720, 748, 320, surface, DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | (1 << 10));
@@ -415,6 +414,10 @@ final class LauncherWidgetChecks {
             // Activity startup may initialize/reconcile app state; the deterministic
             // fixture must be the final writer before the widget is bound and rendered.
             activity = test.startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            // Application.onCreate must finish before capturing the process-wide cache.
+            // Early instrumentation access can create a provisional cache which onCreate replaces.
+            cache = CoverApp.catalog(context);
+            List<AppCatalogCache.Entry> apps = cache.entriesBlocking(); require(apps.size() >= 5, "real launchable catalog available");
             prefs.data.edit().clear().putInt("display", target).putString("hub_sort", "manual").commit();
             List<AppCatalogCache.Entry> testCatalog = new ArrayList<>(apps);
             // Stable long-list fixture, independent of the emulator's installed-app count.
