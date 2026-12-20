@@ -201,7 +201,11 @@ final class LauncherWidgetViews {
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
             item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
             item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
-            gridItems.addItem(AppLauncherModel.itemId(id), item);
+            // A folder keeps its logical workspace ID when renamed, but its rendered
+            // RemoteViews content changes. Include the folder payload in the collection
+            // item ID so hosts that cache stable-ID rows cannot keep the previous label.
+            String collectionKey = folder == null ? id : id + (char) 0 + folder.name() + (char) 0 + folder.color() + (char) 0 + String.join((char) 0 + "", folder.members());
+            gridItems.addItem(AppLauncherModel.itemId(collectionKey), item);
         }
         // The collection template must not pre-populate operation/item: Android Intent.fillIn
         // preserves existing extras, which otherwise turns every folder tap into an app launch.
