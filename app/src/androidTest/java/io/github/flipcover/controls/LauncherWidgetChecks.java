@@ -645,7 +645,7 @@ final class LauncherWidgetChecks {
             require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE, "native folder remains visible when the floating service is unavailable");
             main(() -> require(card.findViewById(R.id.launcher_back).performClick(), "native folder return row accepts a click"));
             until(() -> "desktop".equals(bridge.inputFolder(ids[0])), "native folder return PendingIntent closes the folder state");
-            main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); require(grid.getNumColumns() == 6 && grid.canScrollVertically(1), "back restores the six-column scrollable workspace"); });
+            until(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); return grid != null && grid.getNumColumns() == 6 && grid.getAdapter() != null && grid.getAdapter().getCount() > 30 && grid.canScrollVertically(1); }, "back restores the six-column scrollable workspace");
             String folder = prefs.workspace().parent(all.get(0));
             main(() -> prefs.saveWorkspace(prefs.workspace().rename(folder, "同步改名"), false));
             main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); grid.smoothScrollToPosition(grid.getAdapter().getCount() - 1); });
