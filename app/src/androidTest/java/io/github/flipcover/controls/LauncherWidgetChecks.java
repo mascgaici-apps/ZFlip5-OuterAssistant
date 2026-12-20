@@ -650,6 +650,19 @@ final class LauncherWidgetChecks {
             main(() -> prefs.saveWorkspace(prefs.workspace().rename(folder, "同步改名"), false));
             main(() -> { android.widget.GridView grid = card.findViewById(R.id.launcher_grid); grid.smoothScrollToPosition(grid.getAdapter().getCount() - 1); });
             until(() -> text(card, "同步改名") != null, "renamed off-screen folder appears after scrolling to its workspace position");
+            if (text(card, "同步改名") == null) {
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                StringBuilder visible = new StringBuilder();
+                for (int i = 0; i < grid.getChildCount(); i++) {
+                    View child = grid.getChildAt(i);
+                    TextView label = child.findViewById(R.id.launcher_label);
+                    if (label != null) visible.append('[').append(grid.getFirstVisiblePosition() + i).append(':').append(label.getText()).append(']');
+                }
+                throw new AssertionError("rename diagnostics count=" + (grid.getAdapter() == null ? -1 : grid.getAdapter().getCount())
+                        + ", first=" + grid.getFirstVisiblePosition() + ", last=" + grid.getLastVisiblePosition()
+                        + ", folderPosition=" + prefs.workspace().ordered().indexOf(folder)
+                        + ", visible=" + visible);
+            }
             // Insets arrive in current display coordinates. Exercise each camera-side edge.
             for (DockGeometry.Box safe : new DockGeometry.Box[]{new DockGeometry.Box(0, 0, 720, 648), new DockGeometry.Box(0, 0, 620, 748), new DockGeometry.Box(0, 100, 720, 648), new DockGeometry.Box(100, 0, 620, 748)}) {
                 main(() -> CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, safe));
