@@ -684,6 +684,9 @@ final class LauncherWidgetChecks {
             }
             main(() -> CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, new DockGeometry.Box(160, 60, 560, 608)));
             until(() -> Math.abs(CoverApp.widgets(context).launcherFrame(ids[0]).left() - 80f) <= 0.5f, "rotated safe-area model applies the injected 160px left inset");
+            // The model update and the RemoteViews host update are separate asynchronous steps.
+            // Force the launcher widget refresh before asserting the rendered panel coordinates.
+            main(bridge::refresh);
             main(() -> bridge.action(ids[0], target, "edit", ""));
             long rotatedSafeDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] rotatedSafeReady = {false};
