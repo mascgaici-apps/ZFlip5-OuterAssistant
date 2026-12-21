@@ -778,9 +778,11 @@ final class LauncherWidgetChecks {
             rotateDisplay(target, android.view.Surface.ROTATION_180);
             until(() -> card.findViewById(R.id.launcher_catalog) != null, "180-degree native card uses the shared hub regions");
             main(() -> {
-                View panel = card.findViewById(R.id.launcher_panel), dock = card.findViewById(R.id.launcher_pins);
+                View panel = card.findViewById(R.id.launcher_panel), dock = card.findViewById(R.id.launcher_pins), catalog = card.findViewById(R.id.launcher_catalog);
                 require(panel.getTop() == 0 && panel.getLeft() == 0 && panel.getHeight() == Ui.dp(activity, 280), "shared layout uses available safe space without the old extra 20dp strip");
-                require(dock.getBottom() == panel.getHeight(), "independent Dock reaches the same safe bottom as the floating launcher");
+                // The current Samsung hub uses the app-first catalog in every orientation.
+                // Its legacy independent Dock is intentionally hidden and must not reserve bottom space.
+                require(dock.getVisibility() == View.GONE && catalog.getBottom() == panel.getHeight(), "hub catalog reaches the safe bottom without reserving legacy Dock space");
                 filledBackground(); fixedGrid(prefs); sharedHubLayout(prefs);
             });
             surfaceBroadcasts(bridge, ids[0], target);
