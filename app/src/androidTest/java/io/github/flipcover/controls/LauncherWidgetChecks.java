@@ -90,7 +90,7 @@ final class LauncherWidgetChecks {
             // The native card reserves a symmetric horizontal safety gutter; the floating\n            // workspace uses the full catalog width. Compare after removing that gutter.\n            require(Math.abs(a.left + expectedInset - b.left) <= 2 && Math.abs(a.top - b.top) <= 2 && Math.abs(a.width() - 2 * expectedInset - b.width()) <= 2, "native grid matches floating workspace within the native safety gutter: floating=" + a + ", native=" + b + ", inset=" + expectedInset);
             // The floating workspace already hides its pager in the expanded layout.
             require(Math.abs(nativeGrid.getHeight() + 2 * expectedInset - grid.gridHeight()) <= 2, "native grid and expanded floating workspace use the same height after accounting for the native safety inset");
-            require(panel.findViewById(R.id.launcher_rail).getHeight() >= nativeGrid.getHeight(), "sidebar spans at least the full vertically scrollable app grid");
+            require(panel.findViewById(R.id.launcher_rail).getVisibility() == View.GONE\n                    && panel.findViewById(R.id.launcher_rail_panel).getVisibility() == View.GONE\n                    && panel.findViewById(R.id.launcher_rail_tools).getVisibility() == View.GONE,\n                    "expanded app-first native card keeps the legacy sidebar hidden without reserving grid space");
         } finally { floating.dispose(); }
     }
     private void surfaceBroadcasts(LauncherWidgetBridge bridge, int widget, int target) {
