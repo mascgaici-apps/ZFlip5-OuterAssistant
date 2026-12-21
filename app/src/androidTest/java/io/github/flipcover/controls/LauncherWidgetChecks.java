@@ -87,7 +87,7 @@ final class LauncherWidgetChecks {
                     "native card keeps equal left and right content margins instead of a doubled right gutter");
             android.graphics.Rect a = new android.graphics.Rect(0, 0, grid.getWidth(), grid.getHeight()), b = new android.graphics.Rect(0, 0, nativeGrid.getWidth(), nativeGrid.getHeight());
             floating.offsetDescendantRectToMyCoords(grid, a); panel.offsetDescendantRectToMyCoords(nativeGrid, b);
-            require(Math.abs(a.left - b.left) <= 2 && Math.abs(a.top - b.top) <= 2 && Math.abs(a.width() - b.width()) <= 2, "native grid starts on the same horizontal and vertical alignment as the floating workspace");
+            require(Math.abs(a.left - b.left) <= 2 && Math.abs(a.top - b.top) <= 2 && Math.abs(a.width() - b.width()) <= 2, "native grid starts on the same horizontal and vertical alignment as the floating workspace: floating=" + a + ", native=" + b + ", panel=" + panel.getWidth() + "x" + panel.getHeight());
             int swipePager = Ui.dp(activity, AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
             require(Math.abs(nativeGrid.getHeight() - grid.gridHeight() - swipePager) <= 2, "native card gives the grid the full body height and removes the floating launcher's swipe-page indicator strip");
             require(panel.findViewById(R.id.launcher_rail).getHeight() >= nativeGrid.getHeight(), "sidebar spans at least the full vertically scrollable app grid");
