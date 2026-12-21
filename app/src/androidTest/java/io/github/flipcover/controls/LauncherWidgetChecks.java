@@ -88,8 +88,8 @@ final class LauncherWidgetChecks {
             android.graphics.Rect a = new android.graphics.Rect(0, 0, grid.getWidth(), grid.getHeight()), b = new android.graphics.Rect(0, 0, nativeGrid.getWidth(), nativeGrid.getHeight());
             floating.offsetDescendantRectToMyCoords(grid, a); panel.offsetDescendantRectToMyCoords(nativeGrid, b);
             // The native card reserves a symmetric horizontal safety gutter; the floating\n            // workspace uses the full catalog width. Compare after removing that gutter.\n            require(Math.abs(a.left + expectedInset - b.left) <= 2 && Math.abs(a.top - b.top) <= 2 && Math.abs(a.width() - 2 * expectedInset - b.width()) <= 2, "native grid matches floating workspace within the native safety gutter: floating=" + a + ", native=" + b + ", inset=" + expectedInset);
-            int swipePager = Ui.dp(activity, AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
-            require(Math.abs(nativeGrid.getHeight() + 2 * expectedInset - grid.gridHeight() - swipePager) <= 2, "native card gives the grid the full body height and removes the floating launcher's swipe-page indicator strip");
+            // The floating workspace already hides its pager in the expanded layout.
+            require(Math.abs(nativeGrid.getHeight() + 2 * expectedInset - grid.gridHeight()) <= 2, "native grid and expanded floating workspace use the same height after accounting for the native safety inset");
             require(panel.findViewById(R.id.launcher_rail).getHeight() >= nativeGrid.getHeight(), "sidebar spans at least the full vertically scrollable app grid");
         } finally { floating.dispose(); }
     }
