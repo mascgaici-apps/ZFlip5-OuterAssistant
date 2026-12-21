@@ -686,7 +686,14 @@ final class LauncherWidgetChecks {
             until(() -> Math.abs(CoverApp.widgets(context).launcherFrame(ids[0]).left() - 80f) <= 0.5f, "rotated safe-area model applies the injected 160px left inset");
             // The model update and the LauncherWidgetBridge RemoteViews update are separate steps.
             // Refresh the bridge that actually renders launcher_panel before checking its coordinates.
-            main(() -> CoverApp.launcherWidgets(context).refresh());
+            // This isolated geometry fixture has no native-host bounds. Bypass the service's intentional
+            // deferral so the test verifies the LauncherWidgetBridge RemoteViews update itself.
+            main(() -> {
+                CoverService previous = CoverService.instance;
+                CoverService.instance = null;
+                try { CoverApp.launcherWidgets(context).refresh(); }
+                finally { CoverService.instance = previous; }
+            });
             main(() -> bridge.action(ids[0], target, "edit", ""));
             long rotatedSafeDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] rotatedSafeReady = {false};
@@ -722,7 +729,12 @@ final class LauncherWidgetChecks {
                 filledBackground();
                 CoverApp.widgets(context).safeArea(null, 0, 0, null);
                 // Restore the LauncherWidgetBridge RemoteViews before checking normal geometry.
-                CoverApp.launcherWidgets(context).refresh();
+                // The fixture has no native-host bounds, so bypass only the service deferral during this
+                // synchronous render; restore the live service immediately afterward.
+                CoverService previous = CoverService.instance;
+                CoverService.instance = null;
+                try { CoverApp.launcherWidgets(context).refresh(); }
+                finally { CoverService.instance = previous; }
             });
             long restoredGeometryDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] restoredGeometryReady = {false};
