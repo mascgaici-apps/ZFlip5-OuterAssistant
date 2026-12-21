@@ -736,10 +736,14 @@ final class LauncherWidgetChecks {
                 try { CoverApp.launcherWidgets(context).refresh(); }
                 finally { CoverService.instance = previous; }
                 // The settings Activity may have paused the fixture host while the provider
-                // update was queued. Rebind the real AppWidgetHost to its persisted latest
-                // RemoteViews before asserting the restored full-display geometry.
-                host.stopListening();
-                host.startListening();
+                // update was queued. Recreate its host view so it binds the provider's latest
+                // persisted RemoteViews instead of retaining an old applied layout.
+                AppWidgetHostView refreshed = host.createView(activity, ids[0], manager.getAppWidgetInfo(ids[0]));
+                refreshed.setPadding(0, 0, 0, 0);
+                FrameLayout root = new FrameLayout(activity);
+                root.addView(refreshed, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280), android.view.Gravity.CENTER));
+                activity.setContentView(root);
+                card = refreshed;
             });
             long restoredGeometryDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] restoredGeometryReady = {false};
