@@ -684,9 +684,9 @@ final class LauncherWidgetChecks {
             }
             main(() -> CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, new DockGeometry.Box(160, 60, 560, 608)));
             until(() -> Math.abs(CoverApp.widgets(context).launcherFrame(ids[0]).left() - 80f) <= 0.5f, "rotated safe-area model applies the injected 160px left inset");
-            // The model update and the RemoteViews host update are separate asynchronous steps.
-            // Force the launcher widget refresh before asserting the rendered panel coordinates.
-            main(bridge::refresh);
+            // The model update and the LauncherWidgetBridge RemoteViews update are separate steps.
+            // Refresh the bridge that actually renders launcher_panel before checking its coordinates.
+            main(() -> CoverApp.launcherWidgets(context).refresh());
             main(() -> bridge.action(ids[0], target, "edit", ""));
             long rotatedSafeDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] rotatedSafeReady = {false};
@@ -721,6 +721,8 @@ final class LauncherWidgetChecks {
                 require(panel.getRight() <= card.getWidth() && panel.getBottom() <= card.getHeight(), "panel stays inside native host bounds");
                 filledBackground();
                 CoverApp.widgets(context).safeArea(null, 0, 0, null);
+                // Restore the LauncherWidgetBridge RemoteViews before checking normal geometry.
+                CoverApp.launcherWidgets(context).refresh();
             });
             until(() -> card.findViewById(R.id.launcher_panel).getLeft() == 0, "restored content geometry reaches the host before idle-cache check");
             until(() -> card.findViewById(R.id.launcher_panel).getHeight() == Ui.dp(activity, 280), "normal orientation restores full content height");
