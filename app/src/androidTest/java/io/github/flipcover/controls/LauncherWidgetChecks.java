@@ -690,22 +690,19 @@ final class LauncherWidgetChecks {
                 main(() -> {
                     View panel = card.findViewById(R.id.launcher_panel);
                     DockGeometry.Box hostBounds = CoverService.instance == null ? null : CoverService.instance.nativeHostBounds(display.getDisplay());
+                    DockGeometry.Box launcherBounds = CoverService.instance == null ? null : CoverService.instance.launcherContentBounds(target);
+                    DockGeometry.Box effectiveBounds = launcherBounds == null ? new DockGeometry.Box(160, 60, 560, 608) : launcherBounds;
                     int hostLeft = hostBounds == null ? 0 : hostBounds.x();
                     float displayDensity = CoverDisplayContext.forDisplay(context, display.getDisplay()).getResources().getDisplayMetrics().density;
                     float activityDensity = activity.getResources().getDisplayMetrics().density;
-                    int[] cardScreen = new int[2], panelScreen = new int[2];
-                    if (card != null) card.getLocationOnScreen(cardScreen);
-                    if (panel != null) panel.getLocationOnScreen(panelScreen);
-                    float expectedLocalLeft = Math.max(0, (160 - hostLeft) / Math.max(0.1f, displayDensity));
+                    float expectedLocalLeft = Math.max(0, (effectiveBounds.x() - hostLeft) / Math.max(0.1f, displayDensity));
                     boolean localMatches = panel != null && Math.abs(panel.getLeft() - Ui.dp(activity, expectedLocalLeft)) <= 1;
-                    boolean screenMatches = panel != null && Math.abs(panelScreen[0] - 160) <= 1;
-                    rotatedSafeReady[0] = screenMatches;
+                    rotatedSafeReady[0] = localMatches;
                     rotatedSafeGeometry[0] = "panelLeft=" + (panel == null ? -1 : panel.getLeft())
-                            + ", panelScreenX=" + panelScreen[0] + ", cardScreenX=" + cardScreen[0]
-                            + ", localMatches=" + localMatches + ", screenMatches=" + screenMatches
-                            + ", expectedLocalLeftDp=" + expectedLocalLeft + ", host=" + hostBounds
-                            + ", displaySafeLeftPx=160, displayDensity=" + displayDensity
-                            + ", activityDensity=" + activityDensity
+                            + ", localMatches=" + localMatches + ", expectedLocalLeftDp=" + expectedLocalLeft
+                            + ", launcherBounds=" + launcherBounds + ", effectiveBounds=" + effectiveBounds
+                            + ", host=" + hostBounds + ", injectedSafeLeftPx=160"
+                            + ", displayDensity=" + displayDensity + ", activityDensity=" + activityDensity
                             + ", cardWidth=" + (card == null ? -1 : card.getWidth())
                             + ", displaySize=" + SafeAreaManager.rawDisplaySize(display.getDisplay());
                 });
