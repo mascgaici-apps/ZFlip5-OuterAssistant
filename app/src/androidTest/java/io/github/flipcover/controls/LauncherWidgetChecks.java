@@ -691,11 +691,16 @@ final class LauncherWidgetChecks {
                     View panel = card.findViewById(R.id.launcher_panel);
                     DockGeometry.Box hostBounds = CoverService.instance == null ? null : CoverService.instance.nativeHostBounds(display.getDisplay());
                     int hostLeft = hostBounds == null ? 0 : hostBounds.x();
-                    float expectedLocalLeft = Math.max(0, (160 - hostLeft) / 2f);
+                    float displayDensity = CoverDisplayContext.forDisplay(context, display.getDisplay()).getResources().getDisplayMetrics().density;
+                    float activityDensity = activity.getResources().getDisplayMetrics().density;
+                    float expectedLocalLeft = Math.max(0, (160 - hostLeft) / Math.max(0.1f, displayDensity));
                     rotatedSafeReady[0] = panel != null && Math.abs(panel.getLeft() - Ui.dp(activity, expectedLocalLeft)) <= 1;
                     rotatedSafeGeometry[0] = "panelLeft=" + (panel == null ? -1 : panel.getLeft())
                             + ", expectedLocalLeftDp=" + expectedLocalLeft + ", host=" + hostBounds
-                            + ", displaySafeLeftPx=160, density=" + activity.getResources().getDisplayMetrics().density;
+                            + ", displaySafeLeftPx=160, displayDensity=" + displayDensity
+                            + ", activityDensity=" + activityDensity
+                            + ", cardWidth=" + (card == null ? -1 : card.getWidth())
+                            + ", displaySize=" + SafeAreaManager.rawDisplaySize(display.getDisplay());
                 });
                 if (rotatedSafeReady[0]) break;
                 SystemClock.sleep(80);
