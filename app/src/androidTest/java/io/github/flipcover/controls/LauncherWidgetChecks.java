@@ -68,11 +68,17 @@ final class LauncherWidgetChecks {
             require(Math.abs(railBounds.left - nativeRailBounds.left) <= 1 && Math.abs(railBounds.top - nativeRailBounds.top) <= 1 && Math.abs(rail.getWidth() - nativeRail.getWidth()) <= 1 && Math.abs(rail.getHeight() - nativeRail.getHeight()) <= 1, "both hosts consume the same inset full-height sidebar geometry");
             View search = floating.findViewWithTag("hub-search-field"), nativeSearch = panel.findViewById(R.id.launcher_search_field);
             float density = activity.getResources().getDisplayMetrics().density;
-            android.graphics.Rect expectedSearch = AppLauncherStyle.searchBounds(((View) search.getParent()).getWidth(), density), expectedNativeSearch = AppLauncherStyle.searchBounds(((View) nativeSearch.getParent()).getWidth(), density);
-            // RemoteViews dp conversion already allows a two-pixel host width difference above.
-            // Check each measured header against the same geometry instead of assuming equal widths.
-            require(search.getLeft() == expectedSearch.left && search.getWidth() == expectedSearch.width() && Math.abs(nativeSearch.getLeft() - expectedNativeSearch.left) <= 1 && Math.abs(nativeSearch.getWidth() - expectedNativeSearch.width()) <= 1, "both hosts center the shorter search by the shared geometry of their measured headers: floating=" + search.getLeft() + "," + search.getWidth() + " expected=" + expectedSearch + " native=" + nativeSearch.getLeft() + "," + nativeSearch.getWidth() + " expectedNative=" + expectedNativeSearch + " header=" + ((View) nativeSearch.getParent()).getWidth() + " panel=" + panel.getWidth() + " topSpace=" + topSpace);
-            require(search.getRight() < floating.findViewWithTag("hub-sort").getLeft() && nativeSearch.getRight() < panel.findViewById(R.id.launcher_sort).getLeft(), "both hosts keep sorting separate from the compact search");
+            // The expanded app-first layout intentionally hides the launcher header.
+            // Hidden headers are not measured; compare geometry only when visible.
+            View floatingHeader = floating.findViewWithTag("hub-force-header");
+            View nativeHeader = panel.findViewById(R.id.launcher_header);
+            if (floatingHeader.getVisibility() == View.VISIBLE && nativeHeader.getVisibility() == View.VISIBLE) {
+                android.graphics.Rect expectedSearch = AppLauncherStyle.searchBounds(((View) search.getParent()).getWidth(), density), expectedNativeSearch = AppLauncherStyle.searchBounds(((View) nativeSearch.getParent()).getWidth(), density);
+                require(search.getLeft() == expectedSearch.left && search.getWidth() == expectedSearch.width() && Math.abs(nativeSearch.getLeft() - expectedNativeSearch.left) <= 1 && Math.abs(nativeSearch.getWidth() - expectedNativeSearch.width()) <= 1, "visible search fields use shared header geometry");
+                require(search.getRight() < floating.findViewWithTag("hub-sort").getLeft() && nativeSearch.getRight() < panel.findViewById(R.id.launcher_sort).getLeft(), "visible search and sorting do not overlap");
+            } else {
+                require(floatingHeader.getVisibility() == View.GONE && nativeHeader.getVisibility() == View.GONE, "both expanded hosts hide the unused header");
+            }
             AppWorkspaceView grid = floating.findViewWithTag("hub-grid"); View nativeGrid = panel.findViewById(R.id.launcher_grid);
             View nativeScroll = panel.findViewById(R.id.launcher_scroll);
             int expectedInset = Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
