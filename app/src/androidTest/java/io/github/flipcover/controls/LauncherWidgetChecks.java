@@ -735,6 +735,11 @@ final class LauncherWidgetChecks {
                 CoverService.instance = null;
                 try { CoverApp.launcherWidgets(context).refresh(); }
                 finally { CoverService.instance = previous; }
+                // The settings Activity may have paused the fixture host while the provider
+                // update was queued. Rebind the real AppWidgetHost to its persisted latest
+                // RemoteViews before asserting the restored full-display geometry.
+                host.stopListening();
+                host.startListening();
             });
             long restoredGeometryDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] restoredGeometryReady = {false};
