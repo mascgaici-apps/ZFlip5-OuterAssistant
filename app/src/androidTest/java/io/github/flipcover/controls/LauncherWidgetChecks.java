@@ -724,7 +724,35 @@ final class LauncherWidgetChecks {
                 // Restore the LauncherWidgetBridge RemoteViews before checking normal geometry.
                 CoverApp.launcherWidgets(context).refresh();
             });
-            until(() -> card.findViewById(R.id.launcher_panel).getLeft() == 0, "restored content geometry reaches the host before idle-cache check");
+            long restoredGeometryDeadline = SystemClock.uptimeMillis() + 8000;
+            boolean[] restoredGeometryReady = {false};
+            String[] restoredGeometryDiagnostics = {""};
+            while (SystemClock.uptimeMillis() < restoredGeometryDeadline) {
+                main(() -> {
+                    View panel = card.findViewById(R.id.launcher_panel);
+                    WidgetSafeArea.Frame frame = CoverApp.widgets(context).launcherFrame(ids[0]);
+                    android.view.ViewGroup.LayoutParams rawParams = panel == null ? null : panel.getLayoutParams();
+                    android.view.ViewGroup.MarginLayoutParams margins = rawParams instanceof android.view.ViewGroup.MarginLayoutParams
+                            ? (android.view.ViewGroup.MarginLayoutParams) rawParams : null;
+                    CoverService service = CoverService.instance;
+                    DockGeometry.Box launcherBounds = service == null ? null : service.launcherContentBounds(target);
+                    DockGeometry.Box hostBounds = service == null ? null : service.nativeHostBounds(display.getDisplay());
+                    restoredGeometryReady[0] = panel != null && Math.abs(panel.getLeft() - Ui.dp(activity, frame.left())) <= 1;
+                    restoredGeometryDiagnostics[0] = "panelLeft=" + (panel == null ? -1 : panel.getLeft())
+                            + ", frameLeftDp=" + frame.left() + ", frameTopDp=" + frame.top()
+                            + ", frameWidthDp=" + frame.width() + ", frameHeightDp=" + frame.height()
+                            + ", marginLeft=" + (margins == null ? -1 : margins.leftMargin)
+                            + ", cardWidth=" + (card == null ? -1 : card.getWidth())
+                            + ", launcherBounds=" + launcherBounds + ", host=" + hostBounds
+                            + ", rotation=" + SafeAreaManager.rotation(display.getDisplay());
+                });
+                if (restoredGeometryReady[0]) break;
+                SystemClock.sleep(80);
+            }
+            if (!restoredGeometryReady[0]) {
+                throw new AssertionError("restored content geometry matches the current launcher frame before idle-cache check; "
+                        + restoredGeometryDiagnostics[0]);
+            }
             until(() -> card.findViewById(R.id.launcher_panel).getHeight() == Ui.dp(activity, 280), "normal orientation restores full content height");
             rotateDisplay(target, android.view.Surface.ROTATION_180);
             until(() -> card.findViewById(R.id.launcher_catalog) != null, "180-degree native card uses the shared hub regions");
