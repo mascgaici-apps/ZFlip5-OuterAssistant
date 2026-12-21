@@ -682,7 +682,9 @@ final class LauncherWidgetChecks {
                 }, "content follows the reported safe edge without moving the full background");
                 main(() -> { filledBackground(); fixedGrid(prefs); });
             }
-            main(() -> CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, new DockGeometry.Box(160, 60, 560, 608)));\n            until(() -> Math.abs(CoverApp.widgets(context).launcherFrame(target).left() - 80f) <= 0.5f, "rotated safe-area model applies the injected 160px left inset");\n            main(() -> bridge.action(ids[0], target, "edit", ""));
+            main(() -> CoverApp.widgets(context).safeArea(display.getDisplay(), 720, 748, new DockGeometry.Box(160, 60, 560, 608)));
+            until(() -> Math.abs(CoverApp.widgets(context).launcherFrame(target).left() - 80f) <= 0.5f, "rotated safe-area model applies the injected 160px left inset");
+            main(() -> bridge.action(ids[0], target, "edit", ""));
             long rotatedSafeDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] rotatedSafeReady = {false};
             String[] rotatedSafeGeometry = {""};
