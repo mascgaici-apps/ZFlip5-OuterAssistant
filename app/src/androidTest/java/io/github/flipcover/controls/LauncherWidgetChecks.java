@@ -693,9 +693,16 @@ final class LauncherWidgetChecks {
                     int hostLeft = hostBounds == null ? 0 : hostBounds.x();
                     float displayDensity = CoverDisplayContext.forDisplay(context, display.getDisplay()).getResources().getDisplayMetrics().density;
                     float activityDensity = activity.getResources().getDisplayMetrics().density;
+                    int[] cardScreen = new int[2], panelScreen = new int[2];
+                    if (card != null) card.getLocationOnScreen(cardScreen);
+                    if (panel != null) panel.getLocationOnScreen(panelScreen);
                     float expectedLocalLeft = Math.max(0, (160 - hostLeft) / Math.max(0.1f, displayDensity));
-                    rotatedSafeReady[0] = panel != null && Math.abs(panel.getLeft() - Ui.dp(activity, expectedLocalLeft)) <= 1;
+                    boolean localMatches = panel != null && Math.abs(panel.getLeft() - Ui.dp(activity, expectedLocalLeft)) <= 1;
+                    boolean screenMatches = panel != null && Math.abs(panelScreen[0] - 160) <= 1;
+                    rotatedSafeReady[0] = screenMatches;
                     rotatedSafeGeometry[0] = "panelLeft=" + (panel == null ? -1 : panel.getLeft())
+                            + ", panelScreenX=" + panelScreen[0] + ", cardScreenX=" + cardScreen[0]
+                            + ", localMatches=" + localMatches + ", screenMatches=" + screenMatches
                             + ", expectedLocalLeftDp=" + expectedLocalLeft + ", host=" + hostBounds
                             + ", displaySafeLeftPx=160, displayDensity=" + displayDensity
                             + ", activityDensity=" + activityDensity
