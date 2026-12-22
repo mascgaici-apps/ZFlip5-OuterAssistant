@@ -28,14 +28,7 @@
                     <ImageButton android:id="@+id/launcher_next" android:layout_width="44dp" android:layout_height="match_parent" android:padding="3dp" android:src="@drawable/launcher_page_next" android:scaleType="fitCenter" android:tint="#F2F5F8" android:background="@android:color/transparent" android:contentDescription="下一页应用" />
                 </LinearLayout>
             </LinearLayout>
-            <LinearLayout android:id="@+id/launcher_rail_panel" android:layout_width="44dp" android:layout_height="match_parent" android:orientation="vertical">
-                <FrameLayout android:id="@+id/launcher_rail_surface" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@android:color/transparent" android:clipToOutline="true">
-                    <ListView android:id="@+id/launcher_rail" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none" android:requiresFadingEdge="vertical" android:fadingEdgeLength="@dimen/launcher_rail_fade" android:overScrollMode="never" android:contentDescription="常用侧栏，上下滑动查看更多" />
-                </FrameLayout>
-                <LinearLayout android:id="@+id/launcher_rail_tools" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="4dp">
-                    <ImageButton android:id="@+id/launcher_edit" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="14dp" android:src="@drawable/ic_ms_settings" android:tint="#F2F5F8" android:background="@drawable/launcher_widget_round_action" android:contentDescription="编辑说明" />
-                </LinearLayout>
-            </LinearLayout>
+
         </FrameLayout>
         <FrameLayout android:id="@+id/launcher_pins" android:layout_width="match_parent" android:layout_height="36dp">
             <FrameLayout android:id="@+id/launcher_dock_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/launcher_widget_dock" />
