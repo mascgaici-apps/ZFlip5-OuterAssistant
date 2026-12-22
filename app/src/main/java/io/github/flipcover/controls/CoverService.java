@@ -883,7 +883,19 @@ public final class CoverService extends AccessibilityService implements DisplayM
         try {
             // Collapsed clock rules must hide reused buttons before the first clock frame.
             if (dockHandle == null && dockCompact() && !dock.compact()) { dock.compact(true); windows.updateViewLayout(dock, dockParameters()); }
-            if (dockHandleEligible()) { syncDockHandle(); if (dockHandle != null) return; }
+            if (dockHandleEligible()) {
+                syncDockHandle();
+                if (dockHandle != null && dockHandle.isAttachedToWindow()) return;
+                // Fail open: never leave both the dock buttons and their only
+                // expansion control invisible when the handle cannot be mounted.
+                removeDockHandle();
+                if (dock.compact()) {
+                    dock.compact(false);
+                    dockProgress = 1;
+                    windows.updateViewLayout(dock, dockParameters());
+                }
+                return;
+            }
             removeDockHandle();
             if (dock.compact() != dockCompact()) {
                 prepareDockPresentation(dock.compact(), dockCompact());
