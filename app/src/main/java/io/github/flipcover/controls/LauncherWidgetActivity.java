@@ -35,7 +35,12 @@ public final class LauncherWidgetActivity extends Activity {
         requestLaunch();
     }
     private void requestLaunch() {
-        if (!resumed || !hasWindowFocus() || requested || isFinishing() || isDestroyed()) return;
+        // Folder navigation only updates this app's widget state; it does not start
+        // another Activity and therefore does not need the window-focus gate used
+        // to retain Android's user-initiated background-launch authorization.
+        // Keep that gate for actual app/task launches.
+        boolean folderNavigation = "folder".equals(getIntent().getStringExtra("operation"));
+        if (!resumed || (!folderNavigation && !hasWindowFocus()) || requested || isFinishing() || isDestroyed()) return;
         requested = true; main.post(pendingLaunch);
     }
     private boolean ownerReady() {
