@@ -102,6 +102,7 @@ final class LauncherWidgetChecks {
                 throw new AssertionError("scrolled folder diagnostics: bridgeFolder=" + bridge.inputFolder(widget)
                         + ", folderAction=" + bridge.lastFolderActionDiagnostic()
                         + ", lastReset=" + bridge.lastResetDiagnostic()
+                        + ", folderRender=" + bridge.lastFolderRenderDiagnostic()
                         + ", backVisibility=" + (back == null ? -1 : back.getVisibility())
                         + ", title=" + (title instanceof TextView text ? text.getContentDescription() : "missing")
                         + ", selectedDisplay=" + (Displays.selected(activity, prefs) == null ? -1 : Displays.selected(activity, prefs).getDisplayId())
