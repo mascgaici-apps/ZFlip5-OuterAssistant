@@ -53,7 +53,9 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private int recentGeneration, pendingWidget = -1;
     private volatile String lastRenderFailure = "";
     private volatile String lastActionDiagnostic = "";
+    private volatile String lastFolderActionDiagnostic = "not_dispatched";
     String lastActionDiagnostic() { return lastActionDiagnostic; }
+    String lastFolderActionDiagnostic() { return lastFolderActionDiagnostic; }
     String lastRenderFailure() { return lastRenderFailure; }
     private boolean observing, listening;
     private int displayId = -1;
@@ -147,6 +149,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         boolean ownedAtEntry = owns(id);
         if (!ownedAtEntry || operation == null) {
             lastActionDiagnostic = "rejected entry owned=" + ownedAtEntry + ", widget=" + id + ", target=" + target + ", operation=" + operation + ", item=" + item;
+            if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
             return;
         }
         if (operation.equals("launch") || operation.equals("side") && item != null && item.startsWith("app:")) {
@@ -160,9 +163,11 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
                     + ", selectedDisplay=" + (selected == null ? -1 : selected.getDisplayId())
                     + ", selectedState=" + (selected == null ? -1 : selected.getState())
                     + ", operation=" + operation + ", item=" + item;
+            if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
             return;
         }
         lastActionDiagnostic = "accepted widget=" + id + ", display=" + target + ", operation=" + operation + ", item=" + item;
+        if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
         State state = state(id);
         switch (operation) {
             case "surface" -> {
@@ -196,7 +201,11 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             }
             case "next" -> state.page = Math.min(state.pages - 1, state.page + 1);
             case "previous" -> state.page = Math.max(0, state.page - 1);
-            case "folder" -> { if (prefs.workspace().folder(item) == null) return; state.openFolder(item); }
+            case "folder" -> {
+                if (prefs.workspace().folder(item) == null) { lastFolderActionDiagnostic = "rejected folder_missing widget=" + id + ", item=" + item; return; }
+                state.openFolder(item);
+                lastFolderActionDiagnostic = "opened widget=" + id + ", item=" + item + ", display=" + target;
+            }
             case "back" -> state.closeFolder();
             default -> { return; }
         }
