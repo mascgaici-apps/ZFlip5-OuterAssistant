@@ -103,7 +103,7 @@ final class LauncherWidgetChecks {
                         + ", folderAction=" + bridge.lastFolderActionDiagnostic()
                         + ", backVisibility=" + (back == null ? -1 : back.getVisibility())
                         + ", title=" + (title instanceof TextView text ? text.getContentDescription() : "missing")
-                        + ", selectedDisplay=" + (Displays.selected(activity, prefs) == null ? -1 : Displays.selected(context, prefs).getDisplayId())
+                        + ", selectedDisplay=" + (Displays.selected(activity, prefs) == null ? -1 : Displays.selected(activity, prefs).getDisplayId())
                         + ", launchEvents=" + CoverApp.launcher(activity).diagnostics.report(), failure);
             }
             main(() -> {
