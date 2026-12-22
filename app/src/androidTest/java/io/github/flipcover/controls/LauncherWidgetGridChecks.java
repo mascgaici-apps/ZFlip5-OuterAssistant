@@ -176,11 +176,12 @@ final class LauncherWidgetGridChecks {
                 require(card[0].findViewById(R.id.launcher_pins).getVisibility() == View.GONE
                                 && ((ViewGroup) card[0].findViewById(R.id.launcher_dock_row)).getChildCount() == 0,
                         "Samsung card hides both recent-app strip and Dock");
+                int legacyRail = hostActivity.getResources().getIdentifier("launcher_rail_panel", "id", hostActivity.getPackageName());
                 require(card[0].findViewById(R.id.launcher_summary).getVisibility() == View.GONE
                                 && card[0].findViewById(R.id.launcher_search_field).getVisibility() == View.GONE
                                 && card[0].findViewById(R.id.launcher_sort).getVisibility() == View.GONE
-                                && card[0].findViewById(R.id.launcher_rail_panel).getVisibility() == View.GONE,
-                        "Samsung card contains only the app catalog, without floating-hub chrome");
+                                && (legacyRail == 0 || card[0].findViewById(legacyRail) == null),
+                        "Samsung card contains only the app catalog and no legacy sidebar view");
                 require(card[0].findViewById(R.id.launcher_pager).getVisibility() == View.GONE
                                 && card[0].findViewById(R.id.launcher_previous).getVisibility() == View.GONE
                                 && card[0].findViewById(R.id.launcher_next).getVisibility() == View.GONE,
