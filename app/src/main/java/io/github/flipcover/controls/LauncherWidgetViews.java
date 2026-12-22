@@ -64,15 +64,14 @@ final class LauncherWidgetViews {
             view.setTextViewTextSize(R.id.launcher_refresh, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.HUB_RECENT_TEXT);
             view.setViewLayoutWidth(R.id.launcher_sort, AppLauncherStyle.HUB_SORT_WIDTH, TypedValue.COMPLEX_UNIT_DIP);
             view.setViewLayoutWidth(R.id.launcher_back, -1, TypedValue.COMPLEX_UNIT_PX);
-            int field = Ui.dp(context, AppLauncherStyle.HUB_FIELD_PADDING), button = Ui.dp(context, AppLauncherStyle.HUB_BUTTON_PADDING), sort = Ui.dp(context, AppLauncherStyle.HUB_SORT_PADDING);
+            int field = Ui.dp(context, AppLauncherStyle.HUB_FIELD_PADDING), sort = Ui.dp(context, AppLauncherStyle.HUB_SORT_PADDING);
             view.setViewPadding(R.id.launcher_search, Ui.dp(context, AppLauncherStyle.HUB_SEARCH_PADDING), field, field, field);
             view.setViewPadding(R.id.launcher_sort, sort, field, sort, field);
-            view.setViewPadding(R.id.launcher_edit, button, button, button, button);
         }
         if (Build.VERSION.SDK_INT >= 31) {
             if (!hubLayout) view.setColorStateList(R.id.launcher_rail, "setBackgroundTintList", ColorStateList.valueOf(Ui.SURFACE));
-            if (!hubLayout) view.setInt(R.id.launcher_refresh, "setColorFilter", Ui.TEXT);
-            for (int id : new int[]{R.id.launcher_edit, R.id.launcher_previous, R.id.launcher_next}) view.setInt(id, "setColorFilter", Ui.TEXT);
+            if (!hubLayout) { view.setInt(R.id.launcher_refresh, "setColorFilter", Ui.TEXT); view.setInt(R.id.launcher_edit, "setColorFilter", Ui.TEXT); }
+            for (int id : new int[]{R.id.launcher_previous, R.id.launcher_next}) view.setInt(id, "setColorFilter", Ui.TEXT);
         }
         return view;
     }
@@ -133,8 +132,6 @@ final class LauncherWidgetViews {
         if (hubLayout) {
             android.graphics.Rect search = AppLauncherStyle.searchBounds(hubGeometry.gridWidth(), density);
             geometry(view, R.id.launcher_search_field, search.left / density, 0, search.width() / density, search.height() / density);
-            view.setViewLayoutWidth(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewLayoutHeight(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
             view.setOnClickPendingIntent(R.id.launcher_search, action("surface", "search")); view.setOnClickPendingIntent(R.id.launcher_sort, action("surface", "sort"));
             view.setTextViewText(R.id.launcher_sort, AppLauncherModel.sortLabel(prefs.hubSort()));
             view.setTextViewText(R.id.launcher_refresh, recents.busy() ? "正在刷新…" : !recents.error().isEmpty() ? "刷新失败 · 重试" : !recents.known() ? "最近应用 · 刷新" : AppLauncherModel.recentStatus(pins.size(), RecentTasks.apps(recents.tasks(), AppDockLayout.packages(pins)).size()));
@@ -171,7 +168,8 @@ final class LauncherWidgetViews {
         view.setBoolean(R.id.launcher_previous, "setEnabled", false); view.setBoolean(R.id.launcher_next, "setEnabled", false);
         view.setFloat(R.id.launcher_previous, "setAlpha", .5f); view.setFloat(R.id.launcher_next, "setAlpha", .5f);
         view.setOnClickPendingIntent(R.id.launcher_grid_scroller, opened == null ? null : action("back", ""));
-        view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
+        if (!hubLayout) view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", ""));
+        view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_refresh, action("refresh", "")); view.setBoolean(R.id.launcher_refresh, "setEnabled", !recents.busy());
         view.setOnClickPendingIntent(R.id.launcher_previous, null); view.setOnClickPendingIntent(R.id.launcher_next, null);
         view.removeAllViews(R.id.launcher_dock_row);
