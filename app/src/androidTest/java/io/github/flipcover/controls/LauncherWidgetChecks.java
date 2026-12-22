@@ -797,7 +797,7 @@ final class LauncherWidgetChecks {
             });
             surfaceBroadcasts(bridge, ids[0], target);
             cardFrame("hub-180-card");
-            main(() -> { described(card, "全部应用（固定显示）").performClick(); bridge.action(ids[0], target, "apps", ""); filledBackground(); require(card.findViewById(R.id.launcher_body).getVisibility() == View.VISIBLE, "180-degree native body cannot collapse"); });
+            main(() -> { require(described(card, "全部应用（固定显示）") == null, "180-degree native card hides legacy Dock action"); bridge.action(ids[0], target, "apps", ""); filledBackground(); require(card.findViewById(R.id.launcher_body).getVisibility() == View.VISIBLE, "180-degree native body cannot collapse"); });
             folderReturn(prefs, bridge, ids[0], target, folder);
             nativeHostContinuity(context, prefs, ids[0], display.getDisplay());
             // Keep the fixture host on the primary display while rotating its target;
