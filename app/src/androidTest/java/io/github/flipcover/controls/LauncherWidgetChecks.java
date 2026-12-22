@@ -94,7 +94,18 @@ final class LauncherWidgetChecks {
             main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(45));
             until(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹") != null, "vertical scrolling reveals the folder beyond the first five rows");
             main(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹").performClick());
-            until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "folder opens from a scrolled collection item");
+            try {
+                until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "folder opens from a scrolled collection item");
+            } catch (AssertionError failure) {
+                View back = card.findViewById(R.id.launcher_back);
+                View title = card.findViewById(R.id.launcher_title);
+                throw new AssertionError("scrolled folder diagnostics: bridgeFolder=" + bridge.inputFolder(widget)
+                        + ", folderAction=" + bridge.lastFolderActionDiagnostic()
+                        + ", backVisibility=" + (back == null ? -1 : back.getVisibility())
+                        + ", title=" + (title instanceof TextView text ? text.getContentDescription() : "missing")
+                        + ", selectedDisplay=" + (Displays.selected(context, prefs) == null ? -1 : Displays.selected(context, prefs).getDisplayId())
+                        + ", launchEvents=" + CoverApp.launcher(context).diagnostics.report(), failure);
+            }
             main(() -> {
                 View back = card.findViewById(R.id.launcher_back), header = card.findViewById(R.id.launcher_header);
                 require(back.getWidth() == header.getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "whole return row remains the folder return target");
