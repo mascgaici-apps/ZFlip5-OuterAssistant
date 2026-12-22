@@ -563,7 +563,8 @@ final class LauncherWidgetChecks {
                                 + ", gridVisibility=" + (grid == null ? -1 : grid.getVisibility())
                                 + ", gridCount=" + (grid == null || grid.getAdapter() == null ? -1 : grid.getAdapter().getCount())
                                 + ", gridFirst=" + (grid == null ? -1 : grid.getFirstVisiblePosition())
-                                + ", gridLast=" + (grid == null ? -1 : grid.getLastVisiblePosition());
+                                + ", gridLast=" + (grid == null ? -1 : grid.getLastVisiblePosition())
+                                + ", launchEvents=" + CoverApp.launcher(context).diagnostics.report();
                     });
                     throw new AssertionError("native folder dispatch diagnostics: " + folderDispatchDiagnostics[0], failure);
                 }
