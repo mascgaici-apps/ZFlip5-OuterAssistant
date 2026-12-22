@@ -166,6 +166,14 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
             return;
         }
+        // A PendingIntent Activity can be the first callback after the selected cover
+        // display changes. Synchronize the bridge before mutating per-card state:
+        // refresh() otherwise notices the display switch later and reset() would erase
+        // the folder navigation that was just accepted.
+        if (displayId != target) {
+            reset();
+            displayId = target;
+        }
         lastActionDiagnostic = "accepted widget=" + id + ", display=" + target + ", operation=" + operation + ", item=" + item;
         if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
         State state = state(id);
