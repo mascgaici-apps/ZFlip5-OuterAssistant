@@ -556,6 +556,7 @@ final class LauncherWidgetChecks {
                         folderDispatchDiagnostics[0] = "bridgeFolder=" + bridge.inputFolder(ids[0])
                                 + ", secondCardFolder=" + bridge.inputFolder(ids[1])
                                 + ", action=" + bridge.lastActionDiagnostic()
+                                + ", folderAction=" + bridge.lastFolderActionDiagnostic()
                                 + ", renderFailure=" + bridge.lastRenderFailure()
                                 + ", backVisibility=" + (back == null ? -1 : back.getVisibility())
                                 + ", title=" + (title instanceof TextView text ? text.getText() : "missing")
