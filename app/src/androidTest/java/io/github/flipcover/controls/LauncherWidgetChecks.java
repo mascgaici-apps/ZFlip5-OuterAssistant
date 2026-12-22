@@ -224,7 +224,15 @@ final class LauncherWidgetChecks {
                     require(position >= 0 && grid.performItemClick(member, position, grid.getAdapter().getItemId(position)),
                             "folder member dispatches its native collection PendingIntent");
                 });
-                until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
+                try {
+                    until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
+                } catch (AssertionError failure) {
+                    String widgetReport = CoverApp.launcherWidgets(context).diagnostics.report();
+                    String launchReport = CoverApp.launcher(context).diagnostics.report();
+                    throw new AssertionError("folder member launch diagnostics: launchedDisplay=" + launchedDisplay.get()
+                            + ", target=" + target + ", bridgeFolder=" + CoverApp.launcherWidgets(context).inputFolder(widget)
+                            + ", widget=" + widgetReport + ", launch=" + launchReport, failure);
+                }
                 require(CoverApp.launcher(context).diagnostics.report().contains("dispatch folder via=activity"), "folder navigation is dispatched through the native Activity entry");
     require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
             } finally { test.removeMonitor(monitor); }
