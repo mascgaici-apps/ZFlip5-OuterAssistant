@@ -323,7 +323,7 @@ final class LauncherWidgetViews {
             if (icon == null) view.setImageViewResource(R.id.launcher_icon, R.drawable.ic_ms_apps);
             else view.setImageViewBitmap(R.id.launcher_icon, icon);
         }
-        if (!collection) view.setOnClickPendingIntent(R.id.launcher_cell, folder == null ? activity("launch", id) : action("folder", id)); return view;
+        if (!collection) view.setOnClickPendingIntent(R.id.launcher_cell, folder == null ? activity("launch", id) : activity("folder", id)); return view;
     }
     private boolean setPackageIcon(RemoteViews view, String id) {
         android.content.ComponentName component = ActionCatalog.component(id);
