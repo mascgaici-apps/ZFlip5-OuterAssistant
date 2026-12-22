@@ -70,8 +70,7 @@ final class LauncherWidgetViews {
             view.setViewPadding(R.id.launcher_edit, button, button, button, button);
         }
         if (Build.VERSION.SDK_INT >= 31) {
-            if (hubLayout) view.setInt(R.id.launcher_rail_surface, "setBackgroundColor", android.graphics.Color.TRANSPARENT);
-            else view.setColorStateList(R.id.launcher_rail, "setBackgroundTintList", ColorStateList.valueOf(Ui.SURFACE));
+            if (!hubLayout) view.setColorStateList(R.id.launcher_rail, "setBackgroundTintList", ColorStateList.valueOf(Ui.SURFACE));
             if (!hubLayout) view.setInt(R.id.launcher_refresh, "setColorFilter", Ui.TEXT);
             for (int id : new int[]{R.id.launcher_edit, R.id.launcher_previous, R.id.launcher_next}) view.setInt(id, "setColorFilter", Ui.TEXT);
         }
@@ -123,8 +122,6 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_summary, View.GONE);
         view.setViewVisibility(R.id.launcher_search_field, View.GONE);
         view.setViewVisibility(R.id.launcher_sort, View.GONE);
-        view.setViewVisibility(R.id.launcher_rail_panel, View.GONE);
-        view.setViewVisibility(R.id.launcher_rail_tools, View.GONE);
         view.setViewVisibility(R.id.launcher_back, opened == null ? View.GONE : View.VISIBLE);
         geometry(view, R.id.launcher_catalog, 0, 0, frame.width(), frame.height());
         // Keep the card's left and right safety margins symmetric. Previously the
@@ -136,12 +133,8 @@ final class LauncherWidgetViews {
         if (hubLayout) {
             android.graphics.Rect search = AppLauncherStyle.searchBounds(hubGeometry.gridWidth(), density);
             geometry(view, R.id.launcher_search_field, search.left / density, 0, search.width() / density, search.height() / density);
-            view.setViewLayoutHeight(R.id.launcher_rail_tools, 0, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewLayoutMargin(R.id.launcher_rail_tools, RemoteViews.MARGIN_TOP, AppLauncherStyle.RAIL_GAP, TypedValue.COMPLEX_UNIT_DIP);
             view.setViewLayoutWidth(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
             view.setViewLayoutHeight(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
-            int railPadding = 0;
-            view.setViewPadding(R.id.launcher_rail_surface, railPadding, railPadding, railPadding, railPadding);
             view.setOnClickPendingIntent(R.id.launcher_search, action("surface", "search")); view.setOnClickPendingIntent(R.id.launcher_sort, action("surface", "sort"));
             view.setTextViewText(R.id.launcher_sort, AppLauncherModel.sortLabel(prefs.hubSort()));
             view.setTextViewText(R.id.launcher_refresh, recents.busy() ? "正在刷新…" : !recents.error().isEmpty() ? "刷新失败 · 重试" : !recents.known() ? "最近应用 · 刷新" : AppLauncherModel.recentStatus(pins.size(), RecentTasks.apps(recents.tasks(), AppDockLayout.packages(pins)).size()));
