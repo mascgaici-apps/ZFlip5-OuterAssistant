@@ -65,6 +65,12 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private int displayId = -1;
     private android.widget.Toast editToast;
     private final Runnable update = this::refresh;
+    // Samsung may briefly report no widget IDs while rebinding a RemoteViews collection.
+    // Preserve per-card navigation state until an empty snapshot survives a grace period.
+    private final Runnable emptyCardsCheck = () -> {
+        if (cards().length == 0) { stop(); reset("refresh_cards_still_empty"); }
+        else refresh();
+    };
     private final AppCatalogCache.Listener apps = new AppCatalogCache.Listener() {
         public void catalogChanged() { requestedIcons.clear(); visibleIcons.clear(); schedule(); }
         public void iconsChanged(Set<String> ids) { if (!java.util.Collections.disjoint(ids, shownIcons) || !requestedIcons.containsAll(shownIcons)) schedule(); }
@@ -120,7 +126,14 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     }
     private void stop() { launchGeneration++; cancelToast(); main.removeCallbacks(update); if (listening) { listening = false; catalog.unobserve(apps); } shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); }
     void refresh() {
-        main.removeCallbacks(update); int[] cards = cards(); observe(cards.length > 0);
+        main.removeCallbacks(update); int[] cards = cards();
+        if (cards.length == 0) {
+            // onDeleted() remains authoritative for immediate per-card removal.
+            if (states.isEmpty()) { stop(); reset("refresh_unavailable_or_screen_off"); }
+            else { main.removeCallbacks(emptyCardsCheck); main.postDelayed(emptyCardsCheck, 400); }
+            return;
+        }
+        main.removeCallbacks(emptyCardsCheck); observe(true);
         Set<Integer> retained = new HashSet<>(); for (int id : cards) retained.add(id); states.keySet().retainAll(retained);
         if (visibleCards.retainAll(retained)) notifyVisibility();
         if (cards.length == 0) { stop(); reset("refresh_unavailable_or_screen_off"); return; }
