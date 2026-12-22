@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Native-card lifecycle; the shared workspace page belongs to Prefs, folders remain ephemeral. */
 final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
@@ -51,22 +52,39 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private String recentError = "";
     private int recentGeneration, pendingWidget = -1;
     private volatile String lastRenderFailure = "";
+    private volatile String lastActionDiagnostic = "";
+    private volatile String lastFolderActionDiagnostic = "not_dispatched";
+    private volatile String lastResetDiagnostic = "not_reset";
+    String lastActionDiagnostic() { return lastActionDiagnostic; }
+    String lastFolderActionDiagnostic() { return lastFolderActionDiagnostic; }
+    String lastResetDiagnostic() { return lastResetDiagnostic; }
+    private volatile String lastFolderRenderDiagnostic = "not_rendered";
+    String lastFolderRenderDiagnostic() { return lastFolderRenderDiagnostic; }
     String lastRenderFailure() { return lastRenderFailure; }
     private boolean observing, listening;
     private int displayId = -1;
     private android.widget.Toast editToast;
     private final Runnable update = this::refresh;
+    // Samsung may briefly report no widget IDs while rebinding a RemoteViews collection.
+    // Preserve per-card navigation state until an empty snapshot survives a grace period.
+    private final Runnable emptyCardsCheck = () -> {
+        if (cards().length == 0) { stop(); reset("refresh_cards_still_empty"); }
+        else refresh();
+    };
     private final AppCatalogCache.Listener apps = new AppCatalogCache.Listener() {
         public void catalogChanged() { requestedIcons.clear(); visibleIcons.clear(); schedule(); }
         public void iconsChanged(Set<String> ids) { if (!java.util.Collections.disjoint(ids, shownIcons) || !requestedIcons.containsAll(shownIcons)) schedule(); }
     };
+    private final AtomicLong workspaceRevision = new AtomicLong();
+    private long notifiedWorkspaceRevision;
     private final SharedPreferences.OnSharedPreferenceChangeListener preferences = (data, key) -> {
+        if ("hub_workspace".equals(key)) workspaceRevision.incrementAndGet();
         if (key == null || key.startsWith("hub_") || key.equals("display") || key.equals("favorites") || key.equals("hand_side")) { requestedIcons.clear(); schedule(); }
     };
     private final Runnable connection = this::connectionChanged;
     private void connectionChanged() { if (!CoverApp.bridge(context).connected()) recentFailure("Shizuku 连接中断"); }
     private final BroadcastReceiver screen = new BroadcastReceiver() {
-        public void onReceive(Context c, Intent intent) { if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) { stop(); reset(); } else schedule(); }
+        public void onReceive(Context c, Intent intent) { if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) { stop(); reset("unspecified"); } else schedule(); }
     };
     LauncherWidgetBridge(Context context) { this.context = context.getApplicationContext(); prefs = new Prefs(context); catalog = CoverApp.catalog(context); manager = AppWidgetManager.getInstance(context); }
     private State state(int id) { return states.computeIfAbsent(id, ignored -> { State value = new State(); value.page = value.pendingPage = prefs.launcherPage(); return value; }); }
@@ -76,7 +94,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     void recent(List<RecentTasks.Task> value, boolean open, boolean clear) { tasks = List.copyOf(value); recentKnown = true; canOpen = open; canClear = clear; recentError = ""; schedule(); }
     void recentFailure(String reason) { recentKnown = false; recentError = reason == null ? "最近任务不可用" : reason; schedule(); }
     void trim() { recentGeneration++; pendingWidget = -1; tasks = List.of(); recentKnown = false; recentBusy = false; recentError = ""; shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
-    private void reset() { cancelToast(); states.clear(); trim(); displayId = -1; visibleCards.clear(); notifyVisibility(); }
+    private void reset(String reason) { Display selected = Displays.selected(context, prefs); lastResetDiagnostic = reason + " display=" + displayId + ", selected=" + (selected == null ? -1 : selected.getDisplayId()) + ", cards=" + states.keySet(); cancelToast(); states.clear(); trim(); displayId = -1; visibleCards.clear(); notifyVisibility(); }
     boolean visible(int target) { return target != Display.DEFAULT_DISPLAY && target == displayId && !visibleCards.isEmpty(); }
     private void notifyVisibility() { inputEpoch++; if (inputViewsId != inputCard()) { inputViews = null; inputViewsId = -1; } if (CoverService.instance != null) CoverService.instance.launcherVisibilityChanged(); }
     void optionsChanged(int id, android.os.Bundle options) {
@@ -108,25 +126,36 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     }
     private void stop() { launchGeneration++; cancelToast(); main.removeCallbacks(update); if (listening) { listening = false; catalog.unobserve(apps); } shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); }
     void refresh() {
-        main.removeCallbacks(update); int[] cards = cards(); observe(cards.length > 0);
+        main.removeCallbacks(update); int[] cards = cards();
+        if (cards.length == 0) {
+            // onDeleted() remains authoritative for immediate per-card removal.
+            if (states.isEmpty()) { stop(); reset("refresh_unavailable_or_screen_off"); }
+            else { main.removeCallbacks(emptyCardsCheck); main.postDelayed(emptyCardsCheck, 400); }
+            return;
+        }
+        main.removeCallbacks(emptyCardsCheck); observe(true);
         Set<Integer> retained = new HashSet<>(); for (int id : cards) retained.add(id); states.keySet().retainAll(retained);
         if (visibleCards.retainAll(retained)) notifyVisibility();
-        if (cards.length == 0) { stop(); reset(); return; }
+        if (cards.length == 0) { stop(); reset("refresh_unavailable_or_screen_off"); return; }
         Display selected = Displays.selected(context, prefs);
         if (selected == null) {
-            stop(); reset(); for (int id : cards) manager.updateAppWidget(id, LauncherWidgetViews.message(context, "请先选择目标外屏")); return;
+            stop(); reset("refresh_no_selected_display"); for (int id : cards) manager.updateAppWidget(id, LauncherWidgetViews.message(context, "请先选择目标外屏")); return;
         }
-        if (displayId != selected.getDisplayId()) { reset(); displayId = selected.getDisplayId(); }
-        if (selected.getState() != Display.STATE_ON) { stop(); reset(); return; }
+        if (displayId != selected.getDisplayId()) { reset("refresh_display_changed"); displayId = selected.getDisplayId(); }
+        if (selected.getState() != Display.STATE_ON) { stop(); reset("unspecified"); return; }
         if (!listening) { listening = true; catalog.observe(apps); }
         if (CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(selected)) return;
         shownIcons.clear();
+        long renderedWorkspaceRevision = workspaceRevision.get();
+        boolean workspaceChanged = renderedWorkspaceRevision != notifiedWorkspaceRevision;
+        boolean allCardsRendered = true;
         for (int id : cards) {
             State state = state(id);
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
-            try { android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); manager.updateAppWidget(id, rendered); lastRenderFailure = ""; if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
-            catch (RuntimeException error) { lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()); android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error); manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸")); }
+            try { String beforeRenderFolder = state.folder; android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); if (beforeRenderFolder != null) lastFolderRenderDiagnostic = "widget=" + id + ", before=" + beforeRenderFolder + ", after=" + state.folder + ", display=" + selected.getDisplayId(); manager.updateAppWidget(id, rendered); if (workspaceChanged) manager.notifyAppWidgetViewDataChanged(id, R.id.launcher_grid); lastRenderFailure = ""; if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
+            catch (RuntimeException error) { allCardsRendered = false; lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()); android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error); manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸")); }
         }
+        if (workspaceChanged && allCardsRendered) notifiedWorkspaceRevision = renderedWorkspaceRevision;
         visibleIcons.keySet().retainAll(shownIcons);
         requestedIcons.retainAll(shownIcons);
     }
@@ -134,13 +163,36 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     void remove(int id) { cancelToast(); states.remove(id); if (visibleCards.remove(id)) notifyVisibility(); if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; } schedule(); }
     boolean inputBack(int id, int target) { State current = states.get(id); if (current == null || current.folder == null) return false; action(id, target, "back", null); return true; }
     void action(int id, int target, String operation, String item) {
-        if (!owns(id) || operation == null) return;
+        boolean ownedAtEntry = owns(id);
+        if (!ownedAtEntry || operation == null) {
+            lastActionDiagnostic = "rejected entry owned=" + ownedAtEntry + ", widget=" + id + ", target=" + target + ", operation=" + operation + ", item=" + item;
+            if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
+            return;
+        }
         if (operation.equals("launch") || operation.equals("side") && item != null && item.startsWith("app:")) {
             if (operation.equals("side") && !prefs.actions("favorites").contains(item)) return;
             launch(id, item); return;
         }
         Display selected = Displays.selected(context, prefs);
-        if (!owns(id) || selected == null || selected.getDisplayId() != target || selected.getState() != Display.STATE_ON || operation == null) return;
+        boolean stillOwned = owns(id);
+        if (!stillOwned || selected == null || selected.getDisplayId() != target || selected.getState() != Display.STATE_ON || operation == null) {
+            lastActionDiagnostic = "rejected target owned=" + stillOwned + ", widget=" + id + ", requestedDisplay=" + target
+                    + ", selectedDisplay=" + (selected == null ? -1 : selected.getDisplayId())
+                    + ", selectedState=" + (selected == null ? -1 : selected.getState())
+                    + ", operation=" + operation + ", item=" + item;
+            if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
+            return;
+        }
+        // A PendingIntent Activity can be the first callback after the selected cover
+        // display changes. Synchronize the bridge before mutating per-card state:
+        // refresh() otherwise notices the display switch later and reset() would erase
+        // the folder navigation that was just accepted.
+        if (displayId != target) {
+            reset("action_display_changed");
+            displayId = target;
+        }
+        lastActionDiagnostic = "accepted widget=" + id + ", display=" + target + ", operation=" + operation + ", item=" + item;
+        if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
         State state = state(id);
         switch (operation) {
             case "surface" -> {
@@ -174,7 +226,11 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             }
             case "next" -> state.page = Math.min(state.pages - 1, state.page + 1);
             case "previous" -> state.page = Math.max(0, state.page - 1);
-            case "folder" -> { if (prefs.workspace().folder(item) == null) return; state.openFolder(item); }
+            case "folder" -> {
+                if (prefs.workspace().folder(item) == null) { lastFolderActionDiagnostic = "rejected folder_missing widget=" + id + ", item=" + item; return; }
+                state.openFolder(item);
+                lastFolderActionDiagnostic = "opened widget=" + id + ", item=" + item + ", display=" + target;
+            }
             case "back" -> state.closeFolder();
             default -> { return; }
         }
@@ -233,6 +289,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         });
     }
     @Override public void onDisplayAdded(int id) { schedule(); }
-    @Override public void onDisplayRemoved(int id) { if (id == displayId) { stop(); reset(); } schedule(); }
+    @Override public void onDisplayRemoved(int id) { if (id == displayId) { stop(); reset("display_removed"); } schedule(); }
     @Override public void onDisplayChanged(int id) { if (id == displayId || displayId < 0) schedule(); }
 }
