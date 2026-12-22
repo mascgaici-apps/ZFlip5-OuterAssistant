@@ -227,7 +227,9 @@ final class LauncherWidgetChecks {
                 try {
                     until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
                 } catch (AssertionError failure) {
-                    String widgetReport = CoverApp.launcherWidgets(context).diagnostics.report();
+                    LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
+                    String widgetReport = "lastAction=" + bridge.lastActionDiagnostic()
+                            + ", folderAction=" + bridge.lastFolderActionDiagnostic(); 
                     String launchReport = CoverApp.launcher(context).diagnostics.report();
                     throw new AssertionError("folder member launch diagnostics: launchedDisplay=" + launchedDisplay.get()
                             + ", target=" + target + ", bridgeFolder=" + CoverApp.launcherWidgets(context).inputFolder(widget)
