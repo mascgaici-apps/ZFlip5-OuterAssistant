@@ -103,8 +103,8 @@ final class LauncherWidgetChecks {
                         + ", folderAction=" + bridge.lastFolderActionDiagnostic()
                         + ", backVisibility=" + (back == null ? -1 : back.getVisibility())
                         + ", title=" + (title instanceof TextView text ? text.getContentDescription() : "missing")
-                        + ", selectedDisplay=" + (Displays.selected(context, prefs) == null ? -1 : Displays.selected(context, prefs).getDisplayId())
-                        + ", launchEvents=" + CoverApp.launcher(context).diagnostics.report(), failure);
+                        + ", selectedDisplay=" + (Displays.selected(activity, prefs) == null ? -1 : Displays.selected(context, prefs).getDisplayId())
+                        + ", launchEvents=" + CoverApp.launcher(activity).diagnostics.report(), failure);
             }
             main(() -> {
                 View back = card.findViewById(R.id.launcher_back), header = card.findViewById(R.id.launcher_header);
