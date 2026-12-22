@@ -64,16 +64,14 @@ final class LauncherWidgetViews {
             view.setTextViewTextSize(R.id.launcher_refresh, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.HUB_RECENT_TEXT);
             view.setViewLayoutWidth(R.id.launcher_sort, AppLauncherStyle.HUB_SORT_WIDTH, TypedValue.COMPLEX_UNIT_DIP);
             view.setViewLayoutWidth(R.id.launcher_back, -1, TypedValue.COMPLEX_UNIT_PX);
-            int field = Ui.dp(context, AppLauncherStyle.HUB_FIELD_PADDING), button = Ui.dp(context, AppLauncherStyle.HUB_BUTTON_PADDING), sort = Ui.dp(context, AppLauncherStyle.HUB_SORT_PADDING);
+            int field = Ui.dp(context, AppLauncherStyle.HUB_FIELD_PADDING), sort = Ui.dp(context, AppLauncherStyle.HUB_SORT_PADDING);
             view.setViewPadding(R.id.launcher_search, Ui.dp(context, AppLauncherStyle.HUB_SEARCH_PADDING), field, field, field);
             view.setViewPadding(R.id.launcher_sort, sort, field, sort, field);
-            view.setViewPadding(R.id.launcher_edit, button, button, button, button);
         }
         if (Build.VERSION.SDK_INT >= 31) {
-            if (hubLayout) view.setInt(R.id.launcher_rail_surface, "setBackgroundColor", android.graphics.Color.TRANSPARENT);
-            else view.setColorStateList(R.id.launcher_rail, "setBackgroundTintList", ColorStateList.valueOf(Ui.SURFACE));
-            if (!hubLayout) view.setInt(R.id.launcher_refresh, "setColorFilter", Ui.TEXT);
-            for (int id : new int[]{R.id.launcher_edit, R.id.launcher_previous, R.id.launcher_next}) view.setInt(id, "setColorFilter", Ui.TEXT);
+            if (!hubLayout) view.setColorStateList(R.id.launcher_rail, "setBackgroundTintList", ColorStateList.valueOf(Ui.SURFACE));
+            if (!hubLayout) { view.setInt(R.id.launcher_refresh, "setColorFilter", Ui.TEXT); view.setInt(R.id.launcher_edit, "setColorFilter", Ui.TEXT); }
+            for (int id : new int[]{R.id.launcher_previous, R.id.launcher_next}) view.setInt(id, "setColorFilter", Ui.TEXT);
         }
         return view;
     }
@@ -123,8 +121,6 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_summary, View.GONE);
         view.setViewVisibility(R.id.launcher_search_field, View.GONE);
         view.setViewVisibility(R.id.launcher_sort, View.GONE);
-        view.setViewVisibility(R.id.launcher_rail_panel, View.GONE);
-        view.setViewVisibility(R.id.launcher_rail_tools, View.GONE);
         view.setViewVisibility(R.id.launcher_back, opened == null ? View.GONE : View.VISIBLE);
         geometry(view, R.id.launcher_catalog, 0, 0, frame.width(), frame.height());
         // Keep the card's left and right safety margins symmetric. Previously the
@@ -136,12 +132,6 @@ final class LauncherWidgetViews {
         if (hubLayout) {
             android.graphics.Rect search = AppLauncherStyle.searchBounds(hubGeometry.gridWidth(), density);
             geometry(view, R.id.launcher_search_field, search.left / density, 0, search.width() / density, search.height() / density);
-            view.setViewLayoutHeight(R.id.launcher_rail_tools, 0, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewLayoutMargin(R.id.launcher_rail_tools, RemoteViews.MARGIN_TOP, AppLauncherStyle.RAIL_GAP, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewLayoutWidth(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
-            view.setViewLayoutHeight(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
-            int railPadding = 0;
-            view.setViewPadding(R.id.launcher_rail_surface, railPadding, railPadding, railPadding, railPadding);
             view.setOnClickPendingIntent(R.id.launcher_search, action("surface", "search")); view.setOnClickPendingIntent(R.id.launcher_sort, action("surface", "sort"));
             view.setTextViewText(R.id.launcher_sort, AppLauncherModel.sortLabel(prefs.hubSort()));
             view.setTextViewText(R.id.launcher_refresh, recents.busy() ? "正在刷新…" : !recents.error().isEmpty() ? "刷新失败 · 重试" : !recents.known() ? "最近应用 · 刷新" : AppLauncherModel.recentStatus(pins.size(), RecentTasks.apps(recents.tasks(), AppDockLayout.packages(pins)).size()));
@@ -178,7 +168,8 @@ final class LauncherWidgetViews {
         view.setBoolean(R.id.launcher_previous, "setEnabled", false); view.setBoolean(R.id.launcher_next, "setEnabled", false);
         view.setFloat(R.id.launcher_previous, "setAlpha", .5f); view.setFloat(R.id.launcher_next, "setAlpha", .5f);
         view.setOnClickPendingIntent(R.id.launcher_grid_scroller, opened == null ? null : action("back", ""));
-        view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", "")); view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
+        if (!hubLayout) view.setOnClickPendingIntent(R.id.launcher_edit, action("edit", ""));
+        view.setOnClickPendingIntent(R.id.launcher_back, action("back", ""));
         view.setOnClickPendingIntent(R.id.launcher_refresh, action("refresh", "")); view.setBoolean(R.id.launcher_refresh, "setEnabled", !recents.busy());
         view.setOnClickPendingIntent(R.id.launcher_previous, null); view.setOnClickPendingIntent(R.id.launcher_next, null);
         view.removeAllViews(R.id.launcher_dock_row);
@@ -201,9 +192,20 @@ final class LauncherWidgetViews {
             item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
             item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
             item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
-            gridItems.addItem(AppLauncherModel.itemId(id), item);
+            // A folder keeps its logical workspace ID when renamed, but its rendered
+            // RemoteViews content changes. Include the folder payload in the collection
+            // item ID so hosts that cache stable-ID rows cannot keep the previous label.
+            String collectionKey = folder == null ? id : id + (char) 0 + folder.name() + (char) 0 + folder.color() + (char) 0 + String.join((char) 0 + "", folder.members());
+            gridItems.addItem(AppLauncherModel.itemId(collectionKey), item);
         }
-        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(intent("launch", null)));
+        // The collection template must not pre-populate operation/item: Android Intent.fillIn
+        // preserves existing extras, which otherwise turns every folder tap into an app launch.
+        Intent collection = new Intent().setData(new Uri.Builder().scheme("flipcover").authority("launcher-widget")
+                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId()))
+                .appendPath("collection").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+                .putExtra("display", display.getDisplayId());
+        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(collection));
         view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
@@ -321,7 +323,7 @@ final class LauncherWidgetViews {
             if (icon == null) view.setImageViewResource(R.id.launcher_icon, R.drawable.ic_ms_apps);
             else view.setImageViewBitmap(R.id.launcher_icon, icon);
         }
-        if (!collection) view.setOnClickPendingIntent(R.id.launcher_cell, folder == null ? activity("launch", id) : action("folder", id)); return view;
+        if (!collection) view.setOnClickPendingIntent(R.id.launcher_cell, folder == null ? activity("launch", id) : activity("folder", id)); return view;
     }
     private boolean setPackageIcon(RemoteViews view, String id) {
         android.content.ComponentName component = ActionCatalog.component(id);
