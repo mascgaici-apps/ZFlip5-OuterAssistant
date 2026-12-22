@@ -54,8 +54,10 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private volatile String lastRenderFailure = "";
     private volatile String lastActionDiagnostic = "";
     private volatile String lastFolderActionDiagnostic = "not_dispatched";
+    private volatile String lastResetDiagnostic = "not_reset";
     String lastActionDiagnostic() { return lastActionDiagnostic; }
     String lastFolderActionDiagnostic() { return lastFolderActionDiagnostic; }
+    String lastResetDiagnostic() { return lastResetDiagnostic; }
     String lastRenderFailure() { return lastRenderFailure; }
     private boolean observing, listening;
     private int displayId = -1;
@@ -74,7 +76,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private final Runnable connection = this::connectionChanged;
     private void connectionChanged() { if (!CoverApp.bridge(context).connected()) recentFailure("Shizuku 连接中断"); }
     private final BroadcastReceiver screen = new BroadcastReceiver() {
-        public void onReceive(Context c, Intent intent) { if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) { stop(); reset(); } else schedule(); }
+        public void onReceive(Context c, Intent intent) { if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) { stop(); reset("unspecified"); } else schedule(); }
     };
     LauncherWidgetBridge(Context context) { this.context = context.getApplicationContext(); prefs = new Prefs(context); catalog = CoverApp.catalog(context); manager = AppWidgetManager.getInstance(context); }
     private State state(int id) { return states.computeIfAbsent(id, ignored -> { State value = new State(); value.page = value.pendingPage = prefs.launcherPage(); return value; }); }
@@ -84,7 +86,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     void recent(List<RecentTasks.Task> value, boolean open, boolean clear) { tasks = List.copyOf(value); recentKnown = true; canOpen = open; canClear = clear; recentError = ""; schedule(); }
     void recentFailure(String reason) { recentKnown = false; recentError = reason == null ? "最近任务不可用" : reason; schedule(); }
     void trim() { recentGeneration++; pendingWidget = -1; tasks = List.of(); recentKnown = false; recentBusy = false; recentError = ""; shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
-    private void reset() { cancelToast(); states.clear(); trim(); displayId = -1; visibleCards.clear(); notifyVisibility(); }
+    private void reset(String reason) { Display selected = Displays.selected(context, prefs); lastResetDiagnostic = reason + " display=" + displayId + ", selected=" + (selected == null ? -1 : selected.getDisplayId()) + ", cards=" + states.keySet(); cancelToast(); states.clear(); trim(); displayId = -1; visibleCards.clear(); notifyVisibility(); }
     boolean visible(int target) { return target != Display.DEFAULT_DISPLAY && target == displayId && !visibleCards.isEmpty(); }
     private void notifyVisibility() { inputEpoch++; if (inputViewsId != inputCard()) { inputViews = null; inputViewsId = -1; } if (CoverService.instance != null) CoverService.instance.launcherVisibilityChanged(); }
     void optionsChanged(int id, android.os.Bundle options) {
@@ -119,13 +121,13 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         main.removeCallbacks(update); int[] cards = cards(); observe(cards.length > 0);
         Set<Integer> retained = new HashSet<>(); for (int id : cards) retained.add(id); states.keySet().retainAll(retained);
         if (visibleCards.retainAll(retained)) notifyVisibility();
-        if (cards.length == 0) { stop(); reset(); return; }
+        if (cards.length == 0) { stop(); reset("refresh_unavailable_or_screen_off"); return; }
         Display selected = Displays.selected(context, prefs);
         if (selected == null) {
-            stop(); reset(); for (int id : cards) manager.updateAppWidget(id, LauncherWidgetViews.message(context, "请先选择目标外屏")); return;
+            stop(); reset("refresh_no_selected_display"); for (int id : cards) manager.updateAppWidget(id, LauncherWidgetViews.message(context, "请先选择目标外屏")); return;
         }
-        if (displayId != selected.getDisplayId()) { reset(); displayId = selected.getDisplayId(); }
-        if (selected.getState() != Display.STATE_ON) { stop(); reset(); return; }
+        if (displayId != selected.getDisplayId()) { reset("refresh_display_changed"); displayId = selected.getDisplayId(); }
+        if (selected.getState() != Display.STATE_ON) { stop(); reset("unspecified"); return; }
         if (!listening) { listening = true; catalog.observe(apps); }
         if (CoverService.instance != null && CoverService.instance.deferNativeCardUpdate(selected)) return;
         shownIcons.clear();
@@ -171,7 +173,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         // refresh() otherwise notices the display switch later and reset() would erase
         // the folder navigation that was just accepted.
         if (displayId != target) {
-            reset();
+            reset("action_display_changed");
             displayId = target;
         }
         lastActionDiagnostic = "accepted widget=" + id + ", display=" + target + ", operation=" + operation + ", item=" + item;
@@ -272,6 +274,6 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         });
     }
     @Override public void onDisplayAdded(int id) { schedule(); }
-    @Override public void onDisplayRemoved(int id) { if (id == displayId) { stop(); reset(); } schedule(); }
+    @Override public void onDisplayRemoved(int id) { if (id == displayId) { stop(); reset("display_removed"); } schedule(); }
     @Override public void onDisplayChanged(int id) { if (id == displayId || displayId < 0) schedule(); }
 }
