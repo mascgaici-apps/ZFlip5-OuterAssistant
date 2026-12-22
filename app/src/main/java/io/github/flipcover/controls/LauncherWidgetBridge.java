@@ -52,6 +52,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private String recentError = "";
     private int recentGeneration, pendingWidget = -1;
     private volatile String lastRenderFailure = "";
+    private volatile String lastActionDiagnostic = "";
+    String lastActionDiagnostic() { return lastActionDiagnostic; }
     String lastRenderFailure() { return lastRenderFailure; }
     private boolean observing, listening;
     private int displayId = -1;
@@ -142,13 +144,25 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     void remove(int id) { cancelToast(); states.remove(id); if (visibleCards.remove(id)) notifyVisibility(); if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; } schedule(); }
     boolean inputBack(int id, int target) { State current = states.get(id); if (current == null || current.folder == null) return false; action(id, target, "back", null); return true; }
     void action(int id, int target, String operation, String item) {
-        if (!owns(id) || operation == null) return;
+        boolean ownedAtEntry = owns(id);
+        if (!ownedAtEntry || operation == null) {
+            lastActionDiagnostic = "rejected entry owned=" + ownedAtEntry + ", widget=" + id + ", target=" + target + ", operation=" + operation + ", item=" + item;
+            return;
+        }
         if (operation.equals("launch") || operation.equals("side") && item != null && item.startsWith("app:")) {
             if (operation.equals("side") && !prefs.actions("favorites").contains(item)) return;
             launch(id, item); return;
         }
         Display selected = Displays.selected(context, prefs);
-        if (!owns(id) || selected == null || selected.getDisplayId() != target || selected.getState() != Display.STATE_ON || operation == null) return;
+        boolean stillOwned = owns(id);
+        if (!stillOwned || selected == null || selected.getDisplayId() != target || selected.getState() != Display.STATE_ON || operation == null) {
+            lastActionDiagnostic = "rejected target owned=" + stillOwned + ", widget=" + id + ", requestedDisplay=" + target
+                    + ", selectedDisplay=" + (selected == null ? -1 : selected.getDisplayId())
+                    + ", selectedState=" + (selected == null ? -1 : selected.getState())
+                    + ", operation=" + operation + ", item=" + item;
+            return;
+        }
+        lastActionDiagnostic = "accepted widget=" + id + ", display=" + target + ", operation=" + operation + ", item=" + item;
         State state = state(id);
         switch (operation) {
             case "surface" -> {
