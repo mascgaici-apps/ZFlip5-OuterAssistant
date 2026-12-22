@@ -544,8 +544,27 @@ final class LauncherWidgetChecks {
                         "native folder PendingIntent preserves folder operation and stable item id: operation="
                                 + folderActivity.getIntent().getStringExtra("operation")
                                 + ", item=" + folderActivity.getIntent().getStringExtra("item"));
-                until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
-                        "native folder Activity dispatch opens the in-card folder and exposes its return row");
+                String[] folderDispatchDiagnostics = {""};
+                try {
+                    until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
+                            "native folder Activity dispatch opens the in-card folder and exposes its return row");
+                } catch (AssertionError failure) {
+                    main(() -> {
+                        View back = card.findViewById(R.id.launcher_back);
+                        View title = card.findViewById(R.id.launcher_title);
+                        android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                        folderDispatchDiagnostics[0] = "bridgeFolder=" + bridge.inputFolder(ids[0])
+                                + ", secondCardFolder=" + bridge.inputFolder(ids[1])
+                                + ", renderFailure=" + bridge.lastRenderFailure()
+                                + ", backVisibility=" + (back == null ? -1 : back.getVisibility())
+                                + ", title=" + (title instanceof TextView text ? text.getText() : "missing")
+                                + ", gridVisibility=" + (grid == null ? -1 : grid.getVisibility())
+                                + ", gridCount=" + (grid == null || grid.getAdapter() == null ? -1 : grid.getAdapter().getCount())
+                                + ", gridFirst=" + (grid == null ? -1 : grid.getFirstVisiblePosition())
+                                + ", gridLast=" + (grid == null ? -1 : grid.getLastVisiblePosition());
+                    });
+                    throw new AssertionError("native folder dispatch diagnostics: " + folderDispatchDiagnostics[0], failure);
+                }
             } finally { test.removeMonitor(folderMonitor); }
             until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null,
                     "opened folder renders the shared app alias: title="
