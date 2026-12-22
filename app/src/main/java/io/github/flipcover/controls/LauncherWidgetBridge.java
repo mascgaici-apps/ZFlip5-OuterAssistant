@@ -58,6 +58,8 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     String lastActionDiagnostic() { return lastActionDiagnostic; }
     String lastFolderActionDiagnostic() { return lastFolderActionDiagnostic; }
     String lastResetDiagnostic() { return lastResetDiagnostic; }
+    private volatile String lastFolderRenderDiagnostic = "not_rendered";
+    String lastFolderRenderDiagnostic() { return lastFolderRenderDiagnostic; }
     String lastRenderFailure() { return lastRenderFailure; }
     private boolean observing, listening;
     private int displayId = -1;
@@ -137,7 +139,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         for (int id : cards) {
             State state = state(id);
             if (state.folder == null && state.pendingPage >= 0 && catalog.ready() && !catalog.failed()) { state.page = state.pendingPage; state.pendingPage = -1; }
-            try { android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); manager.updateAppWidget(id, rendered); if (workspaceChanged) manager.notifyAppWidgetViewDataChanged(id, R.id.launcher_grid); lastRenderFailure = ""; if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
+            try { String beforeRenderFolder = state.folder; android.widget.RemoteViews rendered = new LauncherWidgetViews(context, prefs, selected, id, state, new Recents(tasks, recentKnown, recentBusy, canOpen, canClear, recentError), shownIcons, requestedIcons, visibleIcons).render(); if (beforeRenderFolder != null) lastFolderRenderDiagnostic = "widget=" + id + ", before=" + beforeRenderFolder + ", after=" + state.folder + ", display=" + selected.getDisplayId(); manager.updateAppWidget(id, rendered); if (workspaceChanged) manager.notifyAppWidgetViewDataChanged(id, R.id.launcher_grid); lastRenderFailure = ""; if (id == inputCard()) { inputViews = rendered; inputViewsId = id; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); } }
             catch (RuntimeException error) { allCardsRendered = false; lastRenderFailure = error.getClass().getSimpleName() + ": " + String.valueOf(error.getMessage()); android.util.Log.e("LauncherWidget", "Unable to render card: " + lastRenderFailure, error); manager.updateAppWidget(id, LauncherWidgetViews.message(context, "卡片暂不可用，请重新打开或调整尺寸")); }
         }
         if (workspaceChanged && allCardsRendered) notifiedWorkspaceRevision = renderedWorkspaceRevision;
