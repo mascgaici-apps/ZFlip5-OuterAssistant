@@ -41,61 +41,29 @@ final class LauncherWidgetChecks {
         android.graphics.drawable.Drawable drawable = view == null ? null : view.getBackground();
         return drawable == null || drawable instanceof android.graphics.drawable.ColorDrawable color && color.getColor() == android.graphics.Color.TRANSPARENT;
     }
+    private void noNativeSidebar() {
+        for (String name : new String[]{"launcher_rail_panel", "launcher_rail_tools", "launcher_rail_surface", "launcher_edit"}) {
+            int id = activity.getResources().getIdentifier(name, "id", activity.getPackageName());
+            require(id == 0 || card.findViewById(id) == null, "native widget layout contains no legacy sidebar control: " + name);
+        }
+    }
     private void filledBackground() {
         View background = card.findViewById(R.id.launcher_background), panel = card.findViewById(R.id.launcher_panel);
         require(background.getLeft() == 0 && background.getTop() == 0 && background.getWidth() == card.getWidth() && background.getHeight() == card.getHeight(), "transparent root fills the native host independently of content insets");
         require(panel.getBackground() == null, "safe content has no second inset rounded background");
         require(transparent(background), "native card root background is fully transparent");
         require(transparent(card.findViewById(R.id.launcher_catalog)), "application catalog does not paint a solid card panel");
-        require(transparent(card.findViewById(R.id.launcher_rail_surface)), "sidebar surface does not paint a solid card panel");
+        noNativeSidebar();
     }
     private void sharedHubLayout(Prefs prefs) {
         sharedHubLayout(prefs, 0);
     }
     private void sharedHubLayout(Prefs prefs, int topSpace) {
         ViewGroup panel = card.findViewById(R.id.launcher_panel);
-        AppHubView floating = new AppHubView(activity, prefs, new AppHubView.Listener() {
-            public void action(String id) { } public void editFavorites() { } public void editPinned() { } public void expand(boolean value) { } public void close() { }
-        });
-        try {
-            floating.centeringSpace(topSpace);
-            floating.measure(View.MeasureSpec.makeMeasureSpec(panel.getWidth(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(panel.getHeight(), View.MeasureSpec.EXACTLY)); floating.layout(0, 0, panel.getWidth(), panel.getHeight());
-            ViewGroup tools = floating.findViewWithTag("hub-tools"), nativeTools = panel.findViewById(R.id.launcher_rail_tools);
-            require(tools.getChildCount() == 1 && nativeTools.getChildCount() == 1, "both sidebar footers contain only the edit button");
-            require(floating.findViewWithTag("hub-close") == null && floating.findViewWithTag("hub-tasks") == null && described(card, "关闭应用中心") == null, "upper-right launcher actions are absent in both hosts");
-            View rail = floating.findViewWithTag("hub-sidebar"), nativeRail = panel.findViewById(R.id.launcher_rail_panel);
-            android.graphics.Rect railBounds = new android.graphics.Rect(0, 0, rail.getWidth(), rail.getHeight()), nativeRailBounds = new android.graphics.Rect(0, 0, nativeRail.getWidth(), nativeRail.getHeight()); floating.offsetDescendantRectToMyCoords(rail, railBounds); panel.offsetDescendantRectToMyCoords(nativeRail, nativeRailBounds);
-            require(Math.abs(railBounds.left - nativeRailBounds.left) <= 1 && Math.abs(railBounds.top - nativeRailBounds.top) <= 1 && Math.abs(rail.getWidth() - nativeRail.getWidth()) <= 1 && Math.abs(rail.getHeight() - nativeRail.getHeight()) <= 1, "both hosts consume the same inset full-height sidebar geometry");
-            View search = floating.findViewWithTag("hub-search-field"), nativeSearch = panel.findViewById(R.id.launcher_search_field);
-            float density = activity.getResources().getDisplayMetrics().density;
-            // The expanded app-first layout intentionally hides the launcher header.
-            // Hidden headers are not measured; compare geometry only when visible.
-            View floatingHeader = floating.findViewWithTag("hub-force-header");
-            View nativeHeader = panel.findViewById(R.id.launcher_header);
-            if (floatingHeader.getVisibility() == View.VISIBLE && nativeHeader.getVisibility() == View.VISIBLE) {
-                android.graphics.Rect expectedSearch = AppLauncherStyle.searchBounds(((View) search.getParent()).getWidth(), density), expectedNativeSearch = AppLauncherStyle.searchBounds(((View) nativeSearch.getParent()).getWidth(), density);
-                require(search.getLeft() == expectedSearch.left && search.getWidth() == expectedSearch.width() && Math.abs(nativeSearch.getLeft() - expectedNativeSearch.left) <= 1 && Math.abs(nativeSearch.getWidth() - expectedNativeSearch.width()) <= 1, "visible search fields use shared header geometry");
-                require(search.getRight() < floating.findViewWithTag("hub-sort").getLeft() && nativeSearch.getRight() < panel.findViewById(R.id.launcher_sort).getLeft(), "visible search and sorting do not overlap");
-            } else {
-                require(floatingHeader.getVisibility() == View.GONE && nativeHeader.getVisibility() == View.GONE, "both expanded hosts hide the unused header");
-            }
-            AppWorkspaceView grid = floating.findViewWithTag("hub-grid"); View nativeGrid = panel.findViewById(R.id.launcher_grid);
-            View nativeScroll = panel.findViewById(R.id.launcher_scroll);
-            int expectedInset = Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
-            require(Math.abs(nativeScroll.getLeft() - expectedInset) <= 1
-                    && Math.abs(panel.getWidth() - nativeScroll.getRight() - expectedInset) <= 1,
-                    "native card keeps equal left and right content margins instead of a doubled right gutter");
-            android.graphics.Rect a = new android.graphics.Rect(0, 0, grid.getWidth(), grid.getHeight()), b = new android.graphics.Rect(0, 0, nativeGrid.getWidth(), nativeGrid.getHeight());
-            floating.offsetDescendantRectToMyCoords(grid, a); panel.offsetDescendantRectToMyCoords(nativeGrid, b);
-            // The native card reserves a symmetric horizontal safety gutter; the floating
-            // workspace uses the full catalog width. Compare after removing that gutter.
-            require(Math.abs(a.left + expectedInset - b.left) <= 2 && Math.abs(a.top - b.top) <= 2 && Math.abs(a.width() - 2 * expectedInset - b.width()) <= 2, "native grid matches floating workspace within the native safety gutter: floating=" + a + ", native=" + b + ", inset=" + expectedInset);
-            // The floating workspace already hides its pager in the expanded layout.
-            require(Math.abs(nativeGrid.getHeight() + 2 * expectedInset - grid.gridHeight()) <= 2, "native grid and expanded floating workspace use the same height after accounting for the native safety inset");
-            require(panel.findViewById(R.id.launcher_rail_panel).getVisibility() == View.GONE
-                    && panel.findViewById(R.id.launcher_rail_tools).getVisibility() == View.GONE,
-                    "expanded app-first native card keeps the legacy sidebar hidden without reserving grid space");
-        } finally { floating.dispose(); }
+        noNativeSidebar();
+        android.widget.GridView nativeGrid = panel.findViewById(R.id.launcher_grid);
+        require(nativeGrid != null && nativeGrid.getNumColumns() == 6, "native app-first card keeps its six-column catalog without a sidebar");
+        require(nativeGrid.getVisibility() == View.VISIBLE, "removing the sidebar leaves the application catalog visible");
     }
     private void surfaceBroadcasts(LauncherWidgetBridge bridge, int widget, int target) {
         require(CoverService.instance == null, "emulator fixture exercises missing-service fallback without opening real overlays");
@@ -363,15 +331,15 @@ final class LauncherWidgetChecks {
             bridge.refresh();
         });
         until(() -> Math.abs(card.findViewById(R.id.launcher_panel).getTop() - Ui.dp(activity, widgets.launcherFrame(widget).top())) <= 1, "baseline native geometry is rendered");
-        android.graphics.Rect[] body = {null}, rail = {null}, dock = {null};
-        main(() -> { body[0] = nativeBounds(R.id.launcher_catalog); rail[0] = nativeBounds(R.id.launcher_rail_panel); dock[0] = nativeBounds(R.id.launcher_pins); });
+        android.graphics.Rect[] body = {null}, dock = {null};
+        main(() -> { body[0] = nativeBounds(R.id.launcher_catalog); dock[0] = nativeBounds(R.id.launcher_pins); noNativeSidebar(); });
         cardFrame("hub-180-center-before");
         main(() -> { try { area.set(owner, centered[0]); } catch (Exception error) { throw new AssertionError(error); } bridge.refresh(); });
         until(() -> nativeBounds(R.id.launcher_catalog).top < body[0].top, "native body moves upward after reclaiming the entry tail");
         main(() -> {
-            android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog), movedRail = nativeBounds(R.id.launcher_rail_panel);
+            android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
             require(moved.width() == body[0].width() && moved.height() == body[0].height(), "native body size stays unchanged after centering");
-            require(movedRail.height() == rail[0].height() && rail[0].top - movedRail.top == body[0].top - moved.top, "native sidebar and settings move by the same amount as the catalog");
+            noNativeSidebar();
             require(dock[0].equals(nativeBounds(R.id.launcher_pins)), "native Dock remains exactly fixed in host coordinates");
             int space = Math.max(0, Ui.dp(activity, widgets.launcherFrame(widget).top()) - Ui.dp(activity, widgets.launcherFrame(widget, true).top()));
             sharedHubLayout(prefs, space); fixedGrid(prefs);
@@ -499,23 +467,14 @@ final class LauncherWidgetChecks {
             Map<String, ?> before = prefs.data.getAll();
             require(CoverService.instance == null, "settings fallback is exercised with the accessibility service unavailable");
             require("hub".equals(LauncherWidgetBridge.standaloneSection("app_hub")) && "dock".equals(LauncherWidgetBridge.standaloneSection("configure")) && "apps".equals(LauncherWidgetBridge.standaloneSection("apps")) && LauncherWidgetBridge.standaloneSection("torch") == null, "standalone widget shortcuts map only supported settings destinations");
-            Instrumentation.ActivityMonitor settingsMonitor = test.addMonitor(MainActivity.class.getName(), null, false);
-            try {
-                main(() -> card.findViewById(R.id.launcher_edit).performClick());
-                Activity settings = settingsMonitor.waitForActivityWithTimeout(6000);
-                require(settings instanceof MainActivity, "native card settings button opens the settings Activity without AccessibilityService");
-                require(settings.getDisplay() != null && settings.getDisplay().getDisplayId() == target, "native card settings open on the selected cover display");
-                require("hub".equals(settings.getIntent().getStringExtra("section")), "native card settings button opens the launcher settings section");
-                main(settings::finish);
-            } finally { test.removeMonitor(settingsMonitor); }
-            require(before.equals(prefs.data.getAll()), "opening native card settings does not mutate shared content"); frame("edit-settings");
+            require(before.equals(prefs.data.getAll()), "native sidebar removal leaves shared settings unchanged");
             frame("apps");
             main(() -> {
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
                 require(Math.abs(((TextView) title).getTextSize() - Ui.dp(activity, AppLauncherStyle.HUB_SUMMARY_TEXT)) <= 1, "native title uses the shared fixed summary font size");
-                View edit = card.findViewById(R.id.launcher_edit), rail = card.findViewById(R.id.launcher_rail_panel);
-                require(header.getVisibility() == View.GONE && header.getHeight() == 0 && edit.getWidth() == 0 && edit.getHeight() == 0 && rail.getVisibility() == View.GONE, "app-first native card collapses the unused header and secondary rail actions");
+                require(header.getVisibility() == View.GONE && header.getHeight() == 0, "app-first native card collapses the unused header");
+                noNativeSidebar();
                 View pager = card.findViewById(R.id.launcher_pager), dock = card.findViewById(R.id.launcher_pins);
                 require(pager.getVisibility() == View.GONE && pager.getHeight() == 0, "continuous-scroll card removes the obsolete pagination strip");
                 require(dock.getVisibility() == View.GONE && dock.getHeight() == 0, "app-first card keeps the unused Dock collapsed");
@@ -537,14 +496,15 @@ final class LauncherWidgetChecks {
             main(this::filledBackground);
             main(() -> { ViewGroup.LayoutParams params = card.getLayoutParams(); params.height = Ui.dp(activity, 280); card.setLayoutParams(params); manager.updateAppWidgetOptions(ids[0], originalOptions); bridge.refresh(); });
             until(() -> card.findViewById(R.id.launcher_grid).getHeight() == originalGridHeight, "native host restores original height"); main(() -> fixedGrid(prefs));
-            View nativePins = card.findViewById(R.id.launcher_pins), nativeRail = card.findViewById(R.id.launcher_rail_panel);
+            View nativePins = card.findViewById(R.id.launcher_pins);
             require(nativePins.getVisibility() == View.GONE && describedCount(nativePins, "常用：") == 0, "app-first native card keeps the collapsed floating Dock hidden");
-            require(nativeRail.getVisibility() == View.GONE && described(card, "侧栏：旋转方向") == null, "app-first native card keeps the floating favorites sidebar hidden");
+            noNativeSidebar();
             List<String> sharedPins = new ArrayList<>(prefs.hubPins()), sharedFavorites = new ArrayList<>(prefs.actions("favorites"));
             View appsButton = described(card, "全部应用（固定显示）");
             require(appsButton == null, "collapsed Dock actions are not exposed inside the app-first native card");
             main(() -> { bridge.action(ids[0], target, "apps", ""); bridge.refresh(); });
-            require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE && nativePins.getVisibility() == View.GONE && nativeRail.getVisibility() == View.GONE, "stale Dock and sidebar toggle intents cannot collapse or reflow the native app-first card");
+            require(card.findViewById(R.id.launcher_grid).getVisibility() == View.VISIBLE && nativePins.getVisibility() == View.GONE, "stale Dock toggle intents cannot collapse or reflow the native app-first card");
+            noNativeSidebar();
             require(sharedPins.equals(prefs.hubPins()) && sharedFavorites.equals(prefs.actions("favorites")), "hidden Dock and sidebar retain the shared floating configuration unchanged");
             main(this::filledBackground);
             List<RecentTasks.Task> tasks = new ArrayList<>();
@@ -814,12 +774,12 @@ final class LauncherWidgetChecks {
                     main(() -> prefs.data.edit().putString("hand_side", hand).commit());
                     String[] bounds = {"pending"};
                     try { until(() -> {
-                        View panel = card.findViewById(R.id.launcher_panel), sidebar = card.findViewById(R.id.launcher_rail_panel);
-                        bounds[0] = "rotation=" + rotation + ", hand=" + hand + ", panel=" + panel.getWidth() + "x" + panel.getHeight() + ", sidebar=" + (sidebar == null ? "missing" : sidebar.getLeft() + ".." + sidebar.getRight());
-                        int offset = AppLauncherStyle.railOffset(activity.getResources().getDisplayMetrics().density, hand.equals("right"));
+                        View panel = card.findViewById(R.id.launcher_panel);
+                        bounds[0] = "rotation=" + rotation + ", hand=" + hand + ", panel=" + panel.getWidth() + "x" + panel.getHeight();
                         int inset = Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
-                        return sidebar != null && sidebar.getWidth() > 0 && Math.abs((hand.equals("left") ? sidebar.getLeft() - inset : sidebar.getRight() - panel.getWidth() + inset) - offset) <= 1;
-                    }, "landscape card centers the sidebar in the reserved gap on the selected side"); }
+                        noNativeSidebar();
+                        return panel.getWidth() > 2 * inset && panel.getHeight() > 0;
+                    }, "landscape app-first card keeps valid content geometry without a sidebar"); }
                     catch (AssertionError failure) { throw new AssertionError(bounds[0], failure); }
                     main(() -> {
                         View panel = card.findViewById(R.id.launcher_panel), dock = card.findViewById(R.id.launcher_pins);
