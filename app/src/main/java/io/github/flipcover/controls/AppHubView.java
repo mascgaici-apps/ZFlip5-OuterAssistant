@@ -574,6 +574,19 @@ final class AppHubView extends PanelSurface {
                 AppWorkspaceTools.Actions rows = workspaceTools.actions("每屏显示几行", null);
                 for (int value = 4; value <= 8; value++) { final int count = value; rows.add((count == prefs.launcherGridRows() ? "✓ " : "") + count + " 行", () -> { grid.gridSize(prefs.launcherGridColumns(), count); toast("每屏显示 " + count + " 行"); }); }
             });
+            menu.add("图标大小（自动适配）", () -> {
+                AppWorkspaceTools.Actions sizes = workspaceTools.actions("图标大小 · 自动适配", null);
+                String[] values = {"compact", "normal", "easy"};
+                String[] labels = {"紧凑 · 稍小", "普通 · 均衡", "易点 · 较大"};
+                for (int i = 0; i < values.length; i++) {
+                    String value = values[i], label = labels[i];
+                    sizes.add((value.equals(prefs.workspaceDensity()) ? "✓ " : "") + label, () -> {
+                        prefs.data.edit().putString("hub_workspace_density", value).apply();
+                        workspaceOptionsChanged();
+                        toast("图标大小已设为：" + label + "，并随网格自动适配");
+                    });
+                }
+            });
             return;
         }
         if (grid.layoutSnapshot().folder(id) != null) { workspaceTools.menu(anchor, id); return; }
@@ -775,7 +788,14 @@ final class AppHubView extends PanelSurface {
             if (reusable instanceof LinearLayout) cell = (LinearLayout) reusable;
             else { cell = new RuntimeVisuals.Cell(getContext()); cell.setBackgroundColor(android.graphics.Color.TRANSPARENT); cell.setForeground(null); cell.setGravity(Gravity.CENTER); cell.setPadding(dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING), dp(AppLauncherStyle.APP_PADDING)); cell.addView(new ImageView(getContext()), new LayoutParams(dp(30), dp(30))); TextView title = Ui.text(getContext(), "", AppLauncherStyle.LABEL_SP, Ui.TEXT); title.setGravity(Gravity.CENTER); title.setSingleLine(); title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(0, dp(AppLauncherStyle.APP_LABEL_GAP), 0, 0); cell.addView(title, new LayoutParams(-1, -2)); }
             RuntimeVisuals.launcher(cell, launcherForce, LauncherForce.GRID); int count = badge(entry.id()); String name = label(entry.id()); String parentId = grid.layoutSnapshot().parent(entry.id());
-            TextView title = (TextView) cell.getChildAt(1); title.setText(name + (count > 0 ? " · " + count : "")); title.setVisibility(prefs.workspaceLabels() ? VISIBLE : GONE); int size = dp(iconSize(parent.getMeasuredWidth() / Math.max(1, grid.getNumColumns()))); cell.getChildAt(0).setLayoutParams(new LayoutParams(size, size)); cell.getChildAt(0).setScaleX(1.10f); cell.getChildAt(0).setScaleY(1.10f);
+            TextView title = (TextView) cell.getChildAt(1); title.setText(name + (count > 0 ? " · " + count : "")); title.setVisibility(prefs.workspaceLabels() ? VISIBLE : GONE);
+            int columns = Math.max(1, grid.getNumColumns()), rows = Math.max(1, prefs.launcherGridRows());
+            int cellWidthPx = Math.max(1, parent.getMeasuredWidth() / columns), cellHeightPx = Math.max(1, grid.gridHeight() / rows);
+            title.measure(MeasureSpec.makeMeasureSpec(Math.max(1, cellWidthPx - 2 * dp(AppLauncherStyle.APP_PADDING)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            float density = getResources().getDisplayMetrics().density;
+            float labelHeightDp = title.getVisibility() == VISIBLE ? title.getMeasuredHeight() / density : 0;
+            int size = dp(AppLauncherStyle.iconSize(prefs.workspaceDensity(), cellWidthPx / density, cellHeightPx / density, labelHeightDp));
+            cell.getChildAt(0).setLayoutParams(new LayoutParams(size, size)); cell.getChildAt(0).setScaleX(1.10f); cell.getChildAt(0).setScaleY(1.10f);
             cell.setContentDescription(name + (parentId == null ? "" : "，位于：" + grid.layoutSnapshot().folder(parentId).name()) + (count > 0 ? "，" + count + "条活动通知" : "")); cell.setTooltipText(parentId == null ? name : "位于：" + grid.layoutSnapshot().folder(parentId).name()); cell.setForeground(count > 0 ? new AppNotificationBadge(getContext(), count) : null); bindIcon((ImageView) cell.getChildAt(0), entry.id()); return cell;
         }
         @Override View folder(AppWorkspaceLayout.Folder folder, View reusable, ViewGroup parent) { AppFolderTile tile = reusable instanceof AppFolderTile ? (AppFolderTile) reusable : new AppFolderTile(getContext()); int count = 0; Set<String> packages = new java.util.HashSet<>(); for (String id : folder.members()) { ComponentName component = ActionCatalog.component(id); if (component != null && packages.add(component.getPackageName())) count += badge(id); } tile.launcherForce(launcherForce); tile.bind(folder, AppHubView.this::bindIcon, count); return tile; }
