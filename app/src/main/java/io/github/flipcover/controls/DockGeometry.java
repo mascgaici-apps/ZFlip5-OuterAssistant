@@ -27,8 +27,10 @@ public final class DockGeometry {
         // small edge reserve for larger artwork. The previous visual-only lane
         // cap stopped scaling near 110% on narrow cover-screen placements.
         int expansion = Math.max(0, inset);
-        int low = inwardPositive ? Math.max(0, start - expansion) : 0;
-        int high = inwardPositive ? cross : Math.min(cross, start + thickness + expansion);
+        // Expand only toward the display interior. Keep the handle-side edge
+        // fixed so larger icons cannot cover the physical edge handle.
+        int low = inwardPositive ? start : 0;
+        int high = inwardPositive ? cross : Math.min(cross, start + thickness);
         // A shortcut must remain inside both its cross-axis artwork lane and
         // its own along-axis slot. This prevents the 150% artwork from bleeding
         // into the next shortcut or the fixed App Center slot.
