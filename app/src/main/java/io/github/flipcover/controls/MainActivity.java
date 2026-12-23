@@ -537,7 +537,7 @@ public final class MainActivity extends Activity {
         if (kind.equals("dock")) {
             LinearLayout preview = group("dock-preview-group"); addDockPreview(preview);
             choice(preview, "每页按钮", "dock-count", new String[]{"2 个", "3 个", "4 个", "5 个"}, new Object[]{2, 3, 4, 5}, () -> prefs.perPage(), value -> { prefs.data.edit().putInt("per_page", (int) value).apply(); View old = preview.findViewWithTag("dock-preview"); preview.removeView(old); addDockPreview(preview); });
-            slider(preview, "按钮图标大小", "dock-button-scale", 75, 200, prefs.dockButtonScale(), "%", value -> { View old = preview.findViewWithTag("dock-preview"); if (old != null) preview.removeView(old); addDockPreview(preview, value); }, value -> prefs.data.edit().putInt("dock_button_scale", value).apply());
+            slider(preview, "按钮图标大小", "dock-button-scale", 75, 170, Math.min(170, prefs.dockButtonScale()), "%", value -> { View old = preview.findViewWithTag("dock-preview"); if (old != null) preview.removeView(old); addDockPreview(preview, value); }, value -> prefs.data.edit().putInt("dock_button_scale", value).apply());
             note("只调整图标显示大小；点击热区不随图标缩小，仍覆盖完整按钮槽位，并保留至少 44dp 的触摸深度。");
             LinearLayout options = group("dock-options"); options.addView(SettingsUi.valueRow(this, "固定按钮", ActionCatalog.label(this, prefs.pinnedAction()), () -> { editing = "pinned"; library("builtin", false); }));
             choice(options, "Home 按钮效果", "dock-home-action", new String[]{"返回锁屏页面（时钟首页）", "返回应用中心（需 Shizuku）"}, new Object[]{"clock", "cards"}, () -> prefs.homeAction(), value -> prefs.data.edit().putString("home_action", (String) value).apply());
