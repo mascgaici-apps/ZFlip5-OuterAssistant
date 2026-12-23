@@ -206,8 +206,10 @@ final class RuntimeSafeAreaChecks {
                 require(body.getHeight() == oldBody.getHeight(), "centering retains sidebar and application body height");
                 require(launcher.getTop() + dock.getTop() == hub.bottom() - original.getHeight() + oldDock.getTop(), "Dock stays at its original screen position");
                 require(body.getWidth() == oldBody.getWidth(), "centering never changes horizontal geometry");
-                int above = body.getTop() - launcher.getPaddingTop(), below = dock.getTop() - body.getBottom();
-                require(Math.abs(above - below) <= 1, "launcher body divides released space equally above and below");
+                int above = body.getTop() - launcher.getPaddingTop(), below = launcher.getHeight() - body.getPaddingBottom() - body.getBottom();
+                int expectedTopOffset = hub.y() - available.y();
+                require(Math.abs(above - expectedTopOffset) <= 1, "launcher body starts at the resolved top safe-area offset");
+                require(Math.abs(below) <= 1, "expanded launcher body reaches the available frame bottom without a hidden-Dock reserve");
                 launcher.setExpanded(false); measure(host, width, height); launcher.setExpanded(true); measure(host, width, height);
                 require(launcher.getTop() + dock.getTop() == hub.bottom() - original.getHeight() + oldDock.getTop(), "Dock anchor survives collapse and expansion");
             } finally { original.dispose(); }
