@@ -137,9 +137,13 @@ final class DockInputChecks {
                     View fixed = dock.findViewWithTag("fixed-action");
                     require(dots != null && dots.getVisibility() == View.GONE, "page-count dots remain hidden");
                     require(pager.getClipChildren() && pager.getClipToPadding(), "later shortcut pages are clipped before the fixed action slot");
+                    int pagerStart = vertical() ? pager.getTop() : pager.getLeft();
                     int pagerEnd = vertical() ? pager.getBottom() : pager.getRight();
                     int fixedStart = vertical() ? fixed.getTop() : fixed.getLeft();
-                    require(pagerEnd == fixedStart, "fixed action owns a separate non-overlapping slot");
+                    int fixedEnd = vertical() ? fixed.getBottom() : fixed.getRight();
+                    boolean fixedFirst = !vertical() && prefs.leftHand();
+                    require(fixedFirst ? fixedEnd == pagerStart : pagerEnd == fixedStart,
+                        "fixed action owns a separate non-overlapping slot in the selected hand order");
                     LinearLayout first = (LinearLayout) ((LinearLayout) pager.getChildAt(0)).getChildAt(0);
                     require(first.getChildCount() == 4, "five visible dock actions are four paged shortcuts plus one fixed action");
                     View button = first.getChildAt(0);
