@@ -116,7 +116,7 @@ public final class DockView extends InputSurface {
     private ImageButton actionButton(Context context, String id, int length) {
         ImageButton button = new RuntimeVisuals.Button(context); RuntimeVisuals.surface(button, android.graphics.Color.TRANSPARENT, 12);
         RuntimeVisuals.control(button);
-        button.setImageDrawable(Ui.chromeIcon(context, dockIcon(context, id), prefs, !id.startsWith("app:") && !id.startsWith("tile:"))); button.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        button.setImageDrawable(Ui.chromeIcon(context, dockIcon(context, id), prefs, !id.startsWith("app:") && !id.startsWith("tile:"))); button.setScaleType(ImageView.ScaleType.MATRIX);
         DockGeometry.Box touch = placement.touch(), icons = chrome.icons();
         // Keep the original touch slot and handle reserve. Grow toward the
         // interior of the display rather than clipping at the visual strip.
@@ -149,8 +149,23 @@ public final class DockView extends InputSurface {
         // continuously across 70%-150%; the button's full hit slot is unchanged.
         int baseSize = Ui.dp(getContext(), 23);
         DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, baseSize, iconScale, Ui.dp(getContext(), 8));
-        button.setPadding(bounds.x(), bounds.y(), Math.max(0, (vertical ? touch.width() : length) - bounds.right()),
-            Math.max(0, (vertical ? length : touch.height()) - bounds.bottom()));
+        int rightPadding = Math.max(0, (vertical ? touch.width() : length) - bounds.right());
+        int bottomPadding = Math.max(0, (vertical ? length : touch.height()) - bounds.bottom());
+        button.setPadding(bounds.x(), bounds.y(), rightPadding, bottomPadding);
+        // MATRIX deliberately scales both down and up. FIT_CENTER may leave a
+        // drawable at its intrinsic size once it fits, making the upper slider
+        // range appear ineffective on small line icons.
+        android.graphics.drawable.Drawable drawable = button.getDrawable();
+        if (drawable != null && drawable.getIntrinsicWidth() > 0 && drawable.getIntrinsicHeight() > 0) {
+            float contentWidth = Math.max(1, (vertical ? touch.width() : length) - bounds.x() - rightPadding);
+            float contentHeight = Math.max(1, (vertical ? length : touch.height()) - bounds.y() - bottomPadding);
+            float scale = Math.min(contentWidth / drawable.getIntrinsicWidth(), contentHeight / drawable.getIntrinsicHeight());
+            android.graphics.Matrix matrix = new android.graphics.Matrix();
+            matrix.setScale(scale, scale);
+            matrix.postTranslate((contentWidth - drawable.getIntrinsicWidth() * scale) / 2f,
+                (contentHeight - drawable.getIntrinsicHeight() * scale) / 2f);
+            button.setImageMatrix(matrix);
+        }
         button.requestLayout();
         button.invalidate();
     }
