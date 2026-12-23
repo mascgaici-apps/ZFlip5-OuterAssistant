@@ -300,7 +300,7 @@ public final class Prefs {
     }
     public int damping() { return Math.max(0, Math.min(2, data.getInt("damping", BuildConfig.DEFAULTS_DOCK_DAMPING))); }
     /** Live dock icon scale; touch hit testing remains based on the full shortcut slot. */
-    public int dockButtonScale() { int value = data.getInt("dock_button_scale", 100); return value >= 70 && value <= 150 ? value : 100; }
+    public int dockButtonScale() { return Math.max(70, Math.min(150, data.getInt("dock_button_scale", 100))); }
     public int panelColumns() { int value = data.getInt("panel_columns", BuildConfig.DEFAULTS_CONTROL_CENTER_COLUMNS); return validPanelColumns(value) ? value : BuildConfig.DEFAULTS_CONTROL_CENTER_COLUMNS; }
     static boolean validPanelColumns(int value) { return value >= 3 && value <= 5; }
     public int panelDensity() { int value = data.getInt("panel_density", BuildConfig.DEFAULTS_CONTROL_CENTER_DENSITY); return value >= 0 && value <= 2 ? value : BuildConfig.DEFAULTS_CONTROL_CENTER_DENSITY; }
