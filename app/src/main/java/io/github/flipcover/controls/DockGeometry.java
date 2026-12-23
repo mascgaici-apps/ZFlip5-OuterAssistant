@@ -19,13 +19,20 @@ public final class DockGeometry {
     }
     public record Slots(Box pager, Box fixed, int pageSize, int extent) { }
     /** Pixel bounds for the icon within its existing touch slot. */
-    static Box dockIconBounds(boolean vertical, boolean inwardPositive, Box touch, Box icons, int length, int requested, int inset) {
+    static Box dockIconBounds(boolean vertical, boolean inwardPositive, Box touch, Box icons, int length, int baseSize, int scale, int inset) {
         int cross = vertical ? touch.width() : touch.height();
         int start = vertical ? icons.x() : icons.y();
         int thickness = vertical ? icons.width() : icons.height();
         int low = inwardPositive ? start : 0;
         int high = inwardPositive ? cross : start + thickness;
-        int size = Math.max(1, Math.min(requested, Math.min(high - low, length - inset)));
+        int available = Math.max(1, Math.min(high - low, length - inset));
+        // Preserve an 8dp-like normal size when possible. On unusually shallow
+        // cutout lanes, map the whole slider range proportionally to the actual
+        // available lane instead of clamping every larger setting to one size.
+        int requested = baseSize * 3 / 2 <= available
+            ? Math.round(baseSize * scale / 100f)
+            : Math.round(available * scale / 150f);
+        int size = Math.max(1, Math.min(requested, available));
         int center = start + thickness / 2;
         int across = Math.max(low, Math.min(center - size / 2, high - size));
         int along = Math.max(0, (length - size) / 2);
