@@ -134,20 +134,11 @@ public final class DockView extends InputSurface {
         // Keep the original touch slot and handle reserve. Grow toward the
         // interior of the display rather than clipping at the visual strip.
         boolean vertical = placement.vertical();
-        int cross = vertical ? touch.width() : touch.height();
-        int iconStart = vertical ? icons.x() : icons.y();
-        int iconThickness = vertical ? icons.width() : icons.height();
         boolean inwardPositive = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
-        int availableStart = inwardPositive ? iconStart : 0;
-        int availableEnd = inwardPositive ? cross : iconStart + iconThickness;
         int requestedSize = Ui.dp(context, 23 * iconScale / 100f);
-        int size = Math.max(1, Math.min(requestedSize, Math.min(availableEnd - availableStart, length - Ui.dp(context, 8))));
-        int center = iconStart + iconThickness / 2;
-        int acrossStart = Math.max(availableStart, Math.min(center - size / 2, availableEnd - size));
-        int along = Math.max(0, (length - size) / 2);
-        int acrossEnd = Math.max(0, cross - acrossStart - size);
-        if (vertical) button.setPadding(acrossStart, along, acrossEnd, along);
-        else button.setPadding(along, acrossStart, along, acrossEnd);
+        DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, requestedSize, Ui.dp(context, 8));
+        button.setPadding(bounds.x(), bounds.y(), Math.max(0, (vertical ? touch.width() : length) - bounds.right()),
+            Math.max(0, (vertical ? length : touch.height()) - bounds.bottom()));
         button.setContentDescription(ActionCatalog.label(context, id));
         actionButtons.put(button, id);
         boolean launcher = id.equals("app_hub") || id.equals("app_dock");
