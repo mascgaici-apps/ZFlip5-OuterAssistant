@@ -39,6 +39,7 @@ public final class DockView extends InputSurface {
     private final int extent;
     private final int pagerStart;
     private final Prefs prefs;
+    private final int iconScale;
     private final int touchSlop;
     private final ImageButton fixed;
     private boolean compact;
@@ -55,7 +56,10 @@ public final class DockView extends InputSurface {
         this(context, prefs, placement, initialPage, listener, false);
     }
     public DockView(Context context, Prefs prefs, DockGeometry.Placement placement, int initialPage, Listener listener, boolean initiallyCompact) {
-        super(context); this.placement = placement; this.listener = listener; chrome = DockGeometry.chrome(placement, context.getResources().getDisplayMetrics().density);
+        this(context, prefs, placement, initialPage, listener, initiallyCompact, prefs.dockButtonScale());
+    }
+    DockView(Context context, Prefs prefs, DockGeometry.Placement placement, int initialPage, Listener listener, boolean initiallyCompact, int iconScale) {
+        super(context); this.iconScale = iconScale; this.placement = placement; this.listener = listener; chrome = DockGeometry.chrome(placement, context.getResources().getDisplayMetrics().density);
         this.compact = initiallyCompact; this.prefs = prefs;
         setHapticFeedbackEnabled(prefs.haptics());
         setClipChildren(true); setClipToPadding(true);
@@ -128,7 +132,7 @@ public final class DockView extends InputSurface {
         button.setImageDrawable(Ui.chromeIcon(context, ActionCatalog.icon(context, id), prefs, !id.startsWith("app:") && !id.startsWith("tile:"))); button.setScaleType(ImageView.ScaleType.FIT_CENTER);
         DockGeometry.Box touch = placement.touch(), icons = chrome.icons();
         int thickness = placement.vertical() ? icons.width() : icons.height();
-        int requestedSize = Ui.dp(context, 23 * prefs.dockButtonScale() / 100f);
+        int requestedSize = Ui.dp(context, 23 * iconScale / 100f);
         int size = Math.max(1, Math.min(requestedSize, Math.min(thickness, length - Ui.dp(context, 8))));
         int along = Math.max(0, (length - size) / 2), across = Math.max(0, (thickness - size) / 2);
         if (placement.vertical()) button.setPadding(icons.x() + across, along, touch.width() - icons.x() - across - size, along);
