@@ -46,28 +46,33 @@ final class LauncherWallpaperDrawable extends Drawable {
 
     @Override public void draw(Canvas canvas) {
         Rect bounds = getBounds();
-        if (bounds.isEmpty()) return;
+        if (bounds.isEmpty() || alpha == 0) return;
+        if (bitmap != null && bitmap.isRecycled()) return;
+
+        // Apply opacity to an isolated layer. This keeps bitmap pixels and solid-color
+        // pixels fully opaque internally, then composites the complete wallpaper once.
+        // It avoids paint-alpha interactions with bitmap formats and canvas state.
+        int layer = canvas.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, alpha);
         if (bitmap == null) {
             paint.setColor(solidColor);
-            paint.setAlpha(alpha);
+            paint.setAlpha(255);
             canvas.drawRect(bounds, paint);
-            return;
+        } else {
+            // Cover the real available view bounds without ever changing the bitmap's aspect ratio.
+            float scale = Math.max(bounds.width() / (float) bitmap.getWidth(), bounds.height() / (float) bitmap.getHeight()) * zoom;
+            float width = bitmap.getWidth() * scale;
+            float height = bitmap.getHeight() * scale;
+            float left = bounds.left - Math.max(0f, width - bounds.width()) * horizontal;
+            float top = bounds.top - Math.max(0f, height - bounds.height()) * vertical;
+            destination.set(left, top, left + width, top + height);
+            canvas.clipRect(bounds);
+            paint.setAlpha(255);
+            canvas.drawBitmap(bitmap, source, destination, paint);
         }
-        if (bitmap.isRecycled()) return;
-        // Cover the real available view bounds without ever changing the bitmap's aspect ratio.
-        float scale = Math.max(bounds.width() / (float) bitmap.getWidth(), bounds.height() / (float) bitmap.getHeight()) * zoom;
-        float width = bitmap.getWidth() * scale;
-        float height = bitmap.getHeight() * scale;
-        float left = bounds.left - Math.max(0f, width - bounds.width()) * horizontal;
-        float top = bounds.top - Math.max(0f, height - bounds.height()) * vertical;
-        destination.set(left, top, left + width, top + height);
-        int save = canvas.save();
-        canvas.clipRect(bounds);
-        canvas.drawBitmap(bitmap, source, destination, paint);
-        canvas.restoreToCount(save);
+        canvas.restoreToCount(layer);
     }
 
-    @Override public void setAlpha(int alpha) { this.alpha = Math.max(0, Math.min(255, alpha)); paint.setAlpha(this.alpha); invalidateSelf(); }
+    @Override public void setAlpha(int alpha) { this.alpha = Math.max(0, Math.min(255, alpha)); invalidateSelf(); }
     @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     @Override public int getIntrinsicWidth() { return bitmap == null ? -1 : bitmap.getWidth(); }
