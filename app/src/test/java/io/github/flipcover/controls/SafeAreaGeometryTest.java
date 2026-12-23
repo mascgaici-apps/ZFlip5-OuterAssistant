@@ -28,7 +28,7 @@ public class SafeAreaGeometryTest {
             var cutout = rotation == 1
                 ? new DockGeometry.Box(654, 0, 66, 369)
                 : new DockGeometry.Box(0, 379, 66, 369);
-            var insets = SafeAreaManager.cutoutInsets(List.of(cutout), width, height);
+            var insets = SafeAreaManager.cutoutEdges(List.of(cutout), width, height);
             assertEquals(rotation == 1 ? 0 : 66, insets.left);
             assertEquals(rotation == 1 ? 66 : 0, insets.right);
             assertEquals(0, insets.top);
