@@ -132,9 +132,9 @@ final class RuntimeSafeAreaChecks {
             .setInsetsIgnoringVisibility(WindowInsets.Type.navigationBars(), navigation)
             .setInsets(WindowInsets.Type.navigationBars(), showNavigation ? navigation : Insets.NONE).setVisible(WindowInsets.Type.navigationBars(), showNavigation).build();
         Insets expected = Insets.max(physical, Insets.max(status, Insets.max(mandatory, showNavigation ? navigation : Insets.NONE)));
-        Insets actual = CoverService.contentInsets(metrics, displayCutout);
+        Insets actual = CoverService.contentInsets(metrics, displayCutout, width, height);
         require(expected.equals(actual), "current bars and mandatory edges only; hidden navigation must not reserve its old bounds");
-        require(CoverService.contentInsets(null, displayCutout).equals(physical), "physical safe insets survive missing window metrics");
+        require(CoverService.contentInsets(null, displayCutout, width, height).equals(physical), "physical safe insets survive missing window metrics");
         DockGeometry.Box system = new DockGeometry.Box(actual.left, actual.top, width - actual.left - actual.right, height - actual.top - actual.bottom);
         List<DockGeometry.Box> cuts = hasCutout ? List.of(new DockGeometry.Box(cut.left, cut.top, cut.width(), cut.height())) : List.of();
         CoverService owner = new CoverService(); owner.screenContext = context; owner.prefs = prefs;
