@@ -159,11 +159,10 @@ public final class DockView extends InputSurface {
         DockGeometry.Box touch = placement.touch(), icons = chrome.icons();
         boolean vertical = placement.vertical();
         boolean inwardPositive = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
-        // The cutout-safe icon lane is intentionally shallower than the full touch slot.
-        // Use an 8dp reference size so the full 70%-150% range fits inside that lane;
-        // a 23dp base was clamped by dockIconBounds at every setting and appeared unchanged.
-        int requestedSize = Ui.dp(getContext(), 8 * iconScale / 100f);
-        DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, requestedSize, Ui.dp(getContext(), 8));
+        // Keep the real icon drawable within the cutout-safe lane while scaling it
+        // continuously across 70%-150%; the button's full hit slot is unchanged.
+        int baseSize = Ui.dp(getContext(), 8);
+        DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, baseSize, iconScale, Ui.dp(getContext(), 8));
         button.setPadding(bounds.x(), bounds.y(), Math.max(0, (vertical ? touch.width() : length) - bounds.right()),
             Math.max(0, (vertical ? length : touch.height()) - bounds.bottom()));
         button.requestLayout();
