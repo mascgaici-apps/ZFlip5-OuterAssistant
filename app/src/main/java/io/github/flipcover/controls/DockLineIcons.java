@@ -19,12 +19,33 @@ final class DockLineIcons {
         if (path == null) return null;
         return new LineIcon(path, Ui.dp(context, 24));
     }
+    // Only absolute M/L/H/V/Z commands are used by the dock glyphs above.
+    private static Path parse(String data) {
+        Path path = new Path();
+        java.util.regex.Matcher tokens = java.util.regex.Pattern.compile("[MLHVZ]|-?[0-9]+(?:\\\\.[0-9]+)?").matcher(data);
+        float x = 0, y = 0;
+        while (tokens.find()) {
+            String command = tokens.group();
+            switch (command) {
+                case "M", "L" -> {
+                    tokens.find(); x = Float.parseFloat(tokens.group());
+                    tokens.find(); y = Float.parseFloat(tokens.group());
+                    if (command.equals("M")) path.moveTo(x, y); else path.lineTo(x, y);
+                }
+                case "H" -> { tokens.find(); x = Float.parseFloat(tokens.group()); path.lineTo(x, y); }
+                case "V" -> { tokens.find(); y = Float.parseFloat(tokens.group()); path.lineTo(x, y); }
+                case "Z" -> path.close();
+                default -> throw new IllegalArgumentException("Invalid dock glyph");
+            }
+        }
+        return path;
+    }
     private static final class LineIcon extends Drawable {
         private final Path path;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int size;
         LineIcon(String data, int size) {
-            path = androidx.core.graphics.PathParser.createPathFromPathData(data);
+            path = parse(data);
             this.size = size;
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1.25f);
