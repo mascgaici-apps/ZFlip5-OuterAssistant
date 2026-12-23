@@ -18,6 +18,20 @@ public final class DockGeometry {
         public boolean vertical() { return edge == LEFT || edge == RIGHT; }
     }
     public record Slots(Box pager, Box fixed, int pageSize, int extent) { }
+    /** Pixel bounds for the icon within its existing touch slot. */
+    static Box dockIconBounds(boolean vertical, boolean inwardPositive, Box touch, Box icons, int length, int requested, int inset) {
+        int cross = vertical ? touch.width() : touch.height();
+        int start = vertical ? icons.x() : icons.y();
+        int thickness = vertical ? icons.width() : icons.height();
+        int low = inwardPositive ? start : 0;
+        int high = inwardPositive ? cross : start + thickness;
+        int size = Math.max(1, Math.min(requested, Math.min(high - low, length - inset)));
+        int center = start + thickness / 2;
+        int across = Math.max(low, Math.min(center - size / 2, high - size));
+        int along = Math.max(0, (length - size) / 2);
+        return vertical ? new Box(across, along, size, size) : new Box(along, across, size, size);
+    }
+
     public record Chrome(Box icons, Box firstHandle, Box secondHandle) { }
     record ClockHandle(Box collapsed, Box expanded) { }
     static Box outsideDisplay(Box target, int edge, int width, int height) {
