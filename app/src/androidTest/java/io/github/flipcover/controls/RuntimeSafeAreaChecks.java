@@ -205,15 +205,21 @@ final class RuntimeSafeAreaChecks {
                 View body = (View) launcher.findViewWithTag("hub-catalog").getParent(), oldBody = (View) original.findViewWithTag("hub-catalog").getParent();
                 View dock = launcher.getChildAt(launcher.getChildCount() - 1), oldDock = original.getChildAt(original.getChildCount() - 1);
                 require(body.getHeight() == oldBody.getHeight(), "centering retains sidebar and application body height");
-                require(launcher.getTop() + dock.getTop() == hub.bottom() - original.getHeight() + oldDock.getTop(), "Dock stays at its original screen position");
                 require(body.getWidth() == oldBody.getWidth(), "centering never changes horizontal geometry");
                 int above = body.getTop() - launcher.getPaddingTop(), below = launcher.getHeight() - body.getPaddingBottom() - body.getBottom();
                 int expectedTopOffset = hub.y() - available.y();
                 require(Math.abs(above - expectedTopOffset) <= 1, "launcher body starts at the resolved top safe-area offset");
                 require(Math.abs(below) <= 1, "expanded launcher body reaches the available frame bottom without a hidden-Dock reserve");
-                launcher.setExpanded(false); measure(host, width, height); launcher.setExpanded(true); measure(host, width, height);
-                int dockAfter = launcher.getTop() + dock.getTop(), dockExpected = hub.bottom() - original.getHeight() + oldDock.getTop();
-                require(dockAfter == dockExpected, "Dock anchor survives collapse and expansion (rotation=" + rotation + ", cutout=" + hasCutout + ", status=" + showStatus + ", navigation=" + showNavigation + ", actual=" + dockAfter + ", expected=" + dockExpected + ", launcherTop=" + launcher.getTop() + ", dockTop=" + dock.getTop() + ", oldDockTop=" + oldDock.getTop() + ", height=" + original.getHeight() + ")");
+                // A newly-created launcher starts expanded, so its Dock is GONE and has
+                // no measured top yet. Measure the reference Dock in its visible state.
+                original.setExpanded(false); measure(original, hub.width(), Math.min(hub.height(), available.height()));
+                int dockExpected = hub.bottom() - original.getHeight() + oldDock.getTop();
+                launcher.setExpanded(false); measure(host, width, height);
+                int dockCollapsed = launcher.getTop() + dock.getTop();
+                require(dockCollapsed == dockExpected, "Dock returns to its original bottom anchor when collapsed");
+                launcher.setExpanded(true); measure(host, width, height);
+                int dockAfter = launcher.getTop() + dock.getTop();
+                require(dockAfter == dockExpected, "Dock anchor survives collapse and expansion (rotation=" + rotation + ", cutout=" + hasCutout + ", status=" + showStatus + ", navigation=" + showNavigation + ", collapsed=" + dockCollapsed + ", actual=" + dockAfter + ", expected=" + dockExpected + ", launcherTop=" + launcher.getTop() + ", dockTop=" + dock.getTop() + ", oldDockTop=" + oldDock.getTop() + ", height=" + original.getHeight() + ")");
             } finally { original.dispose(); }
             if (hasCutout && showStatus && showNavigation) {
                 picture(host, "launcher-" + rotation);
