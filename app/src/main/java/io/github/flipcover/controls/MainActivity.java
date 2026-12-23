@@ -463,11 +463,12 @@ public final class MainActivity extends Activity {
         begin("单手布局", "hand"); LinearLayout preview = group("hand-preview"); addDockPreview(preview); visualOptions(group("hand-options"), new String[]{"auto", "left", "right"}, new String[]{"默认", "左手", "右手"}, prefs.handSide(), value -> { prefs.data.edit().putString("hand_side", value).apply(); preview.removeAllViews(); addDockPreview(preview); }, "hand-");
         note("调整固定键、应用侧栏和工具区的顺序。真实摄像头缺口不会镜像；纵向固定键仍在底部。");
     }
-    private void addDockPreview(LinearLayout parent) {
+    private void addDockPreview(LinearLayout parent) { addDockPreview(parent, prefs.dockButtonScale()); }
+    private void addDockPreview(LinearLayout parent, int iconScale) {
         FrameLayout preview = new FrameLayout(this); preview.setTag("dock-preview"); parent.addView(preview, new LinearLayout.LayoutParams(-1, Ui.dp(this, 72)));
         preview.post(() -> { if (isDestroyed() || !preview.isAttachedToWindow()) return; int width = Math.min(preview.getWidth(), Ui.dp(this, prefs.perPage() * 44)), height = Ui.dp(this, 44); if (width <= 0) return;
             DockGeometry.Placement placement = new DockGeometry.Placement(new DockGeometry.Box(0, Ui.dp(this, 8), width, Ui.dp(this, 32)), new DockGeometry.Box(0, 0, width, height), new DockGeometry.Box(0, 0, width, height), DockGeometry.BOTTOM, false);
-            DockView dock = new DockView(this, prefs, placement, 0, new DockView.Listener() { @Override public void action(String id) { toast("预览：" + ActionCatalog.label(MainActivity.this, id)); } @Override public void configure() { } }); preview.addView(dock, new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
+            DockView dock = new DockView(this, prefs, placement, 0, new DockView.Listener() { @Override public void action(String id) { toast("预览：" + ActionCatalog.label(MainActivity.this, id)); } @Override public void configure() { } }, false, iconScale); preview.addView(dock, new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
         });
     }
     private void visibilitySettings() {
@@ -536,7 +537,7 @@ public final class MainActivity extends Activity {
         if (kind.equals("dock")) {
             LinearLayout preview = group("dock-preview-group"); addDockPreview(preview);
             choice(preview, "每页按钮", "dock-count", new String[]{"2 个", "3 个", "4 个", "5 个"}, new Object[]{2, 3, 4, 5}, () -> prefs.perPage(), value -> { prefs.data.edit().putInt("per_page", (int) value).apply(); View old = preview.findViewWithTag("dock-preview"); preview.removeView(old); addDockPreview(preview); });
-            choice(preview, "按钮图标大小", "dock-button-scale", new String[]{"较小 · 75%", "小 · 85%", "标准 · 100%", "大 · 115%", "较大 · 130%", "最大 · 140%"}, new Object[]{75, 85, 100, 115, 130, 140}, () -> prefs.dockButtonScale(), value -> prefs.data.edit().putInt("dock_button_scale", (int) value).apply());
+            slider(preview, "按钮图标大小", "dock-button-scale", 75, 200, prefs.dockButtonScale(), "%", value -> { View old = preview.findViewWithTag("dock-preview"); if (old != null) preview.removeView(old); addDockPreview(preview, value); }, value -> prefs.data.edit().putInt("dock_button_scale", value).apply());
             note("只调整图标显示大小；点击热区不随图标缩小，仍覆盖完整按钮槽位，并保留至少 44dp 的触摸深度。");
             LinearLayout options = group("dock-options"); options.addView(SettingsUi.valueRow(this, "固定按钮", ActionCatalog.label(this, prefs.pinnedAction()), () -> { editing = "pinned"; library("builtin", false); }));
             choice(options, "Home 按钮效果", "dock-home-action", new String[]{"返回锁屏页面（时钟首页）", "返回应用中心（需 Shizuku）"}, new Object[]{"clock", "cards"}, () -> prefs.homeAction(), value -> prefs.data.edit().putString("home_action", (String) value).apply());
