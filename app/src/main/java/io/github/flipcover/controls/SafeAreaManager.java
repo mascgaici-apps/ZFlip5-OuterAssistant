@@ -140,14 +140,20 @@ final class SafeAreaManager {
         DockGeometry.Box content = physical.intersect(entry.panel()), status = prefs.statusEnabled() ? controlStatus : null;
         if (status != null) { int top = Math.max(content.y(), status.bottom() + Ui.dp(context, 4)); content = new DockGeometry.Box(content.x(), top, content.width(), Math.max(0, content.bottom() - top)); }
         DockGeometry.Placement chrome = new DockGeometry.Placement(dock.visual(), dock.touch(), content, dock.edge(), dock.measured());
-        DockGeometry.Box hub = DockGeometry.hubContent(physical, chrome.panel(), systemSafe), available = hub, tasks = hub;
+        // The expanded app hub is a full-width, bottom-anchored surface. Its top
+        // follows the optional status row; transparent cutout shortcuts do not
+        // reserve any edge of the app hub background.
+        DockGeometry.Box safeHub = DockGeometry.hubContent(physical, chrome.panel(), systemSafe);
+        int appHubTop = prefs.statusEnabled() ? controlStatus.bottom() : 0;
+        DockGeometry.Box hub = new DockGeometry.Box(0, Math.max(0, Math.min(height - 1, appHubTop)), width,
+                Math.max(1, height - Math.max(0, Math.min(height - 1, appHubTop))));
+        DockGeometry.Box available = hub, tasks = safeHub;
         content = content.intersect(systemSafe);
         if (rotation == android.view.Surface.ROTATION_180) {
             entry = DockGeometry.compactTopEntry(entry, density);
             DockGeometry.Box space = physical.intersect(entry.panel()).intersect(systemSafe);
             content = DockGeometry.centerVertically(content, space);
-            available = new DockGeometry.Box(hub.x(), space.y(), hub.width(), Math.max(0, hub.bottom() - space.y()));
-            tasks = DockGeometry.centerVertically(hub, available);
+            tasks = DockGeometry.centerVertically(safeHub, safeHub);
         }
         DockGeometry.Placement result = new DockGeometry.Placement(chrome.visual(), chrome.touch(), content, chrome.edge(), chrome.measured());
         return new Layout(result, entry, area.contentFrame(), status, controlStatus, hub, available, tasks, DockGeometry.widgetContent(physical, entry, status, density).intersect(systemSafe));
