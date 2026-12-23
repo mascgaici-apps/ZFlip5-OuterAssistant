@@ -22,7 +22,7 @@ final class DockLineIcons {
     // Only absolute M/L/H/V/Z commands are used by the dock glyphs above.
     private static Path parse(String data) {
         Path path = new Path();
-        java.util.regex.Matcher tokens = java.util.regex.Pattern.compile("[MLHVZ]|-?[0-9]+(?:\\\\.[0-9]+)?").matcher(data);
+        java.util.regex.Matcher tokens = java.util.regex.Pattern.compile("[MLHVZ]|-?[0-9]+").matcher(data);
         float x = 0, y = 0;
         while (tokens.find()) {
             String command = tokens.group();
