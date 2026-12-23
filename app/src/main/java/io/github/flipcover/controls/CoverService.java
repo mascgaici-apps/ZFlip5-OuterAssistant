@@ -613,8 +613,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
             android.graphics.Insets mandatory = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures());
             android.graphics.Insets navigation = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.navigationBars());
             android.graphics.Insets navigationBounds = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars());
-            android.graphics.Insets systemInsets = contentInsets(displayInsets, SafeAreaManager.cutout(selected));
-            String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + SafeAreaManager.cutout(selected);
+            android.view.DisplayCutout currentCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
+            if (currentCutout == null) currentCutout = SafeAreaManager.cutout(selected);
+            android.graphics.Insets systemInsets = contentInsets(displayInsets, currentCutout);
+            String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + currentCutout;
             String nextSignature = nextDisplaySignature + ":" + mandatory + ":" + navigation + ":" + navigationBounds + ":" + systemInsets;
             if (!force && nextSignature.equals(signature) && dock != null && dock.isAttachedToWindow() && panelEntry != null && panelEntry.isAttachedToWindow()) { syncEdgeGestureOverlays(selected, size); syncDockVisibility(); resumeNativeCardUpdates(); return; }
             // IME and foreground changes can alter navigation insets on the same display.
@@ -639,7 +641,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             screenContext = context;
             windows = screenContext.getSystemService(WindowManager.class);
             lastMountStage = "计算外屏窗口布局";
-            DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets);
+            DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets, currentCutout);
             lastMountStage = "挂载面板与应用中心宿主";
             ensurePanelHost(); ensureHubHosts();
             lastMountStage = "挂载快捷栏窗口";
@@ -676,18 +678,18 @@ public final class CoverService extends AccessibilityService implements DisplayM
             }
         }
     }
-    private DockGeometry.Box resolveWindowGeometry(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets) {
+    private DockGeometry.Box resolveWindowGeometry(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets, android.view.DisplayCutout currentCutout) {
         float density = screenContext.getResources().getDisplayMetrics().density;
         ArrayList<DockGeometry.Box> cutouts = new ArrayList<>();
-        if (SafeAreaManager.cutout(selected) != null) for (android.graphics.Rect r : SafeAreaManager.cutout(selected).getBoundingRects()) cutouts.add(new DockGeometry.Box(r.left, r.top, r.width(), r.height()));
-        safeArea = SafeAreaManager.resolve(screenContext, prefs, selected, size, systemInsets, safeAreaCalibration == null ? null : safeAreaCalibration.preview(selected));
+        if (currentCutout != null) for (android.graphics.Rect r : currentCutout.getBoundingRects()) cutouts.add(new DockGeometry.Box(r.left, r.top, r.width(), r.height()));
+        safeArea = SafeAreaManager.resolve(screenContext, prefs, selected, size, systemInsets, currentCutout, safeAreaCalibration == null ? null : safeAreaCalibration.preview(selected));
         SafeAreaManager.Chrome chrome = SafeAreaManager.chrome(screenContext, prefs, safeArea, mandatory, navigation, navigationBounds);
         placement = chrome.dock(); DockGeometry.Placement entryAnchor = chrome.anchor();
         int panelHomeInset = chrome.homeInset(); navigationInsetPixels = chrome.navigationInset(); systemInsets = safeArea.effective();
         DockGeometry.Box widgetArea = resolveContentGeometry(size, rotation, cutouts, entryAnchor, systemInsets, panelHomeInset);
         computedEntryGeometryInputs = "显示器=" + selected.getDisplayId() + ", rotation=" + rotation + ", size=" + size.x + "×" + size.y + ", density=" + density
             + "\n计算所用最大窗口度量=" + entryWindowMetrics + "\n" + coverWindowInsets.diagnostics()
-            + "\nDisplay 缺口=" + SafeAreaManager.cutout(selected) + "\n缺口矩形=" + cutouts
+            + "\n当前窗口缺口=" + currentCutout + "\nDisplay 原始缺口=" + SafeAreaManager.cutout(selected) + "\n当前方向缺口矩形=" + cutouts
             + "\n强制手势边衬=" + mandatory + "\n可见导航边衬=" + navigation + "\n忽略可见性的导航边衬=" + navigationBounds
             + "\n正文综合边衬=" + systemInsets + ", 白条 Home 避让=" + panelHomeInset
             + "\n入口设置=" + prefs.entryPosition(rotation) + ", 自动定位=" + prefs.data.getBoolean("auto_placement", true) + ", 导航避让=" + prefs.avoidNavigation() + ", 额外内移dp=" + prefs.navigationGap()
