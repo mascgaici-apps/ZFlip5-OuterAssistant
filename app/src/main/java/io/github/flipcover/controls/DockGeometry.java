@@ -18,35 +18,6 @@ public final class DockGeometry {
         public boolean vertical() { return edge == LEFT || edge == RIGHT; }
     }
     public record Slots(Box pager, Box fixed, int pageSize, int extent) { }
-    /** Pixel bounds for the icon within its existing touch slot. */
-    static Box dockIconBounds(boolean vertical, boolean inwardPositive, Box touch, Box icons, int length, int baseSize, int scale, int inset) {
-        int cross = vertical ? touch.width() : touch.height();
-        int start = vertical ? icons.x() : icons.y();
-        int thickness = vertical ? icons.width() : icons.height();
-        // Keep the icon inside the dock touch window, while reclaiming the
-        // small edge reserve for larger artwork. The previous visual-only lane
-        // cap stopped scaling near 110% on narrow cover-screen placements.
-        int expansion = Math.max(0, inset);
-        // Expand only toward the display interior. Keep the handle-side edge
-        // fixed so larger icons cannot cover the physical edge handle.
-        int low = inwardPositive ? start : 0;
-        int high = inwardPositive ? cross : Math.min(cross, start + thickness);
-        // A shortcut must remain inside both its cross-axis artwork lane and
-        // its own along-axis slot. This prevents the 150% artwork from bleeding
-        // into the next shortcut or the fixed App Center slot.
-        int available = Math.max(1, Math.min(high - low, length));
-        int requested = Math.round(baseSize * (scale + 5) / 100f);
-        int size = Math.max(1, Math.min(requested, available));
-        // Shift the artwork slightly toward the display interior, using
-        // the reclaimed paging-dot band without moving the physical edge handle.
-        int inwardShift = Math.max(0, inset / 6);
-        int center = low + (high - low) / 2 + (inwardPositive ? inwardShift : -inwardShift);
-        center = Math.max(low + size / 2, Math.min(center, high - (size + 1) / 2));
-        int across = Math.max(low, Math.min(center - size / 2, high - size));
-        int along = (length - size) / 2;
-        return vertical ? new Box(across, along, size, size) : new Box(along, across, size, size);
-    }
-
     public record Chrome(Box icons, Box firstHandle, Box secondHandle) { }
     record ClockHandle(Box collapsed, Box expanded) { }
     static Box outsideDisplay(Box target, int edge, int width, int height) {
