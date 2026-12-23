@@ -144,12 +144,13 @@ final class RuntimeSafeAreaChecks {
         DockGeometry.Box widget = owner.resolveContentGeometry(new Point(width, height), rotation, cuts, anchor, actual, Math.max(mandatory.bottom, showNavigation ? navigation.bottom : 0));
         DockGeometry.Box panel = owner.placement.panel(), hub = box(owner, "hubFrame"), statusBox = box(owner, "controlStatusBox"), frame = box(owner, "panelFrame");
         DockGeometry.Box available = box(owner, "hubAvailableFrame"), taskArea = box(owner, "taskFrame");
-        for (DockGeometry.Box area : List.of(panel, hub, available, taskArea, widget, statusBox, box(owner, "cardSafeFrame"))) inside(area, system);
-        if (rotation != android.view.Surface.ROTATION_180) { require(available.equals(hub), "other rotations keep the original launcher bounds"); require(taskArea.equals(hub), "other rotations keep the original task bounds"); }
-        else {
-            require(Math.abs((taskArea.y() - available.y()) - (available.bottom() - taskArea.bottom())) <= 1, "task viewport redistributes only spare vertical space");
-            require(taskArea.height() == Math.min(hub.height(), available.height()), "task preview viewport keeps its previous height when it fits");
-            require(Math.abs((panel.y() - available.y()) - (system.bottom() - panel.bottom())) <= 1, "panel viewport has balanced top and bottom gaps");
+        for (DockGeometry.Box area : List.of(panel, taskArea, widget, statusBox, box(owner, "cardSafeFrame"))) inside(area, system);
+        require(available.equals(hub), "expanded app hub uses one dedicated viewport");
+        require(hub.x() == 0 && hub.right() == width && hub.bottom() == height, "app hub spans the full width and reaches the physical screen bottom");
+        require(hub.y() == (showStatus ? statusBox.bottom() : 0), "app hub top follows the visible status row only");
+        if (rotation == android.view.Surface.ROTATION_180) {
+            require(taskArea.y() >= system.y() && taskArea.bottom() <= system.bottom(), "task viewport remains within system-safe bounds");
+            require(Math.abs((panel.y() - system.y()) - (system.bottom() - panel.bottom())) <= 1, "panel viewport retains its existing balanced top and bottom gaps");
         }
         require(frame.equals(new DockGeometry.Box(0, 0, width, height)), "the backdrop viewport stays full screen");
         DockGeometry.Placement entry = (DockGeometry.Placement) field(owner, "panelEntryPlacement");
