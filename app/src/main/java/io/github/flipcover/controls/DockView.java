@@ -1,8 +1,6 @@
 package io.github.flipcover.controls;
 
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -107,24 +105,12 @@ public final class DockView extends InputSurface {
         if (compact) fixed.setVisibility(GONE);
         fixed.setContentDescription("固定按钮：" + ActionCatalog.label(context, prefs.pinnedAction()));
         fixed.setOnLongClickListener(v -> { listener.configure(); return true; });
-        dots = new View(context) {
-            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(Canvas canvas) {
-                paint.setColor(Ui.chromeColor(prefs)); paint.setAlpha(230); ChromeShadowDrawable.applyShadow(paint, prefs.chromeStyle().equals("contrast") ? density * 1.25f : 0);
-                if (compact || pages.size() < 2) return;
-                int visible = Math.min(3, pages.size()), first = Math.max(0, Math.min(page - 1, pages.size() - visible));
-                float gap = Ui.dp(context, 4), radius = Math.max(1, density * .65f);
-                for (int i = 0; i < visible; i++) {
-                    paint.setColor(Ui.chromeColor(prefs)); paint.setAlpha(i + first == page ? 220 : 95);
-                    float offset = (i - (visible - 1) / 2f) * gap;
-                    DockGeometry.Box bar = chrome.firstHandle();
-                    float x = placement.vertical() ? bar.x() + bar.width() / 2f : visualX + visual.width() / 2f + offset;
-                    float y = placement.vertical() ? visualY + visual.height() / 2f + offset : bar.y() + bar.height() / 2f;
-                    canvas.drawCircle(x, y, radius, paint);
-                }
-            }
-        };
-        dots.setLayerType(LAYER_TYPE_SOFTWARE, null); dots.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); addView(dots, new FrameLayout.LayoutParams(-1, -1));
+        // Page-count dots are intentionally hidden: they overlap the shortcut artwork
+        // without contributing layout or touch space. The icon slots remain the hit targets.
+        dots = new View(context);
+        dots.setTag("paging-dots");
+        dots.setVisibility(GONE);
+        addView(dots, new FrameLayout.LayoutParams(-1, -1));
         page = Math.max(0, Math.min(total - 1, initialPage)); snap(false);
     }
     private ImageButton actionButton(Context context, String id, int length) {
