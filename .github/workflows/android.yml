@@ -157,7 +157,7 @@ jobs:
   android-emulator:
     name: Android emulator regression
     needs: [android]
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider')
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider' || github.ref == 'refs/heads/feature/apphub-icon-visual-refine')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
