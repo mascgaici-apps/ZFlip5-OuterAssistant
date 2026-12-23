@@ -624,7 +624,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             // existing window still handles IME resizing without losing its input connection.
             if (!force && retainHubSession(nextDisplaySignature)) { hubInsetsDeferred = true; return; }
             hubInsetsDeferred = false;
-            if (!force && nextDisplaySignature.equals(displaySignature) && updateWindowInsets(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets)) {
+            if (!force && nextDisplaySignature.equals(displaySignature) && updateWindowInsets(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets, currentCutout)) {
                 signature = nextSignature; resumeNativeCardUpdates(); return;
             }
             String reopen = homeClosing ? "" : panelPage; boolean reopenHub = !homeClosing && hub != null && !hub.closing() && hub != openingTaskHub, expandedHub = reopenHub && hub.expanded(), reopenTasks = reopenHub && hub.showingTasks();
@@ -702,13 +702,13 @@ public final class CoverService extends AccessibilityService implements DisplayM
         return widgetArea;
     }
     /** Insets can change between apps without invalidating the mounted chrome or its subscriptions. */
-    private boolean updateWindowInsets(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets) {
+    private boolean updateWindowInsets(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets, android.view.DisplayCutout currentCutout) {
         if (windows == null || screenContext == null || dock == null || !dock.isAttachedToWindow() || panelEntry == null || !panelEntry.isAttachedToWindow()
             || prefs.statusEnabled() && (statusBar == null || !statusBar.isAttachedToWindow())
             || panel != null || hub != null || panelPush != null || hubPush != null || panelDragging || panelPulling || homeClosing || panelAnimation != null || sceneBootstrap != null) return false;
         DockGeometry.Placement oldDock = dockPlacement;
         DockGeometry.ClockHandle oldHandle = dockHandlePositions;
-        DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets);
+        DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets, currentCutout);
         if (!sameDockShape(oldDock, placement)) return false;
         // DockView owns immutable local slots; insets only translate this equivalent shape.
         dockPlacement = placement;
