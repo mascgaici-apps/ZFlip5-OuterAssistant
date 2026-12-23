@@ -84,7 +84,7 @@ final class SafeAreaManager {
     /** Cutout rectangles are already expressed in the current display orientation.
      * Deriving all four edges from them prevents a stale natural-orientation bottom
      * safe inset from creating a phantom blank strip after a quarter-turn. */
-    static Insets cutoutInsets(List<DockGeometry.Box> cutouts, int width, int height) {
+    static SafeAreaGeometry.Edges cutoutEdges(List<DockGeometry.Box> cutouts, int width, int height) {
         int left = 0, top = 0, right = 0, bottom = 0;
         for (DockGeometry.Box rect : cutouts) {
             if (rect.x() <= 0) left = Math.max(left, rect.right());
@@ -92,7 +92,11 @@ final class SafeAreaManager {
             if (rect.right() >= width) right = Math.max(right, width - rect.x());
             if (rect.bottom() >= height) bottom = Math.max(bottom, height - rect.y());
         }
-        return Insets.of(left, top, right, bottom);
+        return new SafeAreaGeometry.Edges(left, top, right, bottom);
+    }
+    static Insets cutoutInsets(List<DockGeometry.Box> cutouts, int width, int height) {
+        SafeAreaGeometry.Edges edges = cutoutEdges(cutouts, width, height);
+        return Insets.of(edges.left(), edges.top(), edges.right(), edges.bottom());
     }
     static Insets cutoutInsets(DisplayCutout cutout, int width, int height) {
         if (cutout == null) return Insets.NONE;
