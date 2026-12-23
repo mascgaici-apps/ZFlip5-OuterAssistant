@@ -26,12 +26,10 @@ public final class DockGeometry {
         int low = inwardPositive ? start : 0;
         int high = inwardPositive ? cross : start + thickness;
         int available = Math.max(1, Math.min(high - low, length - inset));
-        // Preserve an 8dp-like normal size when possible. On unusually shallow
-        // cutout lanes, map the whole slider range proportionally to the actual
-        // available lane instead of clamping every larger setting to one size.
-        int requested = baseSize * 3 / 2 <= available
-            ? Math.round(baseSize * scale / 100f)
-            : Math.round(available * scale / 150f);
+        // Keep the previous 75% setting as the new 70% baseline, then scale
+        // the real drawable continuously. Only the safe artwork lane may cap it;
+        // the button's touch slot and hit testing are never enlarged.
+        int requested = Math.round(baseSize * (scale + 5) / 100f);
         int size = Math.max(1, Math.min(requested, available));
         int center = start + thickness / 2;
         int across = Math.max(low, Math.min(center - size / 2, high - size));
