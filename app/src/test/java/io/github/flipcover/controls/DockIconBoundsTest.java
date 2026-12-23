@@ -34,6 +34,16 @@ public class DockIconBoundsTest {
         assertTrue(at150.width() > at100.width());
         assertEquals(at150.width(), at150.height());
     }
+    @Test public void maximumScaleNeverCrossesItsOwnShortcutSlot() {
+        DockGeometry.Box touch = box(0, 0, 80, 44), icons = box(0, 5, 80, 23);
+        DockGeometry.Box at100 = DockGeometry.dockIconBounds(false, true, touch, icons, 35, 23, 100, 12);
+        DockGeometry.Box at150 = DockGeometry.dockIconBounds(false, true, touch, icons, 35, 23, 150, 12);
+        assertTrue(at150.width() > at100.width());
+        assertTrue(at150.width() <= 35);
+        assertEquals(at150.width(), at150.height());
+        assertTrue(at150.x() >= 0);
+        assertTrue(at150.right() <= 35);
+    }
     @Test public void oddPixelBoundsRemainSquare() {
         DockGeometry.Box b = DockGeometry.dockIconBounds(false, true,
             box(0, 0, 81, 44), box(0, 5, 81, 23), 81, 24, 100, 8);
