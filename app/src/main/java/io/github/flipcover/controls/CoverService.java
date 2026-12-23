@@ -1645,7 +1645,9 @@ public final class CoverService extends AccessibilityService implements DisplayM
         content.cardHosted();
         hubCard = new InterfaceCard(screenContext, prefs, content.showingTasks() ? InterfaceCard.TASKS : InterfaceCard.LAUNCHER, content, content::preparePanelPush, content::dispose);
         hubCard.plateVisible(content.showingTasks());
-        if (content.showingTasks()) hubCard.contentOwnsInsets();
+        // The hub frame is already positioned below the optional status row.
+        // Do not apply InterfaceCard's generic extra 10dp status-bar content padding.
+        hubCard.contentOwnsInsets();
         if (hubFrame != null && panelFrame != null) {
             hubCard.frameBounds(panelFrame, cardSafeBounds());
             if (!content.showingTasks()) {
