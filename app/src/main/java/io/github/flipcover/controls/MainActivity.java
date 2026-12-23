@@ -537,8 +537,8 @@ public final class MainActivity extends Activity {
         if (kind.equals("dock")) {
             LinearLayout preview = group("dock-preview-group"); addDockPreview(preview);
             choice(preview, "每页按钮", "dock-count", new String[]{"2 个", "3 个", "4 个", "5 个"}, new Object[]{2, 3, 4, 5}, () -> prefs.perPage(), value -> { prefs.data.edit().putInt("per_page", (int) value).apply(); View old = preview.findViewWithTag("dock-preview"); preview.removeView(old); addDockPreview(preview); });
-            slider(preview, "按钮图标大小", "dock-button-scale", 75, 170, Math.min(170, prefs.dockButtonScale()), "%", value -> { View old = preview.findViewWithTag("dock-preview"); if (old != null) preview.removeView(old); addDockPreview(preview, value); }, value -> prefs.data.edit().putInt("dock_button_scale", value).apply());
-            note("只调整图标显示大小；点击热区不随图标缩小，仍覆盖完整按钮槽位，并保留至少 44dp 的触摸深度。");
+            slider(preview, "按钮图标大小", "dock-button-scale", 70, 150, Math.max(70, Math.min(150, prefs.dockButtonScale())), "%", value -> { prefs.data.edit().putInt("dock_button_scale", value).apply(); View old = preview.findViewWithTag("dock-preview"); if (old != null) preview.removeView(old); addDockPreview(preview, value); }, value -> prefs.data.edit().putInt("dock_button_scale", value).apply());
+            note("实时调整缺口位置快捷栏中实际显示的图标大小（70%～150%）；拖动滑条时同步更新外屏快捷栏，预览仅作辅助。点击热区保持完整按钮槽位，不随图标缩放。");
             LinearLayout options = group("dock-options"); options.addView(SettingsUi.valueRow(this, "固定按钮", ActionCatalog.label(this, prefs.pinnedAction()), () -> { editing = "pinned"; library("builtin", false); }));
             choice(options, "Home 按钮效果", "dock-home-action", new String[]{"返回锁屏页面（时钟首页）", "返回应用中心（需 Shizuku）"}, new Object[]{"clock", "cards"}, () -> prefs.homeAction(), value -> prefs.data.edit().putString("home_action", (String) value).apply());
             choice(options, "起步阻尼", "dock-damping", new String[]{"轻", "标准", "强"}, new Object[]{0, 1, 2}, () -> prefs.damping(), value -> prefs.data.edit().putInt("damping", (int) value).apply());
