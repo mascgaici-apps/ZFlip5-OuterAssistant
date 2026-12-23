@@ -121,48 +121,56 @@ final class DockInputChecks {
     }
     private void checkButtonScaleAndHitArea() {
         int[] scales = {70, 85, 100, 115, 130, 150};
-        float[] renderedWidths = new float[scales.length], renderedHeights = new float[scales.length];
-        int slotLength = -1;
-        for (int i = 0; i < scales.length; i++) {
-            prefs.data.edit().putInt("dock_button_scale", scales[i]).commit();
-            mount(false, 0);
-            FrameLayout pager = dock.findViewWithTag("paging-area");
-            View dots = dock.findViewWithTag("paging-dots");
-            View fixed = dock.findViewWithTag("fixed-action");
-            require(dots != null && dots.getVisibility() == View.GONE, "page-count dots remain hidden");
-            require(pager.getClipChildren() && pager.getClipToPadding(), "later shortcut pages are clipped before the fixed action slot");
-            int pagerEnd = vertical() ? pager.getBottom() : pager.getRight();
-            int fixedStart = vertical() ? fixed.getTop() : fixed.getLeft();
-            require(pagerEnd == fixedStart, "fixed action owns a separate non-overlapping slot");
-            LinearLayout first = (LinearLayout) ((LinearLayout) pager.getChildAt(0)).getChildAt(0);
-            require(first.getChildCount() == 4, "five visible dock actions are four paged shortcuts plus one fixed action");
-            View button = first.getChildAt(0);
-            int length = vertical() ? button.getHeight() : button.getWidth();
-            if (slotLength < 0) slotLength = length;
-            require(length == slotLength, "changing icon size preserves the complete shortcut slot hit area");
-            android.widget.ImageButton imageButton = (android.widget.ImageButton) button;
-            android.graphics.drawable.Drawable drawable = imageButton.getDrawable();
-            android.graphics.RectF rendered = new android.graphics.RectF(0, 0, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
-            imageButton.getImageMatrix().mapRect(rendered);
-            renderedWidths[i] = rendered.width() * imageButton.getScaleX();
-            renderedHeights[i] = rendered.height() * imageButton.getScaleY();
-            require(renderedWidths[i] > 0 && renderedHeights[i] > 0, "shortcut drawable has measurable on-screen bounds");
-            if (i > 0) require(renderedWidths[i] > renderedWidths[i - 1] && renderedHeights[i] > renderedHeights[i - 1],
-                "actual on-screen drawable grows at every slider step");
-            float[] center = center(button);
-            float fraction = vertical() ? center[1] / dock.getHeight() : center[0] / dock.getWidth();
-            int before = actions.size();
-            for (float depth : new float[]{dp(22), dp(40)}) {
-                drag(point(fraction, depth), 0, 0, MotionEvent.ACTION_UP);
-                require(actions.size() == ++before && actions.get(before - 1).equals(prefs.scrollingActions().get(0)),
-                    "each scale keeps the complete original touch slot tappable at depth " + depth);
+        // Exercise every supported edge and hand. The edge loop in run() ends
+        // with edge == 4, so this check must never inherit that sentinel value.
+        for (int testedEdge = DockGeometry.BOTTOM; testedEdge <= DockGeometry.RIGHT; testedEdge++) {
+            edge = testedEdge;
+            for (String hand : List.of("left", "right")) {
+                prefs.data.edit().putString("hand_side", hand).commit();
+                float[] renderedWidths = new float[scales.length], renderedHeights = new float[scales.length];
+                int slotLength = -1;
+                for (int i = 0; i < scales.length; i++) {
+                    prefs.data.edit().putInt("dock_button_scale", scales[i]).commit();
+                    mount(false, 0);
+                    FrameLayout pager = dock.findViewWithTag("paging-area");
+                    View dots = dock.findViewWithTag("paging-dots");
+                    View fixed = dock.findViewWithTag("fixed-action");
+                    require(dots != null && dots.getVisibility() == View.GONE, "page-count dots remain hidden");
+                    require(pager.getClipChildren() && pager.getClipToPadding(), "later shortcut pages are clipped before the fixed action slot");
+                    int pagerEnd = vertical() ? pager.getBottom() : pager.getRight();
+                    int fixedStart = vertical() ? fixed.getTop() : fixed.getLeft();
+                    require(pagerEnd == fixedStart, "fixed action owns a separate non-overlapping slot");
+                    LinearLayout first = (LinearLayout) ((LinearLayout) pager.getChildAt(0)).getChildAt(0);
+                    require(first.getChildCount() == 4, "five visible dock actions are four paged shortcuts plus one fixed action");
+                    View button = first.getChildAt(0);
+                    int length = vertical() ? button.getHeight() : button.getWidth();
+                    if (slotLength < 0) slotLength = length;
+                    require(length == slotLength, "changing icon size preserves the complete shortcut slot hit area");
+                    android.widget.ImageButton imageButton = (android.widget.ImageButton) button;
+                    android.graphics.drawable.Drawable drawable = imageButton.getDrawable();
+                    android.graphics.RectF rendered = new android.graphics.RectF(0, 0, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
+                    imageButton.getImageMatrix().mapRect(rendered);
+                    renderedWidths[i] = rendered.width() * imageButton.getScaleX();
+                    renderedHeights[i] = rendered.height() * imageButton.getScaleY();
+                    require(renderedWidths[i] > 0 && renderedHeights[i] > 0, "shortcut drawable has measurable on-screen bounds");
+                    if (i > 0) require(renderedWidths[i] > renderedWidths[i - 1] && renderedHeights[i] > renderedHeights[i - 1],
+                        "actual on-screen drawable grows at every slider step");
+                    float[] center = center(button);
+                    float fraction = vertical() ? center[1] / dock.getHeight() : center[0] / dock.getWidth();
+                    int before = actions.size();
+                    for (float depth : new float[]{dp(22), dp(40)}) {
+                        drag(point(fraction, depth), 0, 0, MotionEvent.ACTION_UP);
+                        require(actions.size() == ++before && actions.get(before - 1).equals(prefs.scrollingActions().get(0)),
+                            "each scale keeps the complete original touch slot tappable at depth " + depth);
+                    }
+                }
+                require(renderedWidths[0] < renderedWidths[2] && renderedWidths[2] < renderedWidths[5]
+                    && renderedHeights[0] < renderedHeights[2] && renderedHeights[2] < renderedHeights[5],
+                    "70%, 100%, and 150% produce progressively different on-screen icon sizes");
+                require(renderedWidths[5] >= renderedWidths[2] * 1.4f && renderedHeights[5] >= renderedHeights[2] * 1.4f,
+                    "150% produces at least 40% more drawable size than 100%, not an early 110% plateau");
             }
         }
-        require(renderedWidths[0] < renderedWidths[2] && renderedWidths[2] < renderedWidths[5]
-            && renderedHeights[0] < renderedHeights[2] && renderedHeights[2] < renderedHeights[5],
-            "70%, 100%, and 150% produce progressively different on-screen icon sizes");
-        require(renderedWidths[5] >= renderedWidths[2] * 1.4f && renderedHeights[5] >= renderedHeights[2] * 1.4f,
-            "150% produces at least 40% more drawable size than 100%, not an early 110% plateau");
         prefs.data.edit().putInt("dock_button_scale", 100).commit();
     }
     private void checkButtonTaps() {
