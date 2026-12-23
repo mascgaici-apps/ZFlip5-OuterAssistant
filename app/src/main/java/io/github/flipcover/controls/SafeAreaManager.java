@@ -81,33 +81,24 @@ final class SafeAreaManager {
         return new Chrome(dock, anchor, Math.max(mandatory.bottom, navigation.bottom), navigationInset, Insets.max(area.effective(), mandatory));
     }
     static String identity(Display display) { Point size = physicalSize(display); return display.getDisplayId() + ":" + display.getName() + ":" + size.x + "x" + size.y; }
-    static Insets automaticInsets(WindowInsets insets, DisplayCutout cutout) {
-        Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.mandatorySystemGestures());
-        return Insets.max(safe, cutoutInsets(cutout));
-    }
-    /** Derive cutout reserves from its current-orientation rectangles, not safeInsetBottom etc.
-     * Samsung can retain natural-orientation safe inset values after the display rotates. */
-    static Insets cutoutInsets(DisplayCutout cutout) {
-        if (cutout == null) return Insets.NONE;
+    /** Cutout rectangles are already expressed in the current display orientation.
+     * Deriving all four edges from them prevents a stale natural-orientation bottom
+     * safe inset from creating a phantom blank strip after a quarter-turn. */
+    static Insets cutoutInsets(List<DockGeometry.Box> cutouts, int width, int height) {
         int left = 0, top = 0, right = 0, bottom = 0;
-        for (Rect rect : cutout.getBoundingRects()) {
-            if (rect.left <= 0) left = Math.max(left, rect.right);
-            if (rect.top <= 0) top = Math.max(top, rect.bottom);
-            if (rect.right >= cutout.getSafeInsetLeft() + cutout.getSafeInsetRight()) right = Math.max(right, cutout.getSafeInsetRight());
-            if (rect.bottom >= cutout.getSafeInsetTop() + cutout.getSafeInsetBottom()) bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+        for (DockGeometry.Box rect : cutouts) {
+            if (rect.x() <= 0) left = Math.max(left, rect.right());
+            if (rect.y() <= 0) top = Math.max(top, rect.bottom());
+            if (rect.right() >= width) right = Math.max(right, width - rect.x());
+            if (rect.bottom() >= height) bottom = Math.max(bottom, height - rect.y());
         }
         return Insets.of(left, top, right, bottom);
     }
     static Insets cutoutInsets(DisplayCutout cutout, int width, int height) {
         if (cutout == null) return Insets.NONE;
-        int left = 0, top = 0, right = 0, bottom = 0;
-        for (Rect rect : cutout.getBoundingRects()) {
-            if (rect.left <= 0) left = Math.max(left, rect.right);
-            if (rect.top <= 0) top = Math.max(top, rect.bottom);
-            if (rect.right >= width) right = Math.max(right, width - rect.left);
-            if (rect.bottom >= height) bottom = Math.max(bottom, height - rect.top);
-        }
-        return Insets.of(left, top, right, bottom);
+        List<DockGeometry.Box> bounds = new ArrayList<>();
+        for (Rect rect : cutout.getBoundingRects()) bounds.add(new DockGeometry.Box(rect.left, rect.top, rect.width(), rect.height()));
+        return cutoutInsets(bounds, width, height);
     }
     static Insets automaticInsets(WindowInsets insets, DisplayCutout cutout, int width, int height) {
         Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.mandatorySystemGestures());
