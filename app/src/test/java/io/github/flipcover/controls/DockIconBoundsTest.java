@@ -41,8 +41,9 @@ public class DockIconBoundsTest {
         assertTrue(at150.width() > at100.width());
         assertTrue(at150.width() <= 38);
         assertEquals(at150.width(), at150.height());
-        assertTrue(at150.x() >= 0);
-        assertTrue(at150.right() <= 38);
+        // Horizontal docks return x along the slot and y across the artwork lane.
+        assertTrue(at150.y() >= 0);
+        assertTrue(at150.bottom() <= 43);
     }
     @Test public void oddPixelBoundsRemainSquare() {
         DockGeometry.Box b = DockGeometry.dockIconBounds(false, true,
