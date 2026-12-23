@@ -128,7 +128,7 @@ final class DockInputChecks {
             mount(false, 0);
             FrameLayout pager = dock.findViewWithTag("paging-area");
             View dots = dock.findViewWithTag("paging-dots");
-            require(dots != null && dots.getVisibility() == View.GONE, "page-count dots are hidden so shortcut artwork stays unobstructed");
+            require(dots != null && dots.getVisibility() == View.GONE, "page-count dots remain hidden");
             LinearLayout first = (LinearLayout) ((LinearLayout) pager.getChildAt(0)).getChildAt(0);
             View button = first.getChildAt(0);
             int length = vertical() ? button.getHeight() : button.getWidth();
@@ -138,25 +138,23 @@ final class DockInputChecks {
             android.graphics.drawable.Drawable drawable = imageButton.getDrawable();
             android.graphics.RectF rendered = new android.graphics.RectF(0, 0, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
             imageButton.getImageMatrix().mapRect(rendered);
-            renderedWidths[i] = rendered.width();
-            renderedHeights[i] = rendered.height();
-            require(renderedWidths[i] > 0 && renderedHeights[i] > 0, "shortcut drawable has measurable rendered bounds");
-            if (i > 0) {
-                require(renderedWidths[i] > renderedWidths[i - 1] && renderedHeights[i] > renderedHeights[i - 1],
-                    "the actual drawable rendering grows at every slider step");
-            }
+            renderedWidths[i] = rendered.width() * imageButton.getScaleX();
+            renderedHeights[i] = rendered.height() * imageButton.getScaleY();
+            require(renderedWidths[i] > 0 && renderedHeights[i] > 0, "shortcut drawable has measurable on-screen bounds");
+            if (i > 0) require(renderedWidths[i] > renderedWidths[i - 1] && renderedHeights[i] > renderedHeights[i - 1],
+                "actual on-screen drawable grows at every slider step");
             float[] center = center(button);
             float fraction = vertical() ? center[1] / dock.getHeight() : center[0] / dock.getWidth();
             int before = actions.size();
             for (float depth : new float[]{dp(22), dp(40)}) {
                 drag(point(fraction, depth), 0, 0, MotionEvent.ACTION_UP);
                 require(actions.size() == ++before && actions.get(before - 1).equals(prefs.scrollingActions().get(0)),
-                    "each icon scale keeps the complete 44dp touch slot tappable at depth " + depth);
+                    "each scale keeps the complete original touch slot tappable at depth " + depth);
             }
         }
         require(renderedWidths[0] < renderedWidths[2] && renderedWidths[2] < renderedWidths[5]
             && renderedHeights[0] < renderedHeights[2] && renderedHeights[2] < renderedHeights[5],
-            "actual rendered shortcut artwork is visibly smaller at 70%, normal at 100%, and larger at 150%; hit slots remain full-size");
+            "70%, 100%, and 150% produce progressively different on-screen icon sizes");
         prefs.data.edit().putInt("dock_button_scale", 100).commit();
     }
     private void checkButtonTaps() {
@@ -241,18 +239,20 @@ final class DockInputChecks {
         android.graphics.drawable.LayerDrawable marked = (android.graphics.drawable.LayerDrawable) ((android.widget.ImageButton) fixed).getDrawable();
         require(marked.getDrawable(0).getAlpha() == Math.round(255 * .3f) && marked.getDrawable(1).getAlpha() == Math.round(255 * AppLauncherStyle.DOCK_DISABLED_ALPHA), "disabled icon and prohibition mark match native card opacity");
         require(marked.getLayerGravity(1) == android.view.Gravity.CENTER && marked.getLayerWidth(1) == Math.round(marked.getDrawable(0).getIntrinsicWidth() * AppLauncherStyle.DOCK_DISABLED_SCALE), "prohibition mark uses the native card size and centering");
+        float baselineX = fixed.getTranslationX(), baselineY = fixed.getTranslationY();
         dock.launcherDisabled(true);
-        require(fixed.getAlpha() == 1 && fixed.getTranslationX() == 0 && fixed.getTranslationY() == 0, "late card confirmation preserves the visible slot");
+        require(fixed.getAlpha() == 1 && fixed.getTranslationX() == baselineX && fixed.getTranslationY() == baselineY, "late card confirmation preserves the visible slot");
         fixed.performClick(); require(actions.isEmpty(), "pending initial launcher cannot be clicked");
         FrameLayout pager = dock.findViewWithTag("paging-area"); LinearLayout first = (LinearLayout) ((LinearLayout) pager.getChildAt(0)).getChildAt(0);
         View other = first.getChildAt(1); require(other.getAlpha() == 1 && other.isEnabled(), "initial card wait does not delay ordinary shortcuts");
     }
     private void checkLauncherFeedback() throws Exception {
-        test.runOnMainSync(() -> { edge = DockGeometry.RIGHT; mount(false, 0); View fixed = dock.findViewWithTag("fixed-action"); drag(center(fixed), 0, 0, MotionEvent.ACTION_UP); });
+        final float[] baseline = new float[3];
+        test.runOnMainSync(() -> { edge = DockGeometry.RIGHT; mount(false, 0); View fixed = dock.findViewWithTag("fixed-action"); baseline[0] = fixed.getScaleX(); baseline[1] = fixed.getTranslationX(); baseline[2] = fixed.getTranslationY(); drag(center(fixed), 0, 0, MotionEvent.ACTION_UP); });
         SystemClock.sleep(80);
         test.runOnMainSync(() -> {
             View fixed = dock.findViewWithTag("fixed-action"); android.graphics.Matrix matrix = new android.graphics.Matrix(); RuntimeVisuals.control(fixed).matrix(matrix);
-            require(!matrix.isIdentity() && fixed.getScaleX() == 1 && fixed.getTranslationX() == 0, "tap visibly scales paint without moving layout or touch bounds");
+            require(!matrix.isIdentity() && fixed.getScaleX() == baseline[0] && fixed.getTranslationX() == baseline[1] && fixed.getTranslationY() == baseline[2], "tap feedback preserves enlarged icon baseline geometry");
         });
         SystemClock.sleep(350);
         test.runOnMainSync(() -> {
