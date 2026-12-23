@@ -87,13 +87,18 @@ final class SafeAreaManager {
     }
     static Insets cutoutInsets(DisplayCutout cutout) { return cutout == null ? Insets.NONE : Insets.of(cutout.getSafeInsetLeft(), cutout.getSafeInsetTop(), cutout.getSafeInsetRight(), cutout.getSafeInsetBottom()); }
     static Snapshot resolve(Context context, Prefs prefs, Display display, Point size, Insets automatic, SafeAreaGeometry.Profile preview) {
+        return resolve(context, prefs, display, size, automatic, cutout(display), preview);
+    }
+    /** Prefer the selected display's current WindowInsets cutout: Samsung may expose
+     * Display.getCutout() in its natural-orientation coordinates after a 90/270 turn. */
+    static Snapshot resolve(Context context, Prefs prefs, Display display, Point size, Insets automatic, DisplayCutout currentCutout, SafeAreaGeometry.Profile preview) {
         SafeAreaGeometry.Profile profile = preview == null ? prefs.safeArea(display.getRotation()) : preview;
         boolean matches = profile != null && profile.matches(identity(display), size.x, size.y);
         boolean manual = matches && profile.manual();
         Insets effective = automatic;
         if (manual) { SafeAreaGeometry.Edges e = profile.edges().clipped(); effective = Insets.of(e.left(), e.top(), e.right(), e.bottom()); }
         List<DockGeometry.Box> cutouts = new ArrayList<>();
-        if (display.getCutout() != null) for (android.graphics.Rect r : display.getCutout().getBoundingRects()) cutouts.add(new DockGeometry.Box(r.left, r.top, r.width(), r.height()));
+        if (currentCutout != null) for (android.graphics.Rect r : currentCutout.getBoundingRects()) cutouts.add(new DockGeometry.Box(r.left, r.top, r.width(), r.height()));
         return new Snapshot(display.getDisplayId(), identity(display), display.getRotation(), size.x, size.y, context.getResources().getDisplayMetrics().density, manual, profile != null && profile.manual() && !matches, automatic, effective, List.copyOf(cutouts));
     }
     static Layout contents(Context context, Prefs prefs, Snapshot area, DockGeometry.Placement dock, DockGeometry.Placement anchor, int homeInset) {
