@@ -50,6 +50,18 @@ final class LauncherWallpaperEditorView extends View {
     }
     void resetPosition() { zoom = 1f; horizontal = vertical = .5f; save(); invalidate(); }
     void opacity(int percent) { opacity = Math.max(0, Math.min(100, percent)) * 255 / 100; invalidate(); }
+    /** A checkerboard makes transparent portions visible instead of hiding them on an opaque preview fill. */
+    private void drawTransparencyGrid(Canvas canvas) {
+        float cell = 16f * getResources().getDisplayMetrics().density;
+        paint.setShader(null);
+        for (int y = 0; y < getHeight(); y += Math.max(1, (int) cell)) {
+            for (int x = 0; x < getWidth(); x += Math.max(1, (int) cell)) {
+                boolean light = (((int) (x / cell)) + ((int) (y / cell))) % 2 == 0;
+                paint.setColor(light ? 0xFFE5E7EB : 0xFF9CA3AF);
+                canvas.drawRect(x, y, Math.min(getWidth(), x + cell), Math.min(getHeight(), y + cell), paint);
+            }
+        }
+    }
     private Bitmap builtInWallpaper(String preset) {
         int[] colors = switch (preset) {
             case "aurora" -> new int[]{0xFF071B36, 0xFF075B70, 0xFF19A68F, 0xFF10233F};
@@ -77,7 +89,7 @@ final class LauncherWallpaperEditorView extends View {
     }
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        canvas.drawColor(0xff151922);
+        drawTransparencyGrid(canvas);
         if (solidColor != android.graphics.Color.TRANSPARENT) {
             paint.setColor(solidColor); paint.setAlpha(opacity); canvas.drawRect(0, 0, getWidth(), getHeight(), paint); paint.setAlpha(255);
             paint.setColor(0x33000000); canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
