@@ -29,11 +29,11 @@ public class SafeAreaGeometryTest {
                 ? new DockGeometry.Box(654, 0, 66, 369)
                 : new DockGeometry.Box(0, 379, 66, 369);
             var insets = SafeAreaManager.cutoutEdges(List.of(cutout), width, height);
-            assertEquals(rotation == 1 ? 0 : 66, insets.left);
-            assertEquals(rotation == 1 ? 66 : 0, insets.right);
-            assertEquals(0, insets.top);
-            assertEquals("a side-mounted notch must never reserve the bottom edge", 0, insets.bottom);
-            var content = new SafeAreaGeometry.Edges(insets.left, insets.top, insets.right, insets.bottom).frame(width, height);
+            assertEquals(rotation == 1 ? 0 : 66, insets.left());
+            assertEquals(rotation == 1 ? 66 : 0, insets.right());
+            assertEquals(0, insets.top());
+            assertEquals("a side-mounted notch must never reserve the bottom edge", 0, insets.bottom());
+            var content = new SafeAreaGeometry.Edges(insets.left(), insets.top(), insets.right(), insets.bottom()).frame(width, height);
             assertEquals("the app hub background must reach the bottom after a 90-degree turn", height, content.bottom());
         }
     }
