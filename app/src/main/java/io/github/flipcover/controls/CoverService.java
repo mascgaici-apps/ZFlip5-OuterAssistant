@@ -1278,7 +1278,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         Point size = SafeAreaManager.rawDisplaySize(selected); float density = CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density;
         int[] origin = new int[2]; SafeAreaManager.screenLocation(host, origin);
         DockGeometry.Box frame = new DockGeometry.Box(origin[0], origin[1], host.getWidth(), host.getHeight());
-        if (coverWindowInsets.observe(mounted, windowGeometry(selected, size, density, sample.insets().getDisplayCutout() == null ? SafeAreaManager.cutout(selected) : sample.insets().getDisplayCutout())), host.getDisplay() == null ? -1 : host.getDisplay().getDisplayId(), host.getResources().getDisplayMetrics().density, frame, sample.insets(), sample.revision())) scheduleDisplay();
+        if (coverWindowInsets.observe(mounted, windowGeometry(selected, size, density, sample.insets().getDisplayCutout() == null ? SafeAreaManager.cutout(selected) : sample.insets().getDisplayCutout()), host.getDisplay() == null ? -1 : host.getDisplay().getDisplayId(), host.getResources().getDisplayMetrics().density, frame, sample.insets(), sample.revision())) scheduleDisplay();
         return frame.equals(new DockGeometry.Box(0, 0, size.x, size.y));
     }
     void closePanel() { closePanel(false); }
