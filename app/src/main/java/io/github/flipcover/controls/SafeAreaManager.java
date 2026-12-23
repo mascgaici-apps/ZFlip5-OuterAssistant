@@ -82,10 +82,37 @@ final class SafeAreaManager {
     }
     static String identity(Display display) { Point size = physicalSize(display); return display.getDisplayId() + ":" + display.getName() + ":" + size.x + "x" + size.y; }
     static Insets automaticInsets(WindowInsets insets, DisplayCutout cutout) {
-        Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.mandatorySystemGestures() | WindowInsets.Type.displayCutout());
+        Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.mandatorySystemGestures());
         return Insets.max(safe, cutoutInsets(cutout));
     }
-    static Insets cutoutInsets(DisplayCutout cutout) { return cutout == null ? Insets.NONE : Insets.of(cutout.getSafeInsetLeft(), cutout.getSafeInsetTop(), cutout.getSafeInsetRight(), cutout.getSafeInsetBottom()); }
+    /** Derive cutout reserves from its current-orientation rectangles, not safeInsetBottom etc.
+     * Samsung can retain natural-orientation safe inset values after the display rotates. */
+    static Insets cutoutInsets(DisplayCutout cutout) {
+        if (cutout == null) return Insets.NONE;
+        int left = 0, top = 0, right = 0, bottom = 0;
+        for (Rect rect : cutout.getBoundingRects()) {
+            if (rect.left <= 0) left = Math.max(left, rect.right);
+            if (rect.top <= 0) top = Math.max(top, rect.bottom);
+            if (rect.right >= cutout.getSafeInsetLeft() + cutout.getSafeInsetRight()) right = Math.max(right, cutout.getSafeInsetRight());
+            if (rect.bottom >= cutout.getSafeInsetTop() + cutout.getSafeInsetBottom()) bottom = Math.max(bottom, cutout.getSafeInsetBottom());
+        }
+        return Insets.of(left, top, right, bottom);
+    }
+    static Insets cutoutInsets(DisplayCutout cutout, int width, int height) {
+        if (cutout == null) return Insets.NONE;
+        int left = 0, top = 0, right = 0, bottom = 0;
+        for (Rect rect : cutout.getBoundingRects()) {
+            if (rect.left <= 0) left = Math.max(left, rect.right);
+            if (rect.top <= 0) top = Math.max(top, rect.bottom);
+            if (rect.right >= width) right = Math.max(right, width - rect.left);
+            if (rect.bottom >= height) bottom = Math.max(bottom, height - rect.top);
+        }
+        return Insets.of(left, top, right, bottom);
+    }
+    static Insets automaticInsets(WindowInsets insets, DisplayCutout cutout, int width, int height) {
+        Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.mandatorySystemGestures());
+        return Insets.max(safe, cutoutInsets(cutout, width, height));
+    }
     static Snapshot resolve(Context context, Prefs prefs, Display display, Point size, Insets automatic, SafeAreaGeometry.Profile preview) {
         return resolve(context, prefs, display, size, automatic, cutout(display), preview);
     }
@@ -185,7 +212,7 @@ final class SafeAreaManager {
      * without it, use physical cutout plus saved manual bounds, then map into the actual host once. */
     static DockGeometry.Box nativeContent(Context context, Prefs prefs, Display display, Point size, DockGeometry.Box runtime) {
         if (runtime != null) return runtime;
-        Snapshot area = resolve(context, prefs, display, size, cutoutInsets(cutout(display)), null);
+        Snapshot area = resolve(context, prefs, display, size, cutoutInsets(cutout(display), size.x, size.y), null);
         return area.contentFrame();
     }
     static WidgetSafeArea.Frame nativeFrame(float width, float height, Point display, float density, DockGeometry.Box safe, DockGeometry.Box host) {
@@ -206,7 +233,7 @@ final class SafeAreaManager {
             && area.identity().equals(identity(selected)) && area.width() == size.x && area.height() == size.y) return area;
         Context source = CoverDisplayContext.forDisplay(application, selected);
         WindowInsets insets = maximumWindowMetrics(source.getSystemService(WindowManager.class)).getWindowInsets();
-        return resolve(source, prefs, selected, size, automaticInsets(insets, cutout(selected)), null);
+        return resolve(source, prefs, selected, size, automaticInsets(insets, cutout(selected), size.x, size.y), null);
     }
     private static DockGeometry.Box localContent(Context context, Rect window, WindowInsets insets) {
         Insets fallback = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
