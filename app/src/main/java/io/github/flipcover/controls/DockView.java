@@ -39,7 +39,8 @@ public final class DockView extends InputSurface {
     private final int extent;
     private final int pagerStart;
     private final Prefs prefs;
-    private final int iconScale;
+    private int iconScale;
+    private final java.util.Map<ImageButton, Integer> iconLengths = new java.util.LinkedHashMap<>();
     private final int touchSlop;
     private final ImageButton fixed;
     private boolean compact;
@@ -135,16 +136,35 @@ public final class DockView extends InputSurface {
         // interior of the display rather than clipping at the visual strip.
         boolean vertical = placement.vertical();
         boolean inwardPositive = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
-        int requestedSize = Ui.dp(context, 23 * iconScale / 100f);
-        DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, requestedSize, Ui.dp(context, 8));
-        button.setPadding(bounds.x(), bounds.y(), Math.max(0, (vertical ? touch.width() : length) - bounds.right()),
-            Math.max(0, (vertical ? length : touch.height()) - bounds.bottom()));
+        iconLengths.put(button, length);
+        applyIconBounds(button, length);
         button.setContentDescription(ActionCatalog.label(context, id));
         actionButtons.put(button, id);
         boolean launcher = id.equals("app_hub") || id.equals("app_dock");
         if (launcher) launcherButtons.add(button);
         button.setOnClickListener(v -> { scheduleAutoReturn(); if (!launcher || !launcherDisabled) listener.action(id); });
         return button;
+    }
+    /** Apply the saved scale to real dock buttons without replacing the dock window. */
+    void iconScale(int scale) {
+        int bounded = Math.max(75, Math.min(170, scale));
+        if (iconScale == bounded) return;
+        iconScale = bounded;
+        for (java.util.Map.Entry<ImageButton, Integer> entry : iconLengths.entrySet()) {
+            applyIconBounds(entry.getKey(), entry.getValue());
+        }
+        invalidate();
+    }
+    private void applyIconBounds(ImageButton button, int length) {
+        DockGeometry.Box touch = placement.touch(), icons = chrome.icons();
+        boolean vertical = placement.vertical();
+        boolean inwardPositive = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
+        int requestedSize = Ui.dp(getContext(), 23 * iconScale / 100f);
+        DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, requestedSize, Ui.dp(getContext(), 8));
+        button.setPadding(bounds.x(), bounds.y(), Math.max(0, (vertical ? touch.width() : length) - bounds.right()),
+            Math.max(0, (vertical ? length : touch.height()) - bounds.bottom()));
+        button.requestLayout();
+        button.invalidate();
     }
     private static android.graphics.drawable.Drawable dockIcon(Context context, String id) {
         android.graphics.drawable.Drawable line = DockLineIcons.icon(context, id);
