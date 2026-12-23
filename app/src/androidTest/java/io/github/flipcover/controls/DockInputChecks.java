@@ -132,6 +132,7 @@ final class DockInputChecks {
             if (slotLength < 0) slotLength = length;
             require(length == slotLength, "changing icon size preserves the complete shortcut slot hit area");
             alongInsets[i] = vertical() ? button.getPaddingTop() : button.getPaddingLeft();
+            if (i > 0) require(alongInsets[i] < alongInsets[i - 1], "each slider step grows the actual icon bounds monotonically");
             float[] center = center(button);
             float fraction = vertical() ? center[1] / dock.getHeight() : center[0] / dock.getWidth();
             int before = actions.size();
