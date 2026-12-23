@@ -45,6 +45,15 @@ final class AppLauncherStyle {
     static float dockRadius(android.content.Context context) { return context.getResources().getDimension(R.dimen.launcher_dock_radius) / context.getResources().getDisplayMetrics().density; }
     static int iconSize(String density) { return switch (density) { case "normal" -> BuildConfig.APPEARANCE_LAUNCHER_NORMAL_ICON_DP; case "easy" -> BuildConfig.APPEARANCE_LAUNCHER_EASY_ICON_DP; default -> BuildConfig.APPEARANCE_LAUNCHER_COMPACT_ICON_DP; }; }
     static int iconSize(String density, float cellWidth) { return Math.max(APP_MIN_ICON, Math.min(iconSize(density), (int) cellWidth - 2 * APP_PADDING)); }
+    /** Sizes app icons from the actual grid cell, preserving the selected density as a gentle preference. */
+    static int iconSize(String density, float cellWidth, float cellHeight, float labelHeight) {
+        float densityScale = switch (density) { case "normal" -> 1f; case "easy" -> 1.08f; default -> .92f; };
+        float widthLimit = Math.max(1, cellWidth - 2 * APP_PADDING);
+        float heightLimit = Math.max(1, cellHeight - 2 * APP_PADDING - Math.max(0, labelHeight));
+        int available = (int) Math.floor(Math.min(widthLimit, heightLimit) / 1.10f);
+        int desired = Math.round(cellWidth * .80f * densityScale);
+        return Math.max(APP_MIN_ICON, Math.min(56, Math.min(desired, available)));
+    }
     static int dockIconSize(float cellWidth) { return Math.min(DOCK_ICON, Math.max(DOCK_MIN_ICON, Math.round(cellWidth) - 2 * APP_PADDING)); }
     static int folderMemberIconSize(float cellWidth) { return Math.max(APP_MIN_ICON, Math.min(FOLDER_MEMBER_ICON, (int) cellWidth - 2 * APP_PADDING)); }
     static int dockHeight() { return DOCK_ROW + DOCK_TOP; }
