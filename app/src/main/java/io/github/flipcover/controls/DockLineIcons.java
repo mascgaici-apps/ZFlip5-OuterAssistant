@@ -37,6 +37,7 @@ final class DockLineIcons {
             int save = canvas.save();
             canvas.translate(b.left, b.top);
             canvas.scale(b.width()/24f, b.height()/24f);
+            paint.setStrokeWidth(1.25f * size / Math.max(1f, Math.min(b.width(), b.height())));
             canvas.drawPath(path, paint);
             canvas.restoreToCount(save);
         }
