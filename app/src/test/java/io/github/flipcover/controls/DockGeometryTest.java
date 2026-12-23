@@ -401,9 +401,9 @@ public class DockGeometryTest {
         for (int scale : scales) {
             DockGeometry.Box bounds = DockGeometry.dockIconBounds(false, false, touch, icons, 24, 23, scale, 8);
             assertTrue("monotonic artwork size at " + scale, bounds.width() > previous);
-            assertTrue("safe cross-axis bounds", bounds.y() >= 0 && bounds.bottom() <= icons.height());
+            assertTrue("artwork remains inside the dock touch window", bounds.y() >= 0 && bounds.bottom() <= touch.height());
             previous = bounds.width();
         }
-        assertTrue(previous > 24);
+        assertTrue("150% reaches the requested size instead of saturating near 110%", previous >= 35);
     }
 }
