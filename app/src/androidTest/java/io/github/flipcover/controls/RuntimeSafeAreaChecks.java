@@ -58,11 +58,14 @@ final class RuntimeSafeAreaChecks {
     }
     private void checkCurrentCutoutSource(Context context, Prefs prefs, android.view.Display display) {
         Point size = SafeAreaManager.rawDisplaySize(display);
+        // Keep each synthetic camera cutout on one edge only. Corner-touching
+        // rectangles would also imply a second safe edge, contradicting the
+        // single-edge physical insets supplied to DisplayCutout below.
         Rect[] bounds = {
-            new Rect(size.x / 2, 0, size.x, Math.min(66, size.y)),
-            new Rect(Math.max(0, size.x - 66), 0, size.x, Math.min(369, size.y)),
-            new Rect(0, Math.max(0, size.y - 66), Math.min(369, size.x), size.y),
-            new Rect(0, Math.max(0, size.y - 369), Math.min(66, size.x), size.y)
+            new Rect(size.x / 2 - 184, 0, size.x / 2 + 185, Math.min(66, size.y)),
+            new Rect(Math.max(0, size.x - 66), size.y / 2 - 184, size.x, size.y / 2 + 185),
+            new Rect(size.x / 2 - 184, Math.max(0, size.y - 66), size.x / 2 + 185, size.y),
+            new Rect(0, size.y / 2 - 184, Math.min(66, size.x), size.y / 2 + 185)
         };
         Insets[] safe = {
             Insets.of(0, 66, 0, 0), Insets.of(0, 0, 66, 0),
@@ -121,7 +124,14 @@ final class RuntimeSafeAreaChecks {
     }
     private void check(Context context, Prefs prefs, int rotation, boolean hasCutout, boolean showStatus, boolean showNavigation) throws Exception {
         int width = rotation % 2 == 0 ? 748 : 720, height = rotation % 2 == 0 ? 720 : 748;
-        Rect cut = switch (rotation) { case 0 -> new Rect(379, 654, 748, 720); case 1 -> new Rect(654, 0, 720, 369); case 2 -> new Rect(0, 0, 369, 66); default -> new Rect(0, 379, 66, 748); };
+        // Model a centered edge cutout, not a corner notch: the physical
+        // safe inset fixture below intentionally describes exactly one edge.
+        Rect cut = switch (rotation) {
+            case 0 -> new Rect(190, 654, 559, 720);
+            case 1 -> new Rect(654, 190, 720, 559);
+            case 2 -> new Rect(190, 0, 559, 66);
+            default -> new Rect(0, 190, 66, 559);
+        };
         Insets physical = !hasCutout ? Insets.NONE : switch (rotation) { case 0 -> Insets.of(0, 0, 0, 66); case 1 -> Insets.of(0, 0, 66, 0); case 2 -> Insets.of(0, 66, 0, 0); default -> Insets.of(66, 0, 0, 0); };
         DisplayCutout displayCutout = hasCutout ? new DisplayCutout(new Rect(physical.left, physical.top, physical.right, physical.bottom), List.of(cut)) : null;
         Insets navigation = switch (rotation) { case 0 -> Insets.of(84, 0, 0, 0); case 1 -> Insets.of(0, 0, 0, 84); case 2 -> Insets.of(0, 0, 84, 0); default -> Insets.of(0, 84, 0, 0); };
