@@ -25,15 +25,14 @@ public final class DockGeometry {
         int thickness = vertical ? icons.width() : icons.height();
         int low = inwardPositive ? start : 0;
         int high = inwardPositive ? cross : start + thickness;
-        int available = Math.max(1, Math.min(high - low, length - inset));
-        // Keep the previous 75% setting as the new 70% baseline, then scale
-        // the real drawable continuously. Only the safe artwork lane may cap it;
-        // the button's touch slot and hit testing are never enlarged.
+        // Artwork can extend beyond an individual slot along the row. The
+        // cross-axis remains constrained by the handle/cutout-safe artwork lane.
+        int available = Math.max(1, high - low);
         int requested = Math.round(baseSize * (scale + 5) / 100f);
         int size = Math.max(1, Math.min(requested, available));
-        int center = start + thickness / 2;
+        int center = low + (high - low) / 2;
         int across = Math.max(low, Math.min(center - size / 2, high - size));
-        int along = Math.max(0, (length - size) / 2);
+        int along = (length - size) / 2;
         return vertical ? new Box(across, along, size, size) : new Box(along, across, size, size);
     }
 
