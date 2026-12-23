@@ -61,7 +61,7 @@ public final class DockView extends InputSurface {
         super(context); this.iconScale = iconScale; this.placement = placement; this.listener = listener; chrome = DockGeometry.chrome(placement, context.getResources().getDisplayMetrics().density);
         this.compact = initiallyCompact; this.prefs = prefs;
         setHapticFeedbackEnabled(prefs.haptics());
-        setClipChildren(true); setClipToPadding(true);
+        setClipChildren(false); setClipToPadding(false);
         float density = context.getResources().getDisplayMetrics().density;
         int threshold = Math.round((new int[]{10, 16, 24})[prefs.damping()] * density);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
@@ -83,14 +83,14 @@ public final class DockView extends InputSurface {
         extent = slots.extent(); int count = slots.pageSize();
         List<String> actions = prefs.scrollingActions();
         int total = Math.max(1, (actions.size() + count - 1) / count);
-        viewport = new FrameLayout(context); viewport.setClipChildren(true);
+        viewport = new FrameLayout(context); viewport.setClipChildren(false);
         FrameLayout.LayoutParams viewportParams = new FrameLayout.LayoutParams(slots.pager().width(), slots.pager().height()); viewportParams.leftMargin = slots.pager().x(); viewportParams.topMargin = slots.pager().y();
         viewport.setTag("paging-area"); addView(viewport, viewportParams);
         if (compact) viewport.setVisibility(GONE);
-        track = new LinearLayout(context); track.setOrientation(placement.vertical() ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        track = new LinearLayout(context); track.setClipChildren(false); track.setOrientation(placement.vertical() ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         viewport.addView(track, new FrameLayout.LayoutParams(placement.vertical() ? touch.width() : extent * total, placement.vertical() ? extent * total : touch.height()));
         for (int p = 0; p < total; p++) {
-            LinearLayout group = new LinearLayout(context); group.setOrientation(placement.vertical() ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            LinearLayout group = new LinearLayout(context); group.setClipChildren(false); group.setOrientation(placement.vertical() ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
             track.addView(group, new LinearLayout.LayoutParams(slots.pager().width(), slots.pager().height())); pages.add(group);
             for (int i = 0; i < count; i++) {
                 int index = p * count + i;
@@ -145,27 +145,30 @@ public final class DockView extends InputSurface {
         DockGeometry.Box touch = placement.touch(), icons = chrome.icons();
         boolean vertical = placement.vertical();
         boolean inwardPositive = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
-        // Keep the real icon drawable within the cutout-safe lane while scaling it
-        // continuously across 70%-150%; the button's full hit slot is unchanged.
         int baseSize = Ui.dp(getContext(), 23);
         DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, baseSize, iconScale, Ui.dp(getContext(), 8));
-        int rightPadding = Math.max(0, (vertical ? touch.width() : length) - bounds.right());
-        int bottomPadding = Math.max(0, (vertical ? length : touch.height()) - bounds.bottom());
-        button.setPadding(bounds.x(), bounds.y(), rightPadding, bottomPadding);
-        // MATRIX deliberately scales both down and up. FIT_CENTER may leave a
-        // drawable at its intrinsic size once it fits, making the upper slider
-        // range appear ineffective on small line icons.
+        int contentWidth = vertical ? touch.width() : length;
+        int contentHeight = vertical ? length : touch.height();
+        float fit = Math.max(1, Math.min(contentWidth, contentHeight));
+        button.setPadding(0, 0, 0, 0);
         android.graphics.drawable.Drawable drawable = button.getDrawable();
         if (drawable != null && drawable.getIntrinsicWidth() > 0 && drawable.getIntrinsicHeight() > 0) {
-            float contentWidth = Math.max(1, (vertical ? touch.width() : length) - bounds.x() - rightPadding);
-            float contentHeight = Math.max(1, (vertical ? length : touch.height()) - bounds.y() - bottomPadding);
-            float scale = Math.min(contentWidth / drawable.getIntrinsicWidth(), contentHeight / drawable.getIntrinsicHeight());
+            float matrixScale = Math.min(contentWidth / (float) drawable.getIntrinsicWidth(), contentHeight / (float) drawable.getIntrinsicHeight());
             android.graphics.Matrix matrix = new android.graphics.Matrix();
-            matrix.setScale(scale, scale);
-            matrix.postTranslate((contentWidth - drawable.getIntrinsicWidth() * scale) / 2f,
-                (contentHeight - drawable.getIntrinsicHeight() * scale) / 2f);
+            matrix.setScale(matrixScale, matrixScale);
+            matrix.postTranslate((contentWidth - drawable.getIntrinsicWidth() * matrixScale) / 2f,
+                (contentHeight - drawable.getIntrinsicHeight() * matrixScale) / 2f);
             button.setImageMatrix(matrix);
         }
+        // Enlarge drawing beyond the layout slot. DockView resolves touch against
+        // the original slot geometry, so this cannot steal a neighbouring button's tap.
+        float visualScale = bounds.width() / fit;
+        button.setScaleX(visualScale);
+        button.setScaleY(visualScale);
+        float centerX = bounds.x() + bounds.width() / 2f;
+        float centerY = bounds.y() + bounds.height() / 2f;
+        button.setTranslationX(vertical ? centerX - contentWidth / 2f : 0);
+        button.setTranslationY(vertical ? 0 : centerY - contentHeight / 2f);
         button.requestLayout();
         button.invalidate();
     }
@@ -191,6 +194,7 @@ public final class DockView extends InputSurface {
                 marked.setLayerSize(1, Math.max(1, Math.round(icon.getIntrinsicWidth() * AppLauncherStyle.DOCK_DISABLED_SCALE)), Math.max(1, Math.round(icon.getIntrinsicHeight() * AppLauncherStyle.DOCK_DISABLED_SCALE)));
                 marked.setLayerGravity(1, android.view.Gravity.CENTER); button.setImageDrawable(marked);
             } else button.setImageDrawable(Ui.chromeIcon(getContext(), icon, prefs, true));
+            Integer length = iconLengths.get(button); if (length != null) applyIconBounds(button, length);
         }
     }
     String launcherEntryDiagnostics() { return "disabled=" + launcherDisabled; }
