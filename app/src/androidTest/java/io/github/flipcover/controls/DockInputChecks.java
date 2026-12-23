@@ -245,7 +245,9 @@ final class DockInputChecks {
         mount(false, 0, true); View fixed = dock.findViewWithTag("fixed-action");
         require(fixed.getAlpha() == 1 && !fixed.isEnabled(), "first frame retains the disabled launcher before window attachment");
         android.graphics.drawable.LayerDrawable marked = (android.graphics.drawable.LayerDrawable) ((android.widget.ImageButton) fixed).getDrawable();
-        require(marked.getDrawable(0).getAlpha() == Math.round(255 * .3f) && marked.getDrawable(1).getAlpha() == Math.round(255 * AppLauncherStyle.DOCK_DISABLED_ALPHA), "disabled icon and prohibition mark match native card opacity");
+        int iconAlpha = marked.getDrawable(0).getAlpha(), markAlpha = marked.getDrawable(1).getAlpha();
+        require(iconAlpha == Math.round(255 * .3f), "disabled icon alpha matches native card opacity: actual=" + iconAlpha + ", expected=" + Math.round(255 * .3f));
+        require(markAlpha == Math.round(255 * AppLauncherStyle.DOCK_DISABLED_ALPHA), "prohibition mark alpha matches native card opacity: actual=" + markAlpha + ", expected=" + Math.round(255 * AppLauncherStyle.DOCK_DISABLED_ALPHA));
         require(marked.getLayerGravity(1) == android.view.Gravity.CENTER && marked.getLayerWidth(1) == Math.round(marked.getDrawable(0).getIntrinsicWidth() * AppLauncherStyle.DOCK_DISABLED_SCALE), "prohibition mark uses the native card size and centering");
         float baselineX = fixed.getTranslationX(), baselineY = fixed.getTranslationY();
         dock.launcherDisabled(true);
