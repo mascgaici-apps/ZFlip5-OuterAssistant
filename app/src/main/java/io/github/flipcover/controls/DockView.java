@@ -146,7 +146,7 @@ public final class DockView extends InputSurface {
         boolean vertical = placement.vertical();
         boolean inwardPositive = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
         int baseSize = Ui.dp(getContext(), 23);
-        DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, baseSize, iconScale, Ui.dp(getContext(), 8));
+        DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, baseSize, iconScale, Ui.dp(getContext(), 12));
         int contentWidth = vertical ? touch.width() : length;
         int contentHeight = vertical ? length : touch.height();
         float fit = Math.max(1, Math.min(contentWidth, contentHeight));
