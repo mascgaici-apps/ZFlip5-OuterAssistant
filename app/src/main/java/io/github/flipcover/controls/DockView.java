@@ -131,12 +131,23 @@ public final class DockView extends InputSurface {
         RuntimeVisuals.control(button);
         button.setImageDrawable(Ui.chromeIcon(context, ActionCatalog.icon(context, id), prefs, !id.startsWith("app:") && !id.startsWith("tile:"))); button.setScaleType(ImageView.ScaleType.FIT_CENTER);
         DockGeometry.Box touch = placement.touch(), icons = chrome.icons();
-        int thickness = placement.vertical() ? icons.width() : icons.height();
+        // Keep the original touch slot and handle reserve. Grow toward the
+        // interior of the display rather than clipping at the visual strip.
+        boolean vertical = placement.vertical();
+        int cross = vertical ? touch.width() : touch.height();
+        int iconStart = vertical ? icons.x() : icons.y();
+        int iconThickness = vertical ? icons.width() : icons.height();
+        boolean inwardPositive = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
+        int availableStart = inwardPositive ? iconStart : 0;
+        int availableEnd = inwardPositive ? cross : iconStart + iconThickness;
         int requestedSize = Ui.dp(context, 23 * iconScale / 100f);
-        int size = Math.max(1, Math.min(requestedSize, Math.min(thickness, length - Ui.dp(context, 8))));
-        int along = Math.max(0, (length - size) / 2), across = Math.max(0, (thickness - size) / 2);
-        if (placement.vertical()) button.setPadding(icons.x() + across, along, touch.width() - icons.x() - across - size, along);
-        else button.setPadding(along, icons.y() + across, along, touch.height() - icons.y() - across - size);
+        int size = Math.max(1, Math.min(requestedSize, Math.min(availableEnd - availableStart, length - Ui.dp(context, 8))));
+        int center = iconStart + iconThickness / 2;
+        int acrossStart = Math.max(availableStart, Math.min(center - size / 2, availableEnd - size));
+        int along = Math.max(0, (length - size) / 2);
+        int acrossEnd = Math.max(0, cross - acrossStart - size);
+        if (vertical) button.setPadding(acrossStart, along, acrossEnd, along);
+        else button.setPadding(along, acrossStart, along, acrossEnd);
         button.setContentDescription(ActionCatalog.label(context, id));
         actionButtons.put(button, id);
         boolean launcher = id.equals("app_hub") || id.equals("app_dock");
