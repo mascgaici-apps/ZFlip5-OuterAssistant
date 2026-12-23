@@ -617,7 +617,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             android.graphics.Insets navigationBounds = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars());
             android.view.DisplayCutout currentCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
             if (currentCutout == null) currentCutout = SafeAreaManager.cutout(selected);
-            android.graphics.Insets systemInsets = contentInsets(displayInsets, currentCutout);
+            android.graphics.Insets systemInsets = contentInsets(displayInsets, currentCutout, size.x, size.y);
             String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + currentCutout;
             String nextSignature = nextDisplaySignature + ":" + mandatory + ":" + navigation + ":" + navigationBounds + ":" + systemInsets;
             if (!force && nextSignature.equals(signature) && dock != null && dock.isAttachedToWindow() && panelEntry != null && panelEntry.isAttachedToWindow()) { syncEdgeGestureOverlays(selected, size); syncDockVisibility(); resumeNativeCardUpdates(); return; }
@@ -743,8 +743,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
         layout.x = box.x(); layout.y = box.y(); layout.width = box.width(); layout.height = box.height(); windows.updateViewLayout(view, layout);
     }
     /** Visibility-aware system bars; physical cutout safety also works when window metrics are unavailable. */
-    static android.graphics.Insets contentInsets(android.view.WindowInsets insets, android.view.DisplayCutout cutout) {
-        return SafeAreaManager.automaticInsets(insets, cutout);
+    static android.graphics.Insets contentInsets(android.view.WindowInsets insets, android.view.DisplayCutout cutout, int width, int height) {
+        return SafeAreaManager.automaticInsets(insets, cutout, width, height);
     }
     /** One display-coordinate content frame for runtime pages and both native card hosts. Entry touch keeps its own edge policy. */
     DockGeometry.Box resolveContentGeometry(Point size, int rotation, java.util.List<DockGeometry.Box> cutouts, DockGeometry.Placement entryAnchor, android.graphics.Insets insets, int homeInset) {
