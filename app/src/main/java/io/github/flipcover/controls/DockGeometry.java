@@ -35,7 +35,11 @@ public final class DockGeometry {
         int available = Math.max(1, Math.min(high - low, length));
         int requested = Math.round(baseSize * (scale + 5) / 100f);
         int size = Math.max(1, Math.min(requested, available));
-        int center = low + (high - low) / 2;
+        // Shift the artwork slightly toward the display interior, using
+        // the reclaimed paging-dot band without moving the physical edge handle.
+        int inwardShift = Math.max(0, inset / 6);
+        int center = low + (high - low) / 2 + (inwardPositive ? inwardShift : -inwardShift);
+        center = Math.max(low + size / 2, Math.min(center, high - (size + 1) / 2));
         int across = Math.max(low, Math.min(center - size / 2, high - size));
         int along = (length - size) / 2;
         return vertical ? new Box(across, along, size, size) : new Box(along, across, size, size);
