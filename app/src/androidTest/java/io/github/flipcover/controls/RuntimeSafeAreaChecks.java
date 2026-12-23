@@ -212,7 +212,8 @@ final class RuntimeSafeAreaChecks {
                 require(Math.abs(above - expectedTopOffset) <= 1, "launcher body starts at the resolved top safe-area offset");
                 require(Math.abs(below) <= 1, "expanded launcher body reaches the available frame bottom without a hidden-Dock reserve");
                 launcher.setExpanded(false); measure(host, width, height); launcher.setExpanded(true); measure(host, width, height);
-                require(launcher.getTop() + dock.getTop() == hub.bottom() - original.getHeight() + oldDock.getTop(), "Dock anchor survives collapse and expansion");
+                int dockAfter = launcher.getTop() + dock.getTop(), dockExpected = hub.bottom() - original.getHeight() + oldDock.getTop();
+                require(dockAfter == dockExpected, "Dock anchor survives collapse and expansion (rotation=" + rotation + ", cutout=" + hasCutout + ", status=" + showStatus + ", navigation=" + showNavigation + ", actual=" + dockAfter + ", expected=" + dockExpected + ", launcherTop=" + launcher.getTop() + ", dockTop=" + dock.getTop() + ", oldDockTop=" + oldDock.getTop() + ", height=" + original.getHeight() + ")");
             } finally { original.dispose(); }
             if (hasCutout && showStatus && showNavigation) {
                 picture(host, "launcher-" + rotation);
