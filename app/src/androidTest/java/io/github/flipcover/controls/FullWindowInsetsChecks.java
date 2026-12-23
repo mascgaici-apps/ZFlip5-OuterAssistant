@@ -39,7 +39,7 @@ final class FullWindowInsetsChecks {
                         WindowInsets selected = source.resolve(key, maximum);
                         require(source.diagnostics().contains("边衬来源=全屏实测"), "source is identified");
                         require(selected.getInsets(WindowInsets.Type.mandatorySystemGestures()).equals(edge(rotation, mandatory)), "actual forced gesture areas survive unchanged");
-                        Insets safe = CoverService.contentInsets(selected, cutout);
+                        Insets safe = CoverService.contentInsets(selected, cutout, width, height);
                         require(safe.equals(Insets.max(physical, edge(rotation, mandatory))), "hidden nav bounds do not leak into content");
                         require(!observe(source, key, key, 1, 2.125f, frame, actual), "identical dispatch does not schedule a layout loop");
                         List<DockGeometry.Box> cuts = List.of(new DockGeometry.Box(rect.left, rect.top, rect.width(), rect.height()));
@@ -87,7 +87,7 @@ final class FullWindowInsetsChecks {
         observe(source, key, key, 1, 2.125f, frame, WindowInsets.CONSUMED); require(source.resolve(key, maximum) == maximum, "consumed insets are unknown rather than zero");
         observe(source, key, key, 1, 2.125f, frame, null); require(source.resolve(key, maximum) == maximum, "missing insets retain fallback");
         observe(source, key, key, 1, 2.125f, frame, zero);
-        require(CoverService.contentInsets(source.resolve(key, maximum), maximum.getDisplayCutout()).equals(edge(key.rotation(), 66)), "physical notch survives a full host reporting no cutout");
+        require(CoverService.contentInsets(source.resolve(key, maximum), maximum.getDisplayCutout(), key.width(), key.height()).equals(edge(key.rotation(), 66)), "physical notch survives a full host reporting no cutout");
         WindowInsets keyboard = new WindowInsets.Builder(maximum).setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 300)).setVisible(WindowInsets.Type.ime(), true).build();
         require(!observe(source, key, key, 1, 2.125f, new DockGeometry.Box(0, 0, key.width(), key.height() - 300), keyboard), "IME resize does not schedule a source switch or rebuild");
         require(!observe(source, key, key, 1, 2.125f, frame, keyboard), "full-size IME dispatch also preserves the editing session");
