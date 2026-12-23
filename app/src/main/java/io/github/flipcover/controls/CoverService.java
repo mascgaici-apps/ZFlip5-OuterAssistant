@@ -250,6 +250,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if ("safe_area_guides".equals(key)) { main.post(this::syncSafeAreaGuide); return; }
         if ("rotation_reverse_landscape".equals(key)) { main.removeCallbacks(updateRotationLayout); main.post(updateRotationLayout); return; }
         if ("dock_auto_return_first_page".equals(key)) { main.post(() -> { if (dock != null) dock.scheduleAutoReturn(); }); return; }
+        if ("dock_button_scale".equals(key)) { main.post(this::refreshDockIconScale); return; }
         if (key == null || key.equals("enabled") || key.equals("display")) appLaunchGeneration++;
         if (key == null || key.equals("enabled") || key.equals("display")) locationGeneration++;
         if ("system_controls_disabled".equals(key) || "launcher_page".equals(key) || "launcher_page_boot".equals(key)) return;
@@ -802,6 +803,28 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void resumeHubInsets() {
         if (!hubInsetsDeferred) return;
         hubInsetsDeferred = false; scheduleDisplay();
+    }
+    /** Rebuild only the dock when its artwork scale changes; keep every other cover window mounted. */
+    private void refreshDockIconScale() {
+        if (instance != this || dock == null || windows == null || !dock.isAttachedToWindow()) return;
+        DockView previous = dock;
+        int page = previous.page();
+        boolean compact = previous.compact();
+        boolean launcherDisabled = previous.launcherDisabled();
+        try {
+            windows.removeView(previous);
+            savedPage = page;
+            dock = new DockView(screenContext, prefs, dockPlacement, page, chromeListener(), compact);
+            dock.passive();
+            configureInput(dock, dock::release);
+            dock.launcherDisabled(launcherDisabled);
+            windows.addView(dock, dockParameters());
+            if (compact) dock.setVisibility(View.GONE);
+        } catch (RuntimeException failure) {
+            // Restore the normal reconciliation path if the window manager rejects a replacement.
+            main.removeCallbacks(updatePreferences);
+            main.post(updatePreferences);
+        }
     }
     private void addDock(boolean firstPresentation) {
         boolean compact = dockCompact();
