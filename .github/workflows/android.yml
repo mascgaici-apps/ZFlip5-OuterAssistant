@@ -2,7 +2,7 @@ name: Project checks, Pages and APK release
 
 on:
   push:
-    branches: [main, coveros-zflip5, zflip5-dedicated, fix/dock-icon-slider, fix/dock-icon-slider-restore-original]
+    branches: [main, coveros-zflip5, zflip5-dedicated, fix/dock-icon-slider, fix/dock-icon-slider-restore-original, feature/apphub-icon-visual-refine]
     tags: ['v*']
   workflow_dispatch:
 
