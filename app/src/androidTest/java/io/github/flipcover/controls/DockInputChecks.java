@@ -126,6 +126,8 @@ final class DockInputChecks {
             prefs.data.edit().putInt("dock_button_scale", scales[i]).commit();
             mount(false, 0);
             FrameLayout pager = dock.findViewWithTag("paging-area");
+            View dots = dock.findViewWithTag("paging-dots");
+            require(dots != null && dots.getVisibility() == View.GONE, "page-count dots are hidden so shortcut artwork stays unobstructed");
             LinearLayout first = (LinearLayout) ((LinearLayout) pager.getChildAt(0)).getChildAt(0);
             View button = first.getChildAt(0);
             int length = vertical() ? button.getHeight() : button.getWidth();
@@ -136,9 +138,11 @@ final class DockInputChecks {
             float[] center = center(button);
             float fraction = vertical() ? center[1] / dock.getHeight() : center[0] / dock.getWidth();
             int before = actions.size();
-            drag(point(fraction, dp(22)), 0, 0, MotionEvent.ACTION_UP);
-            require(actions.size() == before + 1 && actions.get(before).equals(prefs.scrollingActions().get(0)),
-                "small and large icon sizes remain tappable across the full 44dp hit depth");
+            for (float depth : new float[]{dp(22), dp(40)}) {
+                drag(point(fraction, depth), 0, 0, MotionEvent.ACTION_UP);
+                require(actions.size() == ++before && actions.get(before - 1).equals(prefs.scrollingActions().get(0)),
+                    "each icon scale keeps the complete 44dp touch slot tappable at depth " + depth);
+            }
         }
         require(alongInsets[0] != alongInsets[2] && alongInsets[2] != alongInsets[5], "actual dock icon bounds change across the full 70%-150% range while touch bounds stay fixed");
         prefs.data.edit().putInt("dock_button_scale", 100).commit();
@@ -149,7 +153,7 @@ final class DockInputChecks {
         List<String> expected = new ArrayList<>(prefs.scrollingActions().subList(0, 4)); expected.add(prefs.pinnedAction());
         for (int i = 0; i < buttons.size(); i++) {
             float[] center = center(buttons.get(i)); float fraction = vertical() ? center[1] / dock.getHeight() : center[0] / dock.getWidth();
-            for (float depth : new float[]{.5f, dp(8), dp(22)}) {
+            for (float depth : new float[]{.5f, dp(8), dp(22), dp(40)}) {
                 float[] start = point(fraction, depth); int count = actions.size();
                 float jitter = ViewConfiguration.get(activity).getScaledTouchSlop() * .8f;
                 drag(start, inwardX() * jitter, inwardY() * jitter, MotionEvent.ACTION_UP);
