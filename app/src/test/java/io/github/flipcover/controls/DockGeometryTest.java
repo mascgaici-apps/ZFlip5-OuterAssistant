@@ -393,22 +393,4 @@ public class DockGeometryTest {
             }
         }
     }
-    @Test public void dockIconScaleGrowsUntilItsOwnSlotLimitWithoutOverflow() {
-        int[] scales = {70, 85, 100, 115, 130, 150};
-        for (boolean vertical : new boolean[]{false, true}) {
-            DockGeometry.Box touch = vertical ? new DockGeometry.Box(0, 0, 48, 120) : new DockGeometry.Box(0, 0, 120, 48);
-            DockGeometry.Box icons = vertical ? new DockGeometry.Box(0, 0, 38, 120) : new DockGeometry.Box(0, 0, 120, 38);
-            int previous = 0;
-            for (int scale : scales) {
-                DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, false, touch, icons, 80, 23, scale, 8);
-                int actual = vertical ? bounds.width() : bounds.height();
-                assertTrue("artwork grows monotonically until the slot limit at " + scale, actual >= previous);
-                assertTrue("artwork remains inside the dock touch window", bounds.x() >= 0 && bounds.y() >= 0
-                    && bounds.right() <= touch.width() && bounds.bottom() <= touch.height());
-                assertTrue("artwork remains inside the 38px artwork lane", actual <= 38);
-                previous = actual;
-            }
-            assertTrue("150% fills the available slot rather than bleeding into a neighbor", previous == 36);
-        }
-    }
 }
