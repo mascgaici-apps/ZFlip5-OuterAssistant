@@ -4,6 +4,30 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AppLauncherStyleTest {
+    @Test public void adaptiveIconsGrowWhenGridCellsBecomeWider() {
+        int dense = AppLauncherStyle.iconSize("normal", 36, 120, 14);
+        int spacious = AppLauncherStyle.iconSize("normal", 48, 150, 14);
+        assertTrue(spacious > dense);
+    }
+
+    @Test public void adaptiveIconDensityOffersThreeDistinctPreferences() {
+        int compact = AppLauncherStyle.iconSize("compact", 48, 150, 14);
+        int normal = AppLauncherStyle.iconSize("normal", 48, 150, 14);
+        int easy = AppLauncherStyle.iconSize("easy", 48, 150, 14);
+        assertTrue(compact < normal);
+        assertTrue(normal < easy);
+    }
+
+    @Test public void adaptiveIconRespectsLabelAndCellHeight() {
+        int withLabel = AppLauncherStyle.iconSize("easy", 48, 45, 14);
+        int withoutLabel = AppLauncherStyle.iconSize("easy", 48, 45, 0);
+        assertTrue(withLabel < withoutLabel);
+    }
+
+    @Test public void adaptiveIconNeverExceedsSafeMaximum() {
+        assertEquals(56, AppLauncherStyle.iconSize("easy", 100, 200, 0));
+    }
+
     @Test public void launcherGridDimensionsAreBoundedFromFourThroughEight() {
         assertEquals(4, AppLauncherStyle.clampGridDimension(1));
         assertEquals(4, AppLauncherStyle.clampGridDimension(4));
