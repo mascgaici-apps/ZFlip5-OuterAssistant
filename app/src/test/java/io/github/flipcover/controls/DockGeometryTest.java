@@ -393,4 +393,17 @@ public class DockGeometryTest {
             }
         }
     }
+    @Test public void dockIconScaleCanGrowBeyondTheAlongAxisSlotToOneHundredFiftyPercent() {
+        DockGeometry.Box touch = new DockGeometry.Box(0, 0, 120, 48);
+        DockGeometry.Box icons = new DockGeometry.Box(0, 0, 120, 38);
+        int[] scales = {70, 85, 100, 115, 130, 150};
+        int previous = 0;
+        for (int scale : scales) {
+            DockGeometry.Box bounds = DockGeometry.dockIconBounds(false, false, touch, icons, 24, 23, scale, 8);
+            assertTrue("monotonic artwork size at " + scale, bounds.width() > previous);
+            assertTrue("safe cross-axis bounds", bounds.y() >= 0 && bounds.bottom() <= icons.height());
+            previous = bounds.width();
+        }
+        assertTrue(previous > 24);
+    }
 }
