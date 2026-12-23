@@ -133,7 +133,7 @@ jobs:
         if: success()
         run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:compileDebugAndroidTestJavaWithJavac :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease
       - name: Upload APKs for emulator regression
-        if: always() && steps.signing.outputs.ready == 'true' && ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5') || github.ref == 'refs/heads/coveros-zflip5')
+        if: always() && steps.signing.outputs.ready == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coveros-test-apks-${{ github.run_id }}
@@ -157,7 +157,7 @@ jobs:
   android-emulator:
     name: Android emulator regression
     needs: [android]
-    if: ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5') || github.ref == 'refs/heads/coveros-zflip5')
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -213,6 +213,8 @@ jobs:
           adb shell wm density 320
           adb install -r Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk
           adb install -r Cache/build-output.nosync/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          timeout 300 adb shell am instrument -w -r -e scenario dock-input com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-dock-input-test.txt"
+          grep -q "PASS: .* dock input assertions; five buttons, four edges, both hands" "$RUNNER_TEMP/coveros-dock-input-test.txt"
           timeout 300 adb shell am instrument -w -r -e scenario launcher-widget com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
           grep -q "PASS: .* launcher widget checks; Android host verified" "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
           timeout 300 adb shell am instrument -w -r -e scenario app-workspace com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-app-workspace-test.txt"
@@ -226,6 +228,7 @@ jobs:
           name: coveros-emulator-diagnostics-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/coveros-emulator.log
+            ${{ runner.temp }}/coveros-dock-input-test.txt
             ${{ runner.temp }}/coveros-launcher-widget-test.txt
             ${{ runner.temp }}/coveros-app-workspace-test.txt
             ${{ runner.temp }}/coveros-native-widgets-test.txt
