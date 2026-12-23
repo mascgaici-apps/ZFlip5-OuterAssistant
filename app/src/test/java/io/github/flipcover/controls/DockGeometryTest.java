@@ -394,16 +394,20 @@ public class DockGeometryTest {
         }
     }
     @Test public void dockIconScaleCanGrowBeyondTheAlongAxisSlotToOneHundredFiftyPercent() {
-        DockGeometry.Box touch = new DockGeometry.Box(0, 0, 120, 48);
-        DockGeometry.Box icons = new DockGeometry.Box(0, 0, 120, 38);
         int[] scales = {70, 85, 100, 115, 130, 150};
-        int previous = 0;
-        for (int scale : scales) {
-            DockGeometry.Box bounds = DockGeometry.dockIconBounds(false, false, touch, icons, 24, 23, scale, 8);
-            assertTrue("monotonic artwork size at " + scale, bounds.width() > previous);
-            assertTrue("artwork remains inside the dock touch window", bounds.y() >= 0 && bounds.bottom() <= touch.height());
-            previous = bounds.width();
+        for (boolean vertical : new boolean[]{false, true}) {
+            DockGeometry.Box touch = vertical ? new DockGeometry.Box(0, 0, 48, 120) : new DockGeometry.Box(0, 0, 120, 48);
+            DockGeometry.Box icons = vertical ? new DockGeometry.Box(0, 0, 38, 120) : new DockGeometry.Box(0, 0, 120, 38);
+            int previous = 0;
+            for (int scale : scales) {
+                DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, false, touch, icons, 24, 23, scale, 8);
+                int actual = vertical ? bounds.width() : bounds.height();
+                assertTrue("monotonic artwork size at " + scale + " vertical=" + vertical, actual > previous);
+                assertTrue("artwork remains inside the dock touch window", bounds.x() >= 0 && bounds.y() >= 0
+                    && bounds.right() <= touch.width() && bounds.bottom() <= touch.height());
+                previous = actual;
+            }
+            assertTrue("150% reaches the requested size instead of saturating near 110%", previous >= 35);
         }
-        assertTrue("150% reaches the requested size instead of saturating near 110%", previous >= 35);
     }
 }
