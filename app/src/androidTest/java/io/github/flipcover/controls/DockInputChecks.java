@@ -120,7 +120,7 @@ final class DockInputChecks {
         return new float[]{position[0] - origin[0] + view.getWidth() / 2f, position[1] - origin[1] + view.getHeight() / 2f};
     }
     private void checkButtonScaleAndHitArea() {
-        int[] scales = {75, 100, 140}, alongInsets = new int[scales.length];
+        int[] scales = {70, 85, 100, 115, 130, 150}, alongInsets = new int[scales.length];
         int slotLength = -1;
         for (int i = 0; i < scales.length; i++) {
             prefs.data.edit().putInt("dock_button_scale", scales[i]).commit();
@@ -139,7 +139,7 @@ final class DockInputChecks {
             require(actions.size() == before + 1 && actions.get(before).equals(prefs.scrollingActions().get(0)),
                 "small and large icon sizes remain tappable across the full 44dp hit depth");
         }
-        require(alongInsets[0] != alongInsets[2], "icon artwork responds to the selected size while touch bounds stay fixed");
+        require(alongInsets[0] != alongInsets[2] && alongInsets[2] != alongInsets[5], "actual dock icon bounds change across the full 70%-150% range while touch bounds stay fixed");
         prefs.data.edit().putInt("dock_button_scale", 100).commit();
     }
     private void checkButtonTaps() {
