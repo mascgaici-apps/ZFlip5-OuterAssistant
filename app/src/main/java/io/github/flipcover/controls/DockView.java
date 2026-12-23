@@ -161,7 +161,7 @@ public final class DockView extends InputSurface {
         boolean inwardPositive = placement.edge() == DockGeometry.TOP || placement.edge() == DockGeometry.LEFT;
         // Keep the real icon drawable within the cutout-safe lane while scaling it
         // continuously across 70%-150%; the button's full hit slot is unchanged.
-        int baseSize = Ui.dp(getContext(), 8);
+        int baseSize = Ui.dp(getContext(), 23);
         DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, inwardPositive, touch, icons, length, baseSize, iconScale, Ui.dp(getContext(), 8));
         button.setPadding(bounds.x(), bounds.y(), Math.max(0, (vertical ? touch.width() : length) - bounds.right()),
             Math.max(0, (vertical ? length : touch.height()) - bounds.bottom()));
