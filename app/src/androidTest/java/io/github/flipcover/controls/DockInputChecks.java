@@ -161,6 +161,8 @@ final class DockInputChecks {
         require(renderedWidths[0] < renderedWidths[2] && renderedWidths[2] < renderedWidths[5]
             && renderedHeights[0] < renderedHeights[2] && renderedHeights[2] < renderedHeights[5],
             "70%, 100%, and 150% produce progressively different on-screen icon sizes");
+        require(renderedWidths[5] >= renderedWidths[2] * 1.4f && renderedHeights[5] >= renderedHeights[2] * 1.4f,
+            "150% produces at least 40% more drawable size than 100%, not an early 110% plateau");
         prefs.data.edit().putInt("dock_button_scale", 100).commit();
     }
     private void checkButtonTaps() {
