@@ -147,7 +147,7 @@ public final class DockView extends InputSurface {
     }
     /** Apply the saved scale to real dock buttons without replacing the dock window. */
     void iconScale(int scale) {
-        int bounded = Math.max(75, Math.min(170, scale));
+        int bounded = Math.max(70, Math.min(150, scale));
         if (iconScale == bounded) return;
         iconScale = bounded;
         for (java.util.Map.Entry<ImageButton, Integer> entry : iconLengths.entrySet()) {
