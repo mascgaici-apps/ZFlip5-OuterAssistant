@@ -804,27 +804,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (!hubInsetsDeferred) return;
         hubInsetsDeferred = false; scheduleDisplay();
     }
-    /** Rebuild only the dock when its artwork scale changes; keep every other cover window mounted. */
+    /** Update icon artwork in place; preserve the live dock, gestures and touch window. */
     private void refreshDockIconScale() {
-        if (instance != this || dock == null || windows == null || !dock.isAttachedToWindow()) return;
-        DockView previous = dock;
-        int page = previous.page();
-        boolean compact = previous.compact();
-        boolean launcherDisabled = previous.launcherDisabled();
-        try {
-            windows.removeView(previous);
-            savedPage = page;
-            dock = new DockView(screenContext, prefs, dockPlacement, page, chromeListener(), compact);
-            dock.passive();
-            configureInput(dock, dock::release);
-            dock.launcherDisabled(launcherDisabled);
-            windows.addView(dock, dockParameters());
-            if (compact) dock.setVisibility(View.GONE);
-        } catch (RuntimeException failure) {
-            // Restore the normal reconciliation path if the window manager rejects a replacement.
-            main.removeCallbacks(updatePreferences);
-            main.post(updatePreferences);
-        }
+        if (instance != this || dock == null) return;
+        dock.iconScale(prefs.dockButtonScale());
     }
     private void addDock(boolean firstPresentation) {
         boolean compact = dockCompact();
