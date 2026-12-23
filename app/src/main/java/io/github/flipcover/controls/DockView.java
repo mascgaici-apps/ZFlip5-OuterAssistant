@@ -83,7 +83,7 @@ public final class DockView extends InputSurface {
         extent = slots.extent(); int count = slots.pageSize();
         List<String> actions = prefs.scrollingActions();
         int total = Math.max(1, (actions.size() + count - 1) / count);
-        viewport = new FrameLayout(context); viewport.setClipChildren(false);
+        viewport = new FrameLayout(context); viewport.setClipChildren(true); viewport.setClipToPadding(true);
         FrameLayout.LayoutParams viewportParams = new FrameLayout.LayoutParams(slots.pager().width(), slots.pager().height()); viewportParams.leftMargin = slots.pager().x(); viewportParams.topMargin = slots.pager().y();
         viewport.setTag("paging-area"); addView(viewport, viewportParams);
         if (compact) viewport.setVisibility(GONE);
