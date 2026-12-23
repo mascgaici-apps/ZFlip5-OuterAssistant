@@ -609,7 +609,9 @@ public final class CoverService extends AccessibilityService implements DisplayM
             float density = context.getResources().getDisplayMetrics().density;
             WindowManager metrics = windows != null && display != null && display.getDisplayId() == selected.getDisplayId() ? windows : context.getSystemService(WindowManager.class);
             android.view.WindowInsets displayInsets = readMaximumInsets(metrics);
-            displayInsets = coverWindowInsets.resolve(windowGeometry(selected, size, density), displayInsets, controlEditor != null || Boolean.TRUE.equals(keyboardVisible));
+            android.view.DisplayCutout maximumCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
+            if (maximumCutout == null) maximumCutout = SafeAreaManager.cutout(selected);
+            displayInsets = coverWindowInsets.resolve(windowGeometry(selected, size, density, maximumCutout), displayInsets, controlEditor != null || Boolean.TRUE.equals(keyboardVisible));
             android.graphics.Insets mandatory = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures());
             android.graphics.Insets navigation = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.navigationBars());
             android.graphics.Insets navigationBounds = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars());
@@ -1235,8 +1237,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
         WindowManager.LayoutParams layout = parameters(panelFrame); layout.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         windows.addView(panelHost, layout);
     }
-    private static CoverWindowInsets.Geometry windowGeometry(Display target, Point size, float density) {
-        return new CoverWindowInsets.Geometry(target.getDisplayId(), SafeAreaManager.rotation(target), size.x, size.y, density, String.valueOf(SafeAreaManager.cutout(target)));
+    private static CoverWindowInsets.Geometry windowGeometry(Display target, Point size, float density, android.view.DisplayCutout currentCutout) {
+        return new CoverWindowInsets.Geometry(target.getDisplayId(), SafeAreaManager.rotation(target), size.x, size.y, density, String.valueOf(currentCutout));
     }
     private android.view.WindowInsets readMaximumInsets(WindowManager metrics) {
         long now = android.os.SystemClock.elapsedRealtime();
