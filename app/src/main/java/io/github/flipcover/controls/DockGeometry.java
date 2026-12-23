@@ -23,10 +23,12 @@ public final class DockGeometry {
         int cross = vertical ? touch.width() : touch.height();
         int start = vertical ? icons.x() : icons.y();
         int thickness = vertical ? icons.width() : icons.height();
-        int low = inwardPositive ? start : 0;
-        int high = inwardPositive ? cross : start + thickness;
-        // Artwork can extend beyond an individual slot along the row. The
-        // cross-axis remains constrained by the handle/cutout-safe artwork lane.
+        // Keep the icon inside the dock touch window, while reclaiming the
+        // small edge reserve for larger artwork. The previous visual-only lane
+        // cap stopped scaling near 110% on narrow cover-screen placements.
+        int expansion = Math.max(0, inset);
+        int low = inwardPositive ? Math.max(0, start - expansion) : 0;
+        int high = inwardPositive ? cross : Math.min(cross, start + thickness + expansion);
         int available = Math.max(1, high - low);
         int requested = Math.round(baseSize * (scale + 5) / 100f);
         int size = Math.max(1, Math.min(requested, available));
