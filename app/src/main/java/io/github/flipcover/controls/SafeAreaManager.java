@@ -153,7 +153,8 @@ final class SafeAreaManager {
             entry = DockGeometry.compactTopEntry(entry, density);
             DockGeometry.Box space = physical.intersect(entry.panel()).intersect(systemSafe);
             content = DockGeometry.centerVertically(content, space);
-            tasks = DockGeometry.centerVertically(safeHub, safeHub);
+            DockGeometry.Box taskAvailable = new DockGeometry.Box(safeHub.x(), space.y(), safeHub.width(), Math.max(0, safeHub.bottom() - space.y()));
+            tasks = DockGeometry.centerVertically(safeHub, taskAvailable);
         }
         DockGeometry.Placement result = new DockGeometry.Placement(chrome.visual(), chrome.touch(), content, chrome.edge(), chrome.measured());
         return new Layout(result, entry, area.contentFrame(), status, controlStatus, hub, available, tasks, DockGeometry.widgetContent(physical, entry, status, density).intersect(systemSafe));
