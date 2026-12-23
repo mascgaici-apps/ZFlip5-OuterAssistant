@@ -29,7 +29,10 @@ public final class DockGeometry {
         int expansion = Math.max(0, inset);
         int low = inwardPositive ? Math.max(0, start - expansion) : 0;
         int high = inwardPositive ? cross : Math.min(cross, start + thickness + expansion);
-        int available = Math.max(1, high - low);
+        // A shortcut must remain inside both its cross-axis artwork lane and
+        // its own along-axis slot. This prevents the 150% artwork from bleeding
+        // into the next shortcut or the fixed App Center slot.
+        int available = Math.max(1, Math.min(high - low, length));
         int requested = Math.round(baseSize * (scale + 5) / 100f);
         int size = Math.max(1, Math.min(requested, available));
         int center = low + (high - low) / 2;
