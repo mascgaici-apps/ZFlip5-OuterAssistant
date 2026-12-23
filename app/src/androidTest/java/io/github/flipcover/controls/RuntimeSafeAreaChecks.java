@@ -45,6 +45,7 @@ final class RuntimeSafeAreaChecks {
                     try { check(context, prefs, rotation, cutout, status, navigation); } catch (Exception failure) { throw new AssertionError(failure); }
                 }
                 for (int rotation = 0; rotation < 4; rotation++) try { checkManual(context, prefs, rotation); } catch (Exception failure) { throw new AssertionError(failure); }
+                try { checkCurrentCutoutSource(context, prefs, activity.getDisplay()); } catch (Exception failure) { throw new AssertionError(failure); }
             });
             return "PASS: runtime-safe-area; " + assertions + " assertions; " + cases + " cases; raw renders in files/runtime-safe-area; no Samsung window-routing proof";
         } finally {
@@ -54,6 +55,27 @@ final class RuntimeSafeAreaChecks {
                 restore.commit(); activity.finish();
             });
         }
+    }
+    private void checkCurrentCutoutSource(Context context, Prefs prefs, android.view.Display display) {
+        Point size = SafeAreaManager.rawDisplaySize(display);
+        Rect[] bounds = {
+            new Rect(size.x / 2, 0, size.x, Math.min(66, size.y)),
+            new Rect(Math.max(0, size.x - 66), 0, size.x, Math.min(369, size.y)),
+            new Rect(0, Math.max(0, size.y - 66), Math.min(369, size.x), size.y),
+            new Rect(0, Math.max(0, size.y - 369), Math.min(66, size.x), size.y)
+        };
+        Insets[] safe = {
+            Insets.of(0, 66, 0, 0), Insets.of(0, 0, 66, 0),
+            Insets.of(0, 0, 0, 66), Insets.of(66, 0, 0, 0)
+        };
+        for (int i = 0; i < bounds.length; i++) {
+            DisplayCutout current = new DisplayCutout(new Rect(safe[i].left, safe[i].top, safe[i].right, safe[i].bottom), List.of(bounds[i]));
+            SafeAreaManager.Snapshot snapshot = SafeAreaManager.resolve(context, prefs, display, size, safe[i], current, null);
+            Rect actual = bounds[i];
+            require(snapshot.cutouts().equals(List.of(new DockGeometry.Box(actual.left, actual.top, actual.width(), actual.height()))),
+                "layout snapshot uses the active WindowInsets cutout bounds rather than re-reading stale Display geometry (case " + i + ")");
+        }
+        cases++;
     }
     private void checkManual(Context context, Prefs prefs, int rotation) throws Exception {
         int w = rotation % 2 == 0 ? 748 : 720, h = rotation % 2 == 0 ? 720 : 748;
