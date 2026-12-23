@@ -393,7 +393,7 @@ public class DockGeometryTest {
             }
         }
     }
-    @Test public void dockIconScaleCanGrowBeyondTheAlongAxisSlotToOneHundredFiftyPercent() {
+    @Test public void dockIconScaleGrowsUntilItsOwnSlotLimitWithoutOverflow() {
         int[] scales = {70, 85, 100, 115, 130, 150};
         for (boolean vertical : new boolean[]{false, true}) {
             DockGeometry.Box touch = vertical ? new DockGeometry.Box(0, 0, 48, 120) : new DockGeometry.Box(0, 0, 120, 48);
@@ -402,12 +402,13 @@ public class DockGeometryTest {
             for (int scale : scales) {
                 DockGeometry.Box bounds = DockGeometry.dockIconBounds(vertical, false, touch, icons, 24, 23, scale, 8);
                 int actual = vertical ? bounds.width() : bounds.height();
-                assertTrue("monotonic artwork size at " + scale + " vertical=" + vertical, actual > previous);
+                assertTrue("artwork grows monotonically until the slot limit at " + scale, actual >= previous);
                 assertTrue("artwork remains inside the dock touch window", bounds.x() >= 0 && bounds.y() >= 0
                     && bounds.right() <= touch.width() && bounds.bottom() <= touch.height());
+                assertTrue("artwork never crosses its own 24px shortcut slot", actual <= 24);
                 previous = actual;
             }
-            assertTrue("150% reaches the requested size instead of saturating near 110%", previous >= 35);
+            assertTrue("150% fills the available slot rather than bleeding into a neighbor", previous == 24);
         }
     }
 }
