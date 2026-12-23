@@ -250,7 +250,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if ("safe_area_guides".equals(key)) { main.post(this::syncSafeAreaGuide); return; }
         if ("rotation_reverse_landscape".equals(key)) { main.removeCallbacks(updateRotationLayout); main.post(updateRotationLayout); return; }
         if ("dock_auto_return_first_page".equals(key)) { main.post(() -> { if (dock != null) dock.scheduleAutoReturn(); }); return; }
-        if ("dock_button_scale".equals(key)) { main.post(this::refreshDockIconScale); return; }
         if (key == null || key.equals("enabled") || key.equals("display")) appLaunchGeneration++;
         if (key == null || key.equals("enabled") || key.equals("display")) locationGeneration++;
         if ("system_controls_disabled".equals(key) || "launcher_page".equals(key) || "launcher_page_boot".equals(key)) return;
@@ -803,11 +802,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void resumeHubInsets() {
         if (!hubInsetsDeferred) return;
         hubInsetsDeferred = false; scheduleDisplay();
-    }
-    /** Update icon artwork in place; preserve the live dock, gestures and touch window. */
-    private void refreshDockIconScale() {
-        if (instance != this || dock == null) return;
-        dock.iconScale(prefs.dockButtonScale());
     }
     private void addDock(boolean firstPresentation) {
         boolean compact = dockCompact();
