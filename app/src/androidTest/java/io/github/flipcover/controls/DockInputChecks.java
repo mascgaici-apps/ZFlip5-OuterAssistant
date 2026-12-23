@@ -120,7 +120,8 @@ final class DockInputChecks {
         return new float[]{position[0] - origin[0] + view.getWidth() / 2f, position[1] - origin[1] + view.getHeight() / 2f};
     }
     private void checkButtonScaleAndHitArea() {
-        int[] scales = {70, 85, 100, 115, 130, 150}, alongInsets = new int[scales.length];
+        int[] scales = {70, 85, 100, 115, 130, 150};
+        float[] renderedWidths = new float[scales.length], renderedHeights = new float[scales.length];
         int slotLength = -1;
         for (int i = 0; i < scales.length; i++) {
             prefs.data.edit().putInt("dock_button_scale", scales[i]).commit();
@@ -133,8 +134,17 @@ final class DockInputChecks {
             int length = vertical() ? button.getHeight() : button.getWidth();
             if (slotLength < 0) slotLength = length;
             require(length == slotLength, "changing icon size preserves the complete shortcut slot hit area");
-            alongInsets[i] = vertical() ? button.getPaddingTop() : button.getPaddingLeft();
-            if (i > 0) require(alongInsets[i] < alongInsets[i - 1], "each slider step grows the actual icon bounds monotonically");
+            android.widget.ImageButton imageButton = (android.widget.ImageButton) button;
+            android.graphics.drawable.Drawable drawable = imageButton.getDrawable();
+            android.graphics.RectF rendered = new android.graphics.RectF(0, 0, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
+            imageButton.getImageMatrix().mapRect(rendered);
+            renderedWidths[i] = rendered.width();
+            renderedHeights[i] = rendered.height();
+            require(renderedWidths[i] > 0 && renderedHeights[i] > 0, "shortcut drawable has measurable rendered bounds");
+            if (i > 0) {
+                require(renderedWidths[i] > renderedWidths[i - 1] && renderedHeights[i] > renderedHeights[i - 1],
+                    "the actual drawable rendering grows at every slider step");
+            }
             float[] center = center(button);
             float fraction = vertical() ? center[1] / dock.getHeight() : center[0] / dock.getWidth();
             int before = actions.size();
@@ -144,7 +154,9 @@ final class DockInputChecks {
                     "each icon scale keeps the complete 44dp touch slot tappable at depth " + depth);
             }
         }
-        require(alongInsets[0] != alongInsets[2] && alongInsets[2] != alongInsets[5], "actual dock icon bounds change across the full 70%-150% range while touch bounds stay fixed");
+        require(renderedWidths[0] < renderedWidths[2] && renderedWidths[2] < renderedWidths[5]
+            && renderedHeights[0] < renderedHeights[2] && renderedHeights[2] < renderedHeights[5],
+            "actual rendered shortcut artwork is visibly smaller at 70%, normal at 100%, and larger at 150%; hit slots remain full-size");
         prefs.data.edit().putInt("dock_button_scale", 100).commit();
     }
     private void checkButtonTaps() {
