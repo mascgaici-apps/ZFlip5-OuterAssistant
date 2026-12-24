@@ -901,9 +901,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void syncHubDockBottomClearance() {
         if (hub == null || safeArea == null || placement == null || panelFrame == null) return;
         boolean naturalPortraitBottom = safeArea.rotation() == android.view.Surface.ROTATION_0 && placement.edge() == DockGeometry.BOTTOM;
-        int clearance = naturalPortraitBottom
-            ? Math.max(0, panelFrame.bottom() - placement.visual().y() + Ui.dp(screenContext, 4))
-            : 0;
+        int clearance = DockGeometry.launcherDockBottomClearance(panelFrame.bottom(), safeArea.rotation(), placement.edge(), placement.visual().y(), Ui.dp(screenContext, 4));
         hub.dockBottomClearance(clearance);
     }
     private void syncDockVisibility() {
