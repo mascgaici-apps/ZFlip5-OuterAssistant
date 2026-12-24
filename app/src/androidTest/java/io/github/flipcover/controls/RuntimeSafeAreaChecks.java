@@ -46,6 +46,7 @@ final class RuntimeSafeAreaChecks {
                 }
                 for (int rotation = 0; rotation < 4; rotation++) try { checkManual(context, prefs, rotation); } catch (Exception failure) { throw new AssertionError(failure); }
                 try { checkCurrentCutoutSource(context, prefs, activity.getDisplay()); } catch (Exception failure) { throw new AssertionError(failure); }
+                try { checkWindowLocalMapping(); } catch (Exception failure) { throw new AssertionError(failure); }
                 try { checkStatusDisabledTopCutout(context, prefs); } catch (Exception failure) { throw new AssertionError(failure); }
             });
             return "PASS: runtime-safe-area; " + assertions + " assertions; " + cases + " cases; raw renders in files/runtime-safe-area; no Samsung window-routing proof";
@@ -377,6 +378,40 @@ final class RuntimeSafeAreaChecks {
             }
         } finally { taskCard.release(); taskHost.removeAllViews(); }
         cases++;
+    }
+
+    /** Verify display-to-window conversion with offset compatibility bounds in every orientation. */
+    private void checkWindowLocalMapping() {
+        for (int rotation = 0; rotation < 4; rotation++) {
+            int width = rotation % 2 == 0 ? 748 : 720;
+            int height = rotation % 2 == 0 ? 720 : 748;
+            Insets safe = switch (rotation) {
+                case 0 -> Insets.of(0, 0, 0, 40);
+                case 1 -> Insets.of(40, 0, 0, 0);
+                case 2 -> Insets.of(0, 40, 0, 0);
+                default -> Insets.of(0, 0, 40, 0);
+            };
+            SafeAreaManager.Snapshot area = new SafeAreaManager.Snapshot(1, "window-map-" + rotation,
+                rotation, width, height, 2f, false, false, safe, safe, List.of());
+            Rect maximum = new Rect(0, 0, width * 2, height * 2);
+            Rect window = new Rect(24, 18, maximum.right - 24, maximum.bottom - 18);
+            int localWidth = window.width(), localHeight = window.height();
+            DockGeometry.Box mapped = SafeAreaManager.mapContent(area, area.contentFrame(), maximum, window, Insets.NONE);
+            int left = Math.max(0, Math.min(localWidth, safe.left * 2 - window.left));
+            int top = Math.max(0, Math.min(localHeight, safe.top * 2 - window.top));
+            int right = Math.max(left, Math.min(localWidth, (width - safe.right) * 2 - window.left));
+            int bottom = Math.max(top, Math.min(localHeight, (height - safe.bottom) * 2 - window.top));
+            require(mapped.equals(new DockGeometry.Box(left, top, right - left, bottom - top)),
+                "display safety maps once into offset window-local coordinates in every rotation (rotation="
+                    + rotation + ", mapped=" + mapped + ", expected=" + new DockGeometry.Box(left, top, right - left, bottom - top) + ")");
+            Insets ime = Insets.of(0, 0, 0, 16);
+            DockGeometry.Box withIme = SafeAreaManager.mapContent(area, area.contentFrame(), maximum, window, ime);
+            int imeBottom = Math.max(top, Math.min(bottom, localHeight - ime.bottom));
+            require(withIme.equals(new DockGeometry.Box(left, top, right - left, imeBottom - top)),
+                "IME inset is applied only in window-local coordinates without changing the display edge mapping (rotation="
+                    + rotation + ", mapped=" + withIme + ")");
+            cases++;
+        }
     }
     private static Object field(Object owner, String name) throws Exception { Field field = owner.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(owner); }
     private static DockGeometry.Box box(CoverService owner, String name) throws Exception { return (DockGeometry.Box) field(owner, name); }
