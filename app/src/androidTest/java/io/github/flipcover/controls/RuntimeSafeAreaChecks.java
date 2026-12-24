@@ -290,7 +290,8 @@ final class RuntimeSafeAreaChecks {
                 measure(original, hub.width(), Math.min(hub.height(), available.height()));
                 View body = (View) launcher.findViewWithTag("hub-catalog").getParent();
                 View dock = launcher.getChildAt(launcher.getChildCount() - 1), oldDock = original.getChildAt(original.getChildCount() - 1);
-                require(body.getWidth() == original.findViewWithTag("hub-catalog").getParent().getWidth(), "centering never changes horizontal geometry");
+                View oldBody = (View) original.findViewWithTag("hub-catalog").getParent();
+                require(body.getWidth() == oldBody.getWidth(), "centering never changes horizontal geometry");
                 int above = body.getTop() - launcher.getPaddingTop(), below = launcher.getHeight() - body.getPaddingBottom() - body.getBottom();
                 SafeAreaGeometry.Edges cutoutEdges = SafeAreaManager.cutoutEdges(cuts, width, height);
                 int expectedTopOffset = Math.max(0, cutoutEdges.top() - available.y());
