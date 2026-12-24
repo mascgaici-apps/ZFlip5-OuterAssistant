@@ -79,9 +79,10 @@ final class RuntimeSafeAreaChecks {
             View catalog = hub.findViewWithTag("hub-catalog");
             View grid = (View) field(hub, "grid");
             require(box(owner, "hubFrame").y() == 0, "with status disabled, App Hub background still starts at the physical top");
-            require(catalog.getPaddingTop() == 66 && grid.getTop() >= 66,
-                "180-degree App Hub icon drawing and hit targets start below the top cutout when status is disabled (padding="
-                    + catalog.getPaddingTop() + ", gridTop=" + grid.getTop() + ")");
+            View appContent = (View) field(hub, "appContent");
+            require(appContent.getTop() >= 66 && catalog.getPaddingTop() == 0 && grid.getTop() >= 0,
+                "180-degree App Hub content starts below the top cutout when status is disabled (contentTop="
+                    + appContent.getTop() + ", catalogPadding=" + catalog.getPaddingTop() + ", gridTop=" + grid.getTop() + ")");
             require(chrome.dock().edge() == DockGeometry.TOP, "180-degree automatic shortcut bar remains at the top cutout edge");
             cases++;
         } finally { card.release(); host.removeAllViews(); }
@@ -151,11 +152,15 @@ final class RuntimeSafeAreaChecks {
                     View catalog = hub.findViewWithTag("hub-catalog");
                     View grid = (View) field(hub, "grid");
                     SafeAreaGeometry.Edges cutoutEdges = SafeAreaManager.cutoutEdges(snapshot.cutouts(), w, h);
-                    require(catalog.getPaddingLeft() == cutoutEdges.left() && catalog.getPaddingTop() == cutoutEdges.top()
-                            && catalog.getPaddingRight() == cutoutEdges.right() && catalog.getPaddingBottom() == cutoutEdges.bottom(),
-                        "expanded app catalog reserves all active physical cutout edges (rotation=" + rotation + ", padding="
-                            + catalog.getPaddingLeft() + "/" + catalog.getPaddingTop() + "/" + catalog.getPaddingRight() + "/" + catalog.getPaddingBottom()
-                            + ", expected=" + cutoutEdges.left() + "/" + cutoutEdges.top() + "/" + cutoutEdges.right() + "/" + cutoutEdges.bottom() + ")");
+                    View appContent = (View) field(hub, "appContent");
+                    int expectedCatalogTop = 0; // Top exclusion is applied once by appDrawerGeometry.bodyTop().
+                    require(catalog.getPaddingLeft() == cutoutEdges.left() && catalog.getPaddingTop() == expectedCatalogTop
+                            && catalog.getPaddingRight() == cutoutEdges.right() && catalog.getPaddingBottom() == cutoutEdges.bottom()
+                            && appContent.getTop() >= cutoutEdges.top(),
+                        "expanded app catalog reserves physical cutout edges without double-applying the top offset (rotation=" + rotation
+                            + ", appContentTop=" + appContent.getTop() + ", padding=" + catalog.getPaddingLeft() + "/" + catalog.getPaddingTop()
+                            + "/" + catalog.getPaddingRight() + "/" + catalog.getPaddingBottom() + ", expected sides/bottom="
+                            + cutoutEdges.left() + "/" + cutoutEdges.right() + "/" + cutoutEdges.bottom() + ")");
                     require(grid.getLeft() >= cutoutEdges.left() && grid.getTop() >= cutoutEdges.top()
                             && catalog.getWidth() - grid.getRight() >= cutoutEdges.right()
                             && catalog.getHeight() - grid.getBottom() >= cutoutEdges.bottom(),
