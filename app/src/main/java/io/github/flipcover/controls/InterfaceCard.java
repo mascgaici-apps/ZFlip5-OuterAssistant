@@ -82,6 +82,7 @@ final class InterfaceCard extends FrameLayout {
         if (status != null) { status.setTag("panel-status"); addView(status, new LayoutParams(-1, status.heightPixels())); statusBounds(new DockGeometry.Box(0, 0, SafeAreaManager.contentBounds(context).width(), status.heightPixels())); }
     }
     Definition definition() { return definition; }
+    static boolean hideDuringGlassCapture(Definition definition) { return !definition.id().equals("launcher"); }
     StatusBarView statusBar() { return status; }
     void statusVisible(boolean visible) {
         if (closed || status == null) return;
@@ -190,7 +191,12 @@ final class InterfaceCard extends FrameLayout {
             if (status != null && statusArea != null) required.union(statusArea.x(), statusArea.y(), statusArea.right(), statusArea.bottom());
             glass.captureArea(required);
         }
-        glass.attach(this, false); setVisibility(INVISIBLE);
+        glass.attach(this, false);
+        // The compact launcher Dock is the only visible entry surface before the
+        // app drawer expands. Keep its content available while the optional glass
+        // snapshot is captured; otherwise a delayed/blocked capture leaves a
+        // full-screen touch window with no Dock rendered.
+        if (hideDuringGlassCapture(definition)) setVisibility(INVISIBLE);
         glass.capture(service, () -> !closed && current.getAsBoolean(), () -> { if (!closed) { setVisibility(VISIBLE); ready.run(); } }, windowOnly);
     }
     void windowMaterial(WindowManager.LayoutParams layout, boolean effects, boolean supported) {

@@ -118,6 +118,10 @@ final class RuntimeSafeAreaChecks {
         cases++;
     }
     private void checkManual(Context context, Prefs prefs, int rotation) throws Exception {
+        require(!InterfaceCard.hideDuringGlassCapture(InterfaceCard.LAUNCHER)
+                && InterfaceCard.hideDuringGlassCapture(InterfaceCard.TASKS)
+                && InterfaceCard.hideDuringGlassCapture(InterfaceCard.CONTROLS),
+            "launcher Dock remains visible while optional glass capture is pending; other pages retain their capture gate");
         int w = rotation % 2 == 0 ? 748 : 720, h = rotation % 2 == 0 ? 720 : 748;
         DockGeometry.Box cut = switch (rotation) { case 0 -> new DockGeometry.Box(379, 654, 369, 66); case 1 -> new DockGeometry.Box(654, 0, 66, 369); case 2 -> new DockGeometry.Box(0, 0, 369, 66); default -> new DockGeometry.Box(0, 379, 66, 369); };
         Insets manual = Insets.of(12, 28, 14, 20); prefs.data.edit().putBoolean("status_enabled", true).commit();
