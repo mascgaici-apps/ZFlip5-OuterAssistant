@@ -6,10 +6,6 @@ import java.util.List;
 /** Coordinates are display pixels, not dp; cutout rectangles already follow display rotation. */
 public final class DockGeometry {
     public static final int BOTTOM = 0, LEFT = 1, TOP = 2, RIGHT = 3;
-    /** The collapsed launcher Dock shares the physical bottom band with the chrome only in natural portrait. */
-    static boolean collapsedLauncherDockOverlapsChrome(int rotation, int chromeEdge, boolean expanded, boolean showingTasks) {
-        return rotation == 0 && chromeEdge == BOTTOM && !expanded && !showingTasks;
-    }
     public record Box(int x, int y, int width, int height) {
         public int right() { return x + width; }
         public int bottom() { return y + height; }
