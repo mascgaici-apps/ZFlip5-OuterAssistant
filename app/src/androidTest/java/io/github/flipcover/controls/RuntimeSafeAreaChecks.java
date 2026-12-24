@@ -83,6 +83,12 @@ final class RuntimeSafeAreaChecks {
             require(appContent.getTop() >= 66 && catalog.getPaddingTop() == 0 && grid.getTop() >= 0,
                 "180-degree App Hub content starts below the top cutout when status is disabled (contentTop="
                     + appContent.getTop() + ", catalogPadding=" + catalog.getPaddingTop() + ", gridTop=" + grid.getTop() + ")");
+            require(appContent.getBottom() == height,
+                "180-degree expanded App Hub body reaches the physical bottom without retaining the compact Dock reserve (top="
+                    + appContent.getTop() + ", bottom=" + appContent.getBottom() + ", displayHeight=" + height + ")");
+            require(grid.getBottom() == catalog.getHeight() - catalog.getPaddingBottom(),
+                "180-degree app grid fills the catalog viewport through its bottom edge (gridBottom="
+                    + grid.getBottom() + ", catalogHeight=" + catalog.getHeight() + ", bottomPadding=" + catalog.getPaddingBottom() + ")");
             require(chrome.dock().edge() == DockGeometry.TOP, "180-degree automatic shortcut bar remains at the top cutout edge");
             cases++;
         } finally { card.release(); host.removeAllViews(); }
