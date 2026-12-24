@@ -77,6 +77,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private PanelEntryView panelEntry;
     private DockGeometry.Placement panelEntryPlacement;
     private String entryGeometryInputs = "尚未计算", computedEntryGeometryInputs = "尚未计算", lastEntryGeometry = "", entryWindowMetrics = "未读取";
+    private String cutoutSource = "未确定";
     private final java.util.ArrayDeque<String> entryGeometryHistory = new java.util.ArrayDeque<>();
     private android.view.ViewTreeObserver.OnPreDrawListener entryGeometryCapture;
     private final CoverWindowInsets coverWindowInsets = new CoverWindowInsets();
@@ -616,6 +617,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             android.graphics.Insets navigation = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.navigationBars());
             android.graphics.Insets navigationBounds = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars());
             android.view.DisplayCutout currentCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
+            cutoutSource = currentCutout != null ? "WindowInsets / " + coverWindowInsets.source() : "Display.getCutout() 回退（当前 WindowInsets 缺口为空）";
             if (currentCutout == null) currentCutout = SafeAreaManager.cutout(selected);
             android.graphics.Insets systemInsets = contentInsets(displayInsets, currentCutout, size.x, size.y);
             String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + currentCutout;
@@ -691,7 +693,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         DockGeometry.Box widgetArea = resolveContentGeometry(size, rotation, cutouts, entryAnchor, systemInsets, panelHomeInset);
         computedEntryGeometryInputs = "显示器=" + selected.getDisplayId() + ", rotation=" + rotation + ", size=" + size.x + "×" + size.y + ", density=" + density
             + "\n计算所用最大窗口度量=" + entryWindowMetrics + "\n" + coverWindowInsets.diagnostics()
-            + "\n当前窗口缺口=" + currentCutout + "\nDisplay 原始缺口=" + SafeAreaManager.cutout(selected) + "\n当前方向缺口矩形=" + cutouts
+            + "\n缺口坐标来源=" + cutoutSource + "\n当前采用缺口=" + currentCutout + "\nDisplay.getCutout() 原始值=" + SafeAreaManager.cutout(selected) + "\n当前方向缺口矩形=" + cutouts
             + "\n强制手势边衬=" + mandatory + "\n可见导航边衬=" + navigation + "\n忽略可见性的导航边衬=" + navigationBounds
             + "\n正文综合边衬=" + systemInsets + ", 白条 Home 避让=" + panelHomeInset
             + "\n入口设置=" + prefs.entryPosition(rotation) + ", 自动定位=" + prefs.data.getBoolean("auto_placement", true) + ", 导航避让=" + prefs.avoidNavigation() + ", 额外内移dp=" + prefs.navigationGap()
