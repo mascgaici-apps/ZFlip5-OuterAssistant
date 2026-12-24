@@ -78,7 +78,7 @@ final class SafeAreaManager {
             dock = DockGeometry.avoidEdge(dock, area.width(), area.height(), Math.max(navigationInset, minimum), gap);
         } else dock = DockGeometry.edgeTouch(dock, area.width(), area.height());
         dock = SafeAreaGeometry.outside(dock, area.contentFrame(), area.width(), area.height(), area.cutouts(), area.density(), allowed);
-        return new Chrome(dock, anchor, Math.max(mandatory.bottom, navigation.bottom), navigationInset, Insets.max(area.effective(), mandatory));
+        return new Chrome(dock, anchor, navigation.bottom, navigationInset, Insets.max(area.effective(), mandatory));
     }
     static String identity(Display display) { Point size = physicalSize(display); return display.getDisplayId() + ":" + display.getName() + ":" + size.x + "x" + size.y; }
     /** Cutout rectangles are already expressed in the current display orientation.
