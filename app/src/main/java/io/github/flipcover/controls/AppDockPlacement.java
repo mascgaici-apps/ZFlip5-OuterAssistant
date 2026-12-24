@@ -5,7 +5,7 @@ import java.util.List;
 
 /** Fixed Dock references: insertion and reorder never evict a different application. */
 final class AppDockPlacement {
-    static final int LIMIT = 4;
+    static final int LIMIT = 10;
     static List<String> insert(List<String> pins, String id, int index) {
         List<String> next = new ArrayList<>(pins); next.remove(id);
         if (next.size() >= LIMIT) throw new IllegalArgumentException("底部常用已满" + LIMIT + "个，请先移出一个");
