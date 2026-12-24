@@ -37,6 +37,32 @@ public class SafeAreaGeometryTest {
             assertEquals("the app hub background must reach the bottom after a 90-degree turn", height, content.bottom());
         }
     }
+    @Test public void automaticDockFollowsThePhysicalCutoutEdgeInEveryRotation() {
+        for (int rotation = 0; rotation < 4; rotation++) {
+            int w = rotation % 2 == 0 ? 748 : 720, h = rotation % 2 == 0 ? 720 : 748;
+            DockGeometry.Box cut = switch (rotation) {
+                case 0 -> new DockGeometry.Box(379, 654, 369, 66);
+                case 1 -> new DockGeometry.Box(654, 0, 66, 369);
+                case 2 -> new DockGeometry.Box(0, 0, 369, 66);
+                default -> new DockGeometry.Box(0, 379, 66, 369);
+            };
+            DockGeometry.Placement dock = DockGeometry.edgeTouch(
+                DockGeometry.resolve(w, h, List.of(cut), 2.125f, (rotation + 3) % 4, .46f, .088f, true, rotation, false), w, h);
+            int expected = switch (rotation) {
+                case 0 -> DockGeometry.BOTTOM;
+                case 1 -> DockGeometry.RIGHT;
+                case 2 -> DockGeometry.TOP;
+                default -> DockGeometry.LEFT;
+            };
+            assertEquals("automatic dock follows cutout edge in rotation " + rotation, expected, dock.edge());
+            assertTrue(dock.touch().width() > 0 && dock.touch().height() > 0);
+            assertFalse(SafeAreaGeometry.overlaps(dock.touch(), cut));
+            DockGeometry.Box page = DockGeometry.physicalContent(w, h, List.of(cut));
+            DockGeometry.Placement placed = SafeAreaGeometry.outside(dock, page, w, h, List.of(cut), 2.125f);
+            assertEquals("safe-area fitting must not move the measured dock to another edge in rotation " + rotation, expected, placed.edge());
+            assertEquals(dock.touch(), placed.touch());
+        }
+    }
     @Test public void staleMaximumWindowOrientationIsRejectedDuringQuarterTurn() {
         assertFalse(CoverWindowInsets.matchesDisplayOrientation(748, 720, 720, 748));
         assertFalse(CoverWindowInsets.matchesDisplayOrientation(720, 748, 748, 720));
