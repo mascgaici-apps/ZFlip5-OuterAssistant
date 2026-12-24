@@ -87,10 +87,25 @@ final class SafeAreaManager {
     static SafeAreaGeometry.Edges cutoutEdges(List<DockGeometry.Box> cutouts, int width, int height) {
         int left = 0, top = 0, right = 0, bottom = 0;
         for (DockGeometry.Box rect : cutouts) {
-            if (rect.x() <= 0) left = Math.max(left, rect.right());
-            if (rect.y() <= 0) top = Math.max(top, rect.bottom());
-            if (rect.right() >= width) right = Math.max(right, width - rect.x());
-            if (rect.bottom() >= height) bottom = Math.max(bottom, height - rect.y());
+            boolean atLeft = rect.x() <= 0, atTop = rect.y() <= 0;
+            boolean atRight = rect.right() >= width, atBottom = rect.bottom() >= height;
+            // A corner cutout can touch two adjacent edges. Its long span is not
+            // an inset: reserve only the shallow edge depth (e.g. 369x66 => 66px).
+            boolean touchesHorizontalAndVertical = (atLeft || atRight) && (atTop || atBottom);
+            if (touchesHorizontalAndVertical) {
+                if (rect.width() < rect.height()) {
+                    if (atLeft) left = Math.max(left, rect.right());
+                    else right = Math.max(right, width - rect.x());
+                } else {
+                    if (atTop) top = Math.max(top, rect.bottom());
+                    else bottom = Math.max(bottom, height - rect.y());
+                }
+                continue;
+            }
+            if (atLeft) left = Math.max(left, rect.right());
+            if (atTop) top = Math.max(top, rect.bottom());
+            if (atRight) right = Math.max(right, width - rect.x());
+            if (atBottom) bottom = Math.max(bottom, height - rect.y());
         }
         return new SafeAreaGeometry.Edges(left, top, right, bottom);
     }
