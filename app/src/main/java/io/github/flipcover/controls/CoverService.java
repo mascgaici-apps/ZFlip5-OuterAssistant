@@ -540,7 +540,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             if (hub != null && hub.showingTasks() && taskGlass != null && taskGlass.displayId == target.getDisplayId() && (externalSceneChanged || taskGlass.observedSourceChanged(backgroundWindow, backgroundBounds, backgroundTitle))) {
                 PanelGlassSession session = taskGlass; AppHubView owner = hub; RecentTasksView page = owner.taskPage(); session.invalidateSource();
                 session.refreshSource(this, target, backgroundWindow, backgroundBounds, backgroundTitle,
-                    () -> hub == owner && taskGlass == session && !owner.closing() && owner.isAttachedToWindow() && currentTaskDisplay(target.getDisplayId()) && session.matches(target) && PanelGlassSession.allowed(screenContext, prefs), page::backgroundStable);
+                    () -> hub == owner && taskGlass == session && !owner.closing() && owner.isAttachedToWindow() && currentTaskDisplay(target.getDisplayId()) && session.matches(target) && PanelGlassSession.allowedForTasks(screenContext, prefs), page::backgroundStable);
             }
             // Keep a small cache so a temporarily covered app can regain focus without
             // a new state event. IDs and package names are never persisted or exported.
@@ -1588,12 +1588,12 @@ public final class CoverService extends AccessibilityService implements DisplayM
         try { windows.updateViewLayout(hubHost, hubParameters(hub.expanded())); } catch (RuntimeException failure) { removeHubImmediately(); return; }
         if (page == null) return;
         Display selected = Displays.selected(this, prefs);
-        if (selected != null && display != null && selected.getDisplayId() == display.getDisplayId() && display.getDisplayId() != Display.DEFAULT_DISPLAY && display.getState() == Display.STATE_ON && PanelGlassSession.allowed(screenContext, prefs)) {
+        if (selected != null && display != null && selected.getDisplayId() == display.getDisplayId() && display.getDisplayId() != Display.DEFAULT_DISPLAY && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext, prefs)) {
             PanelGlassSession opening = new PanelGlassSession(screenContext, display); opening.captureArea(new android.graphics.Rect(area.x(), area.y(), area.right(), area.bottom())); taskGlass = opening;
             AppHubView owner = hub; FrameLayout host = hubHost;
             host.setVisibility(View.INVISIBLE); refreshBlurState();
             opening.attach(page, true);
-            opening.capture(this, () -> taskGlass == opening && taskSurface == page && hub == owner && hubHost == host && owner.isAttachedToWindow() && !owner.closing() && display != null && opening.matches(display) && glassTargetSelected(opening) && display.getState() == Display.STATE_ON && PanelGlassSession.allowed(screenContext, prefs), () -> {
+            opening.capture(this, () -> taskGlass == opening && taskSurface == page && hub == owner && hubHost == host && owner.isAttachedToWindow() && !owner.closing() && display != null && opening.matches(display) && glassTargetSelected(opening) && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext, prefs), () -> {
                 host.setVisibility(View.VISIBLE); owner.revealTasks(page); lastTaskGlassDiagnostics = opening.diagnostics();
             });
         } else { refreshBlurState(); hub.revealTasks(page); }
@@ -1647,7 +1647,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             @Override public void expand(boolean expanded) {
                 if (hub != owner[0] || hub == null || hubHost == null || !hubHost.isAttachedToWindow()) return;
                 syncHubDockBottomClearance();
-                if (hubCard != null) { hubCard.plateVisible(hub.showingTasks()); prepareHubCard(hubCard, hub); }
+                if (hubCard != null) { hubCard.plateVisible(InterfaceCard.plateVisibleForContent(hub)); prepareHubCard(hubCard, hub); }
                 WindowManager.LayoutParams layout = hubParameters(expanded);
                 if (!expanded) screenContext.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(hub.getWindowToken(), 0);
                 try { windows.updateViewLayout(hubHost, layout); } catch (RuntimeException e) { removeHubImmediately(); }
@@ -1687,7 +1687,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // physical bounds and input coordinate space stay fixed until completion.
         content.cardHosted();
         hubCard = new InterfaceCard(screenContext, prefs, content.showingTasks() ? InterfaceCard.TASKS : InterfaceCard.LAUNCHER, content, content::preparePanelPush, content::dispose);
-        hubCard.plateVisible(content.showingTasks());
+        hubCard.plateVisible(InterfaceCard.plateVisibleForContent(content));
         // The hub frame is already positioned below the optional status row.
         // Do not apply InterfaceCard's generic extra 10dp status-bar content padding.
         hubCard.contentOwnsInsets();
@@ -1736,10 +1736,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
             if (hub != content || content.closing() || hubCard != card) return;
             startSceneBootstrap(card);
             taskGlass = content.showingTasks() ? card.glass() : null;
-            if (content.taskPage() != null) content.taskPage().previewsVisible();
+            if (content.taskPage() != null) { content.taskPage().glass(taskGlass, false); content.taskPage().previewsVisible(); }
             content.revealSidebar();
             if (hubSceneMotion) { setHubSceneProgress(hubSceneProgress); if (hubSceneProgress < 1 && panelAnimation == null) settleHubScene(true); }
-        }, hubPush != null || panelPush != null);
+        }, hubPush != null || panelPush != null, content.showingTasks());
         if (hub == content && content.showingTasks()) taskGlass = card.glass();
         if (card.ready()) { startSceneBootstrap(card); content.revealSidebar(); }
     }
