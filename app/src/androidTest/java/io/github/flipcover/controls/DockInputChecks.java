@@ -32,6 +32,7 @@ final class DockInputChecks {
                 for (edge = 0; edge < 4; edge++) for (String hand : List.of("left", "right")) {
                     prefs.data.edit().putString("hand_side", hand).commit(); checkButtonTaps(); checkLauncherTail(); checkLauncherInitialVisibility(); checkLauncherVisibility(); checkPaging(); checkCrossAxisGuard(); checkNoPanels();
                 }
+                edge = DockGeometry.RIGHT; // The four-edge loop leaves edge at its exclusive upper bound.
                 checkButtonScaleAndHitArea();
                 prefs.data.edit().putBoolean("gestures_enabled", false).commit(); edge = DockGeometry.BOTTOM; mount(false, 1);
                 drag(point(.25f, .5f), 0, -dp(40), MotionEvent.ACTION_UP);
