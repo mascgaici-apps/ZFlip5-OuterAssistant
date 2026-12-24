@@ -323,7 +323,7 @@ final class RuntimeSafeAreaChecks {
         } finally { taskCard.release(); taskHost.removeAllViews(); }
         cases++;
     }
-    private static Object field(CoverService owner, String name) throws Exception { Field field = CoverService.class.getDeclaredField(name); field.setAccessible(true); return field.get(owner); }
+    private static Object field(Object owner, String name) throws Exception { Field field = owner.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(owner); }
     private static DockGeometry.Box box(CoverService owner, String name) throws Exception { return (DockGeometry.Box) field(owner, name); }
     private static void measure(View view, int width, int height) { view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)); view.layout(0, 0, width, height); }
     private void inside(DockGeometry.Box area, DockGeometry.Box safe) { require(area.width() > 0 && area.height() > 0 && area.x() >= safe.x() && area.y() >= safe.y() && area.right() <= safe.right() && area.bottom() <= safe.bottom(), "content " + area + " must stay inside " + safe); }
