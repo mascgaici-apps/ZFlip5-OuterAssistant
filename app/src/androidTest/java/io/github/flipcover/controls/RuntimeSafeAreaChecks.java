@@ -288,13 +288,14 @@ final class RuntimeSafeAreaChecks {
             AppHubView original = new AppHubView(context, prefs, listener);
             try {
                 measure(original, hub.width(), Math.min(hub.height(), available.height()));
-                View body = (View) launcher.findViewWithTag("hub-catalog").getParent(), oldBody = (View) original.findViewWithTag("hub-catalog").getParent();
+                View body = (View) launcher.findViewWithTag("hub-catalog").getParent();
                 View dock = launcher.getChildAt(launcher.getChildCount() - 1), oldDock = original.getChildAt(original.getChildCount() - 1);
-                require(body.getHeight() == oldBody.getHeight(), "centering retains sidebar and application body height");
-                require(body.getWidth() == oldBody.getWidth(), "centering never changes horizontal geometry");
+                require(body.getWidth() == original.findViewWithTag("hub-catalog").getParent().getWidth(), "centering never changes horizontal geometry");
                 int above = body.getTop() - launcher.getPaddingTop(), below = launcher.getHeight() - body.getPaddingBottom() - body.getBottom();
                 SafeAreaGeometry.Edges cutoutEdges = SafeAreaManager.cutoutEdges(cuts, width, height);
                 int expectedTopOffset = Math.max(0, cutoutEdges.top() - available.y());
+                require(body.getHeight() == launcher.getHeight() - expectedTopOffset,
+                    "expanded launcher body uses all available height after only the uncovered top cutout offset");
                 require(Math.abs(above - expectedTopOffset) <= 1, "launcher body consumes only the top cutout depth not already covered by its host origin");
                 require(Math.abs(below) <= 1, "expanded launcher body reaches the available frame bottom without a hidden-Dock reserve");
                 View catalog = launcher.findViewWithTag("hub-catalog");

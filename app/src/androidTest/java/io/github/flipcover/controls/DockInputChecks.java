@@ -179,6 +179,30 @@ final class DockInputChecks {
             int count = actions.size(); drag(point, 0, 0, MotionEvent.ACTION_UP);
             require(actions.size() == count + 1 && actions.get(count).equals(prefs.pinnedAction()), "camera-side blank tail activates the pinned launcher at " + along);
         }
+        // Verify the actual cutout-measured placement still delivers both launcher
+        // and recent-task actions; the synthetic full-edge tests above cannot catch
+        // a mismatch between absolute window geometry and local touch coordinates.
+        String oldPinned = prefs.data.getString("pinned_action", null);
+        String oldDock = prefs.data.getString("dock", null);
+        try {
+            prefs.data.edit().putString("pinned_action", "app_dock")
+                .putString("dock", new org.json.JSONArray(List.of("recents", "home", "back", "controls")).toString()).commit();
+            mount(false, 0, false, p);
+            View launcher = dock.findViewWithTag("fixed-action");
+            drag(center(launcher), 0, 0, MotionEvent.ACTION_UP);
+            require(actions.equals(List.of("app_dock")), "measured cutout placement delivers the App Dock fixed-button click");
+            actions.clear();
+            FrameLayout measuredPager = dock.findViewWithTag("paging-area");
+            LinearLayout measuredFirst = (LinearLayout) ((LinearLayout) measuredPager.getChildAt(0)).getChildAt(0);
+            drag(center(measuredFirst.getChildAt(0)), 0, 0, MotionEvent.ACTION_UP);
+            require(actions.equals(List.of("recents")), "measured cutout placement delivers the Recent Tasks shortcut click");
+        } finally {
+            android.content.SharedPreferences.Editor restore = prefs.data.edit();
+            if (oldPinned == null) restore.remove("pinned_action"); else restore.putString("pinned_action", oldPinned);
+            if (oldDock == null) restore.remove("dock"); else restore.putString("dock", oldDock);
+            restore.commit();
+        }
+        mount(false, 0, false, p);
         actions.clear(); dock.launcherDisabled(true);
         float along = (blankFirst + blankLast) / 2f;
         drag(vertical() ? new float[]{center[0], along} : new float[]{along, center[1]}, 0, 0, MotionEvent.ACTION_UP);
