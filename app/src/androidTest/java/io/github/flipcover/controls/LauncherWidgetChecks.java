@@ -544,7 +544,8 @@ final class LauncherWidgetChecks {
             until(() -> bridge.inputFolder(ids[0]).equals(sharedFolderId), "folder click reaches the native-card bridge (folder=" + bridge.inputFolder(ids[0]) + ")");
             until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "opened folder renders the shared member alias (folder=" + bridge.inputFolder(ids[0]) + ", render=" + bridge.lastRenderFailure() + ")");
             main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
-            require(text(second, "共享文件夹") != null && text(second.findViewById(R.id.launcher_grid), "共享别名") == null, "separate card instances keep independent navigation");
+            require(text(second, "共享文件夹") != null, "second card retains its desktop folder title (widget=" + second.getAppWidgetId() + ", title=" + (text(second, "共享文件夹") != null) + ")");
+            require(text(second.findViewById(R.id.launcher_grid), "共享别名") == null, "second card does not inherit the first card folder member alias (widget=" + second.getAppWidgetId() + ", alias=" + (text(second.findViewById(R.id.launcher_grid), "共享别名") != null) + ")");
             main(() -> prefs.workspaceAlias(all.get(0), "修改后别名"));
             until(() -> text(card, "修改后别名") != null, "shared alias edit updates open card folder");
             main(() -> {
