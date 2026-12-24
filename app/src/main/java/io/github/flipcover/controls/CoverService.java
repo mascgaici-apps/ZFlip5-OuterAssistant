@@ -1672,6 +1672,11 @@ public final class CoverService extends AccessibilityService implements DisplayM
         hubCard.contentOwnsInsets();
         if (hubFrame != null && panelFrame != null) {
             hubCard.frameBounds(panelFrame, cardSafeBounds());
+            boolean naturalPortraitBottomInset = safeArea != null
+                && safeArea.rotation() == android.view.Surface.ROTATION_0
+                && SafeAreaManager.cutoutEdges(safeArea.cutouts(), safeArea.width(), safeArea.height()).bottom() == 0
+                && cardSafeFrame != null && cardSafeFrame.bottom() < panelFrame.height();
+            hubCard.collapsedDockBottomEdge(naturalPortraitBottomInset);
             if (!content.showingTasks()) {
                 DockGeometry.Box available = hubAvailableFrame == null ? hubFrame : hubAvailableFrame;
                 SafeAreaGeometry.Edges cutout = safeArea == null
