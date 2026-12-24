@@ -203,7 +203,7 @@ final class LauncherWidgetViews {
             item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
-        // The collection row supplies either "launch" or "folder". Keep operation out of\n        // the mutable template so its fill-in Intent can select the correct action.\n        Intent gridClick = intent("collection", null).removeExtra("operation");\n        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(gridClick));
+        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(intent("launch", null)));
         view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
