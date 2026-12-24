@@ -1245,7 +1245,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         try {
             android.view.WindowMetrics maximum = SafeAreaManager.maximumWindowMetrics(metrics);
             android.graphics.Rect bounds = maximum.getBounds();
-            if (!CoverWindowInsets.matchesDisplayBounds(bounds.width(), bounds.height(), expectedSize.x, expectedSize.y)) {
+            if (!CoverWindowInsets.matchesDisplayOrientation(bounds.width(), bounds.height(), expectedSize.x, expectedSize.y)) {
                 entryWindowMetrics = now + "ms（开机后）, bounds=" + bounds + ", expected=" + expectedSize.x + "×" + expectedSize.y
                     + "，方向切换期间丢弃旧窗口边衬";
                 return null;
