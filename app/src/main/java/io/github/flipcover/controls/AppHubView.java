@@ -764,8 +764,16 @@ final class AppHubView extends PanelSurface {
     void workspacePreferencesChanged() { grid.preferencesChanged(); }
     boolean expanded() { return expanded; }
     private int centeringSpace;
+    private int dockBottomClearance;
     private int catalogCutoutLeft, catalogCutoutTop, catalogCutoutRight, catalogCutoutBottom;
     void centeringSpace(int pixels) { centeringSpace = Math.max(0, pixels); requestLayout(); }
+    /** Reserve only the bottom band occupied by the shortcut chrome, keeping the compact launcher Dock above it. */
+    void dockBottomClearance(int pixels) {
+        dockBottomClearance = Math.max(0, pixels);
+        if (dockHost != null && dockHost.getLayoutParams() instanceof LayoutParams params) {
+            if (params.bottomMargin != dockBottomClearance) { params.bottomMargin = dockBottomClearance; dockHost.setLayoutParams(params); }
+        }
+    }
     /** Keep app icons and their hit targets out of every physical cutout edge. */
     void catalogCutoutInsets(int left, int top, int right, int bottom) {
         catalogCutoutLeft = Math.max(0, left);
