@@ -53,7 +53,7 @@ final class RecentTasksGlassChecks {
                 hub = new AppHubView(activity, prefs, new AppHubView.Listener() {
                     public void action(String id) { } public void editFavorites() { } public void editPinned() { } public void expand(boolean value) { } public void close() { closeRequests++; }
                     public boolean managesTaskEntrance() { return managedEntrance; }
-                    public void taskPageChanged(RecentTasksView next) { changes++; if (session != null) { session.close(); session = null; } page = next; if (page != null && root.getWidth() > 0) insetPage(); if (page != null && managedEntrance) hub.prepareTaskEntrance(); }
+                    public void taskPageChanged(RecentTasksView next) { if (next != null) changes++; if (session != null) { session.close(); session = null; } page = next; if (page != null && root.getWidth() > 0) insetPage(); if (page != null && managedEntrance) hub.prepareTaskEntrance(); }
                     public void clearRecents(List<RecentTasks.Task> tasks) { clearRequests++; }
                     public void snapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) {
                         requests++; if (deferSnapshots) { waiting.add(callback); return; } Bitmap bitmap = screen(task.id() - 200); snapshots.add(bitmap); callback.accept(new ShizukuBridge.Snapshot(bitmap, "synthetic"));
@@ -64,7 +64,7 @@ final class RecentTasksGlassChecks {
                 root.removeView(hub); hub.cardHosted();
                 hostCard = new InterfaceCard(activity, prefs, InterfaceCard.TASKS, hub, hub::preparePanelPush, hub::dispose);
                 hostCard.plateVisible(InterfaceCard.plateVisibleForContent(hub));
-                root.addView(hostCard, new FrameLayout.LayoutParams(-1, -1));
+                root.addView(hostCard, new FrameLayout.LayoutParams(-1, -1)); page = hub.taskPage();
             }); idle();
             main(this::insetPage); idle();
             require(changes == 1 && page != null, "task entry emits exactly one material lifecycle event");
