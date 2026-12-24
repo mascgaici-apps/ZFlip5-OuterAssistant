@@ -140,9 +140,21 @@ final class InterfaceCard extends FrameLayout {
         if (status == null || statusArea == null) return area;
         int top = Math.max(area.y(), statusArea.bottom() + Ui.dp(getContext(), 4)); return new DockGeometry.Box(area.x(), top, area.width(), Math.max(1, area.bottom() - top));
     }
+    /** The collapsed launcher Dock intentionally occupies the physical bottom edge.
+     * Keep the top and side safe-area clips, but do not clip that Dock behind a bottom
+     * navigation inset. The expanded catalog and task page retain the full safe clip. */
+    DockGeometry.Box contentClipBounds() {
+        if (localSafeArea == null) return null;
+        if (content instanceof AppHubView launcher && !launcher.expanded() && !launcher.showingTasks()) {
+            return new DockGeometry.Box(localSafeArea.x(), localSafeArea.y(), localSafeArea.width(),
+                    Math.max(0, getHeight() - localSafeArea.y()));
+        }
+        return localSafeArea;
+    }
     @Override protected boolean drawChild(android.graphics.Canvas canvas, View child, long drawingTime) {
         if (child != content || localSafeArea == null || !definition.useSafeArea()) return super.drawChild(canvas, child, drawingTime);
-        int clip = canvas.save(); canvas.clipRect(localSafeArea.x(), localSafeArea.y(), localSafeArea.right(), localSafeArea.bottom());
+        DockGeometry.Box clipBounds = contentClipBounds();
+        int clip = canvas.save(); canvas.clipRect(clipBounds.x(), clipBounds.y(), clipBounds.right(), clipBounds.bottom());
         DockGeometry.Box safe = effectSafeArea();
         if (contentFadesLocally() || safe.bottom() >= getHeight()) { boolean drawn = super.drawChild(canvas, child, drawingTime); canvas.restoreToCount(clip); return drawn; }
         int band = Ui.dp(getContext(), 16); int checkpoint = canvas.saveLayer(0, 0, getWidth(), getHeight(), null);
