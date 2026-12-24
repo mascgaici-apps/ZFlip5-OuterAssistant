@@ -250,7 +250,7 @@ final class RuntimeSafeAreaChecks {
         safeAreaField.setAccessible(true);
         safeAreaField.set(owner, new SafeAreaManager.Snapshot(-1, "", rotation, width, height, 2.125f,
             false, false, actual, actual, cuts));
-        DockGeometry.Box widget = owner.resolveContentGeometry(new Point(width, height), rotation, cuts, anchor, actual, Math.max(mandatory.bottom, showNavigation ? navigation.bottom : 0));
+        DockGeometry.Box widget = owner.resolveContentGeometry(new Point(width, height), rotation, cuts, anchor, actual, showNavigation ? navigation.bottom : 0);
         DockGeometry.Box panel = owner.placement.panel(), hub = box(owner, "hubFrame"), statusBox = box(owner, "controlStatusBox"), frame = box(owner, "panelFrame");
         DockGeometry.Box available = box(owner, "hubAvailableFrame"), taskArea = box(owner, "taskFrame");
         for (DockGeometry.Box area : List.of(panel, taskArea, widget, statusBox, box(owner, "cardSafeFrame"))) inside(area, system);
