@@ -24,7 +24,7 @@ final class InterfaceCard extends FrameLayout {
     static final Definition CONTROLS = new Definition("controls", Material.FROSTED, true, true, true);
     static final Definition NOTIFICATIONS = new Definition("notifications", Material.TRANSPARENT, false, true, true);
     static final Definition TASKS = new Definition("tasks", Material.TRANSPARENT, false, true, true);
-    static final Definition LAUNCHER = new Definition("launcher", Material.TRANSPARENT, false, true, true);
+    static final Definition LAUNCHER = new Definition("launcher", Material.TRANSPARENT, false, true, false);
     static Definition panel(String page) { return page.equals("controls") ? CONTROLS : page.equals("notifications") ? NOTIFICATIONS : new Definition(page, Material.FROSTED, false); }
     static android.animation.ValueAnimator motion(float from, float to) {
         android.animation.ValueAnimator animation = android.animation.ValueAnimator.ofFloat(from, to);
