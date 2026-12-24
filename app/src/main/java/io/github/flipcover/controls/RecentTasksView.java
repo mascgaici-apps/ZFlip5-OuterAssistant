@@ -85,7 +85,7 @@ final class RecentTasksView extends LinearLayout implements ComponentCallbacks2 
 
     RecentTasksView(Context context, Prefs prefs, int edge, Listener listener) {
         super(context); this.listener = listener; this.prefs = prefs; cache = CoverApp.catalog(context); locks = CoverApp.taskLocks(context);
-        setOrientation(VERTICAL); setTag("recent-tasks"); setBackgroundColor(0x3D000000); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        setOrientation(VERTICAL); setTag("recent-tasks"); setBackgroundColor(android.graphics.Color.TRANSPARENT); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         surface = new PanelSurface(context, edge, dp(240), prefs.haptics(), new PanelHeaderView.Listener() {
             public void begin() { animate().cancel(); listener.beginMotion(); }
             public float currentProgress() { float current = listener.currentMotion(); return Float.isNaN(current) ? panelProgress : current; }
@@ -129,9 +129,11 @@ final class RecentTasksView extends LinearLayout implements ComponentCallbacks2 
         ownBackplate = backplate;
         boolean changed = glass != session;
         glass = session;
-        if (session == null) setBackgroundColor(backplate ? 0x3D000000 : android.graphics.Color.TRANSPARENT);
+        // The task floor is the AppHubView's own wallpaper/color layer. Never replace it
+        // with a captured glass plate: task previews keep their independent optical lenses.
+        setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if (session != null && session.active()) {
-            session.bind(this, backplate ? GlassSurface.Role.NOTIFICATION_PAGE : GlassSurface.Role.CLEAR);
+            session.bind(this, GlassSurface.Role.CLEAR);
             session.bind(clear, GlassSurface.Role.TASK_ACTION);
         }
         glassReady(session != null ? session.taskOptics() : !backplate && PanelGlassSession.allowed(getContext(), prefs)); if (changed) carousel.bindCards();
