@@ -738,12 +738,14 @@ final class AppHubView extends PanelSurface {
     void workspacePreferencesChanged() { grid.preferencesChanged(); }
     boolean expanded() { return expanded; }
     private int centeringSpace;
-    private int horizontalCutoutLeft, horizontalCutoutRight;
+    private int catalogCutoutLeft, catalogCutoutTop, catalogCutoutRight, catalogCutoutBottom;
     void centeringSpace(int pixels) { centeringSpace = Math.max(0, pixels); requestLayout(); }
-    /** Reserve only the active landscape camera edge for the app catalog; the shortcut rail stays untouched. */
-    void horizontalCutoutInsets(int left, int right) {
-        horizontalCutoutLeft = Math.max(0, left);
-        horizontalCutoutRight = Math.max(0, right);
+    /** Keep app icons and their hit targets out of every physical cutout edge. */
+    void catalogCutoutInsets(int left, int top, int right, int bottom) {
+        catalogCutoutLeft = Math.max(0, left);
+        catalogCutoutTop = Math.max(0, top);
+        catalogCutoutRight = Math.max(0, right);
+        catalogCutoutBottom = Math.max(0, bottom);
         requestLayout();
     }
     void widgetEntry(String operation) {
@@ -754,11 +756,14 @@ final class AppHubView extends PanelSurface {
         int inset = 0; // The cover-screen app hub uses the full measured card width; no nested frame inset.
         if (getPaddingLeft() != inset || getPaddingTop() != inset || getPaddingRight() != inset || getPaddingBottom() != inset) setPadding(inset, inset, inset, inset);
         if (expanded && taskPage == null && MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) {
-            int width = MeasureSpec.getSize(widthSpec);
-            int leftCutout = Math.min(width, horizontalCutoutLeft);
-            int rightCutout = Math.min(Math.max(0, width - leftCutout), horizontalCutoutRight);
-            if (catalog.getPaddingLeft() != leftCutout || catalog.getPaddingRight() != rightCutout) {
-                catalog.setPadding(leftCutout, 0, rightCutout, 0);
+            int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
+            int leftCutout = Math.min(width, catalogCutoutLeft);
+            int rightCutout = Math.min(Math.max(0, width - leftCutout), catalogCutoutRight);
+            int topCutout = Math.min(height, catalogCutoutTop);
+            int bottomCutout = Math.min(Math.max(0, height - topCutout), catalogCutoutBottom);
+            if (catalog.getPaddingLeft() != leftCutout || catalog.getPaddingTop() != topCutout
+                    || catalog.getPaddingRight() != rightCutout || catalog.getPaddingBottom() != bottomCutout) {
+                catalog.setPadding(leftCutout, topCutout, rightCutout, bottomCutout);
                 catalog.setClipToPadding(true);
                 catalog.setClipChildren(true);
             }
