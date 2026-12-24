@@ -47,7 +47,7 @@ final class AppWorkspaceView extends ViewGroup {
     private boolean mergeReady, dockDrop, undoCompact, dockOnly, dockSource;
     private final Runnable mergeTick = this::advanceMerge;
     private int columns, rows, page, manualSlot, pendingSlot = -1, target = -1, bindingGeneration;
-    private int measuredWidth, measuredGridHeight;
+    private int measuredWidth, measuredGridHeight, measuredRotation = -1;
     private boolean manual, compact, deferred, disposed, dirty = true, editing, hidePager;
     private boolean browsing = true, restoringPage = true;
     boolean editing() { return editing; }
@@ -171,13 +171,27 @@ final class AppWorkspaceView extends ViewGroup {
     }
     private void layoutGeometry(int width, int height) {
         int previousPage = page;
-        // Stable page/row/column identity takes priority over fitting extra rows into free space.
+        // Stable page/row/column identity takes priority during ordinary resizing, but a
+        // display rotation starts the app-center viewport at the first page. Preserve the
+        // logical workspace slots; only reset the transient browsing position.
         int nextColumns = prefs.launcherGridColumns(), nextRows = prefs.launcherGridRows();
         int effectiveHeight = hidePager ? height : height - dp(AppLauncherStyle.WORKSPACE_PAGER_HEIGHT);
-        if (width != measuredWidth || effectiveHeight != measuredGridHeight || nextColumns != columns || nextRows != rows) {
-            cancelInteraction(); int anchor = page * capacity(); columns = nextColumns; rows = nextRows;
-            measuredWidth = width; measuredGridHeight = effectiveHeight; page = anchor / capacity(); dirty = true;
+        android.view.Display display = getDisplay();
+        int nextRotation = display == null ? -1 : display.getRotation();
+        boolean rotated = measuredRotation >= 0 && nextRotation >= 0 && measuredRotation != nextRotation;
+        boolean axisChanged = measuredWidth > 0 && ((measuredWidth > measuredGridHeight) != (width > effectiveHeight));
+        if (width != measuredWidth || effectiveHeight != measuredGridHeight || nextColumns != columns || nextRows != rows || rotated || axisChanged) {
+            cancelInteraction();
+            boolean resetViewport = rotated || axisChanged;
+            int anchor = resetViewport ? 0 : page * capacity();
+            if (resetViewport) { pendingSlot = -1; manualSlot = 0; offset = 0; }
+            columns = nextColumns; rows = nextRows;
+            measuredWidth = width; measuredGridHeight = effectiveHeight;
+            if (nextRotation >= 0) measuredRotation = nextRotation;
+            page = anchor / capacity(); dirty = true;
             if (manual) displayed = projected();
+        } else if (nextRotation >= 0) {
+            measuredRotation = nextRotation;
         }
         if (pendingSlot >= 0) { page = pendingSlot / capacity(); pendingSlot = -1; dirty = true; }
         page = Math.max(0, Math.min(page, (dragging() ? dragPageCount() : scrollPageCount()) - 1));
