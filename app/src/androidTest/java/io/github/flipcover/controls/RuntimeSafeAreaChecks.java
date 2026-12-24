@@ -121,10 +121,16 @@ final class RuntimeSafeAreaChecks {
                     View catalog = hub.findViewWithTag("hub-catalog");
                     View grid = (View) field(hub, "grid");
                     SafeAreaGeometry.Edges cutoutEdges = SafeAreaManager.cutoutEdges(snapshot.cutouts(), w, h);
-                    require(catalog.getPaddingLeft() == cutoutEdges.left() && catalog.getPaddingRight() == cutoutEdges.right(),
-                        "expanded app catalog reserves only the active left/right cutout edge (rotation=" + rotation + ", padding=" + catalog.getPaddingLeft() + "/" + catalog.getPaddingRight() + ", expected=" + cutoutEdges.left() + "/" + cutoutEdges.right() + ")");
-                    require(grid.getLeft() >= cutoutEdges.left() && catalog.getWidth() - grid.getRight() >= cutoutEdges.right(),
-                        "app icon drawing and hit-test view stay outside the cutout/shortcut strip (rotation=" + rotation + ", grid=" + grid.getLeft() + ".." + grid.getRight() + ", catalogWidth=" + catalog.getWidth() + ")");
+                    require(catalog.getPaddingLeft() == cutoutEdges.left() && catalog.getPaddingTop() == cutoutEdges.top()
+                            && catalog.getPaddingRight() == cutoutEdges.right() && catalog.getPaddingBottom() == cutoutEdges.bottom(),
+                        "expanded app catalog reserves all active physical cutout edges (rotation=" + rotation + ", padding="
+                            + catalog.getPaddingLeft() + "/" + catalog.getPaddingTop() + "/" + catalog.getPaddingRight() + "/" + catalog.getPaddingBottom()
+                            + ", expected=" + cutoutEdges.left() + "/" + cutoutEdges.top() + "/" + cutoutEdges.right() + "/" + cutoutEdges.bottom() + ")");
+                    require(grid.getLeft() >= cutoutEdges.left() && grid.getTop() >= cutoutEdges.top()
+                            && catalog.getWidth() - grid.getRight() >= cutoutEdges.right()
+                            && catalog.getHeight() - grid.getBottom() >= cutoutEdges.bottom(),
+                        "app icon drawing and hit-test view stay outside the cutout/shortcut strip (rotation=" + rotation + ", grid="
+                            + grid.getLeft() + "," + grid.getTop() + ".." + grid.getRight() + "," + grid.getBottom() + ")");
                 }
                 View content = task ? hub.findViewWithTag("tasks-stage") : hub;
                 Rect bounds = new Rect(); content.getDrawingRect(bounds); card.offsetDescendantRectToMyCoords(content, bounds);
