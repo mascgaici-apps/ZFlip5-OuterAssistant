@@ -37,6 +37,12 @@ public class SafeAreaGeometryTest {
             assertEquals("the app hub background must reach the bottom after a 90-degree turn", height, content.bottom());
         }
     }
+    @Test public void staleMaximumWindowBoundsAreRejectedDuringQuarterTurn() {
+        assertFalse(CoverWindowInsets.matchesDisplayBounds(748, 720, 720, 748));
+        assertFalse(CoverWindowInsets.matchesDisplayBounds(720, 748, 748, 720));
+        assertTrue(CoverWindowInsets.matchesDisplayBounds(720, 748, 720, 748));
+        assertTrue(CoverWindowInsets.matchesDisplayBounds(748, 720, 748, 720));
+    }
     @Test public void reportedLandscapeBottomInsetCannotPushDockIntoContent() {
         for (int rotation : new int[]{1, 3}) {
             var cut = rotation == 1 ? new DockGeometry.Box(654, 0, 66, 369) : new DockGeometry.Box(0, 379, 66, 369);
