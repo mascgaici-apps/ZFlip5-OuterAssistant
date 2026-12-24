@@ -54,7 +54,7 @@ final class InterfaceCard extends FrameLayout {
     private final android.graphics.Paint contentMask = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private int maskBottom = -1;
     private DockGeometry.Box statusArea;
-    private boolean contentOwnsInsets, collapsedDockBottomEdge;
+    private boolean contentOwnsInsets;
     private final NotificationScrollView notificationMotion;
     private ControlScrollView controlMotion;
     private PanelActionHeader actionHeader;
@@ -140,19 +140,8 @@ final class InterfaceCard extends FrameLayout {
         if (status == null || statusArea == null) return area;
         int top = Math.max(area.y(), statusArea.bottom() + Ui.dp(getContext(), 4)); return new DockGeometry.Box(area.x(), top, area.width(), Math.max(1, area.bottom() - top));
     }
-    /** The collapsed launcher Dock intentionally occupies the physical bottom edge.
-     * Keep the top and side safe-area clips, but do not clip that Dock behind a bottom
-     * navigation inset. The expanded catalog and task page retain the full safe clip. */
-    void collapsedDockBottomEdge(boolean allowed) { collapsedDockBottomEdge = allowed; }
-    private boolean compactDockAtPhysicalBottom() {
-        return collapsedDockBottomEdge && content instanceof AppHubView launcher && !launcher.expanded() && !launcher.showingTasks();
-    }
     DockGeometry.Box contentClipBounds() {
         if (localSafeArea == null) return null;
-        if (compactDockAtPhysicalBottom()) {
-            return new DockGeometry.Box(localSafeArea.x(), localSafeArea.y(), localSafeArea.width(),
-                    Math.max(0, getHeight() - localSafeArea.y()));
-        }
         return localSafeArea;
     }
     @Override protected boolean drawChild(android.graphics.Canvas canvas, View child, long drawingTime) {
@@ -160,7 +149,7 @@ final class InterfaceCard extends FrameLayout {
         DockGeometry.Box clipBounds = contentClipBounds();
         int clip = canvas.save(); canvas.clipRect(clipBounds.x(), clipBounds.y(), clipBounds.right(), clipBounds.bottom());
         DockGeometry.Box safe = effectSafeArea();
-        if (compactDockAtPhysicalBottom() || contentFadesLocally() || safe.bottom() >= getHeight()) { boolean drawn = super.drawChild(canvas, child, drawingTime); canvas.restoreToCount(clip); return drawn; }
+        if (contentFadesLocally() || safe.bottom() >= getHeight()) { boolean drawn = super.drawChild(canvas, child, drawingTime); canvas.restoreToCount(clip); return drawn; }
         int band = Ui.dp(getContext(), 16); int checkpoint = canvas.saveLayer(0, 0, getWidth(), getHeight(), null);
         boolean drawn = super.drawChild(canvas, child, drawingTime);
         if (maskBottom != safe.bottom()) { maskBottom = safe.bottom(); contentMask.setShader(new android.graphics.LinearGradient(0, maskBottom - band, 0, maskBottom, Color.BLACK, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP)); contentMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
