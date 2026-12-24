@@ -273,7 +273,7 @@ final class RecentTasksGlassChecks {
         require(requests == before + 6, "returning to the late cached task only reads the two remaining snapshots");
         main(() -> hub.showTasks(false)); require(early.isRecycled() && offscreen.isRecycled(), "closing task page releases visible and offscreen cached snapshots");
         int closedRequests = requests;
-        main(() -> { managedEntrance = false; hub.showTasks(true); }); idle(); require(requests == closedRequests + 3, "new task-page session reloads after the old page cache was cleared");
+        main(() -> { managedEntrance = false; hub.recentResult(tasks, null); hub.showTasks(true); }); idle(); require(requests == closedRequests + 3, "new task-page session reloads after the old page cache was cleared");
         main(() -> hub.showTasks(false));
     }
     private void attachGlass(boolean light) {
