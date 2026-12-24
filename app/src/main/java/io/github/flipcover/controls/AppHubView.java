@@ -738,7 +738,14 @@ final class AppHubView extends PanelSurface {
     void workspacePreferencesChanged() { grid.preferencesChanged(); }
     boolean expanded() { return expanded; }
     private int centeringSpace;
+    private int horizontalCutoutLeft, horizontalCutoutRight;
     void centeringSpace(int pixels) { centeringSpace = Math.max(0, pixels); requestLayout(); }
+    /** Reserve only the active landscape camera edge for the app catalog; the shortcut rail stays untouched. */
+    void horizontalCutoutInsets(int left, int right) {
+        horizontalCutoutLeft = Math.max(0, left);
+        horizontalCutoutRight = Math.max(0, right);
+        requestLayout();
+    }
     void widgetEntry(String operation) {
         if (operation.equals("sort")) showSort();
         else if (operation.equals("search")) { search.requestFocus(); getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT); }
@@ -747,6 +754,14 @@ final class AppHubView extends PanelSurface {
         int inset = 0; // The cover-screen app hub uses the full measured card width; no nested frame inset.
         if (getPaddingLeft() != inset || getPaddingTop() != inset || getPaddingRight() != inset || getPaddingBottom() != inset) setPadding(inset, inset, inset, inset);
         if (expanded && taskPage == null && MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) {
+            int width = MeasureSpec.getSize(widthSpec);
+            int leftCutout = Math.min(width, horizontalCutoutLeft);
+            int rightCutout = Math.min(Math.max(0, width - leftCutout), horizontalCutoutRight);
+            if (catalog.getPaddingLeft() != leftCutout || catalog.getPaddingRight() != rightCutout) {
+                catalog.setPadding(leftCutout, 0, rightCutout, 0);
+                catalog.setClipToPadding(true);
+                catalog.setClipChildren(true);
+            }
             AppLauncherStyle.HubGeometry geometry = AppLauncherStyle.appDrawerGeometry(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec), getResources().getDisplayMetrics().density, rightRail, centeringSpace);
             LayoutParams body = (LayoutParams) appContent.getLayoutParams(); body.height = geometry.bodyHeight(); body.weight = 0;
             body.topMargin = geometry.bodyTop() - inset; body.bottomMargin = Math.max(0, MeasureSpec.getSize(heightSpec) - 2 * inset - geometry.dockHeight() - geometry.bodyHeight() - body.topMargin);
