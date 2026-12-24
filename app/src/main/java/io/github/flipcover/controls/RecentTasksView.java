@@ -132,9 +132,6 @@ final class RecentTasksView extends LinearLayout implements ComponentCallbacks2 
         // The task floor is the AppHubView's own wallpaper/color layer. Never replace it
         // with a captured glass plate: task previews keep their independent optical lenses.
         setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        // Clear the previous floor first; binding CLEAR installs the shared glass drawable.
-        // Reversing this order would immediately overwrite that drawable with a plain color.
-        setBackgroundColor(android.graphics.Color.TRANSPARENT);
         if (session != null && session.active()) {
             session.bind(this, GlassSurface.Role.CLEAR);
             session.bind(clear, GlassSurface.Role.TASK_ACTION);
