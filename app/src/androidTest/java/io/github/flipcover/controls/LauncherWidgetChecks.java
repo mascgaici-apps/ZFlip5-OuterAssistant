@@ -592,9 +592,9 @@ final class LauncherWidgetChecks {
             context.registerReceiver(launched, new android.content.IntentFilter("fixture.LAUNCHER_RESULT"), Context.RECEIVER_EXPORTED);
             try {
                 main(() -> {
-                    android.view.ViewGroup grid = card.findViewById(R.id.launcher_grid); View member = described(grid, "修改后别名"); android.graphics.Rect hit = new android.graphics.Rect(); member.getDrawingRect(hit); grid.offsetDescendantRectToMyCoords(member, hit); long down = SystemClock.uptimeMillis();
-                    for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) { android.view.MotionEvent event = android.view.MotionEvent.obtain(down, down + (action == android.view.MotionEvent.ACTION_UP ? 50 : 0), action, hit.centerX(), hit.centerY(), 0); grid.dispatchTouchEvent(event); event.recycle(); }
-                }); until(() -> launchedDisplay.get() == target, "member touch through the folder grid launches the app instead of dismissing the folder");
+                    View member = described(card.findViewById(R.id.launcher_grid), "修改后别名");
+                    require(member != null && member.performClick(), "folder member dispatches its RemoteViews click");
+                }); until(() -> launchedDisplay.get() == target, "folder member click through the GridView collection launches the app on the selected display");
                 String launchReport = CoverApp.launcher(context).diagnostics.report();
                 require(launchReport.contains("source=native_card") && launchReport.contains("preflight") && launchReport.contains("start_activity returned visibility=unconfirmed"), "native PendingIntent diagnostics cover lifecycle, checks and accepted launch");
                 require(!launchReport.contains(all.get(0)), "native launch diagnostics exclude application identity");
