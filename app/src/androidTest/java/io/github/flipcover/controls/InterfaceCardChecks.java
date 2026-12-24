@@ -175,6 +175,11 @@ final class InterfaceCardChecks {
             require(surfaces.get(card[0].findViewWithTag("hub-search-field")).role == GlassSurface.Role.LAUNCHER_SEARCH, "search and sorting share the launcher corner radius and input glass");
             require(!surfaces.containsKey(card[0].findViewWithTag("hub-apps")), "expanded Dock entrance keeps its transparent feedback instead of a white selected glass disc");
             DockGeometry.Box safeContent = (DockGeometry.Box) field("hubFrame"); require(hub.getTop() + card[0].getTop() == safeContent.y() && hub.getHeight() == safeContent.height(), "full plate preserves launcher content origin and height");
+            DockGeometry.Box expandedClip = card[0].contentClipBounds();
+            hub.setExpanded(false);
+            require(card[0].contentClipBounds().bottom() == card[0].getHeight(), "collapsed launcher Dock can draw through the bottom system-inset strip");
+            hub.setExpanded(true);
+            require(card[0].contentClipBounds().equals(expandedClip), "expanded catalog keeps its original safe-area clip");
             owner.applyHubBlur(hub, new WindowManager.LayoutParams(), false); require(rail.getBackground() == before, "window state update cannot overwrite nested glass backgrounds");
             card[0].material(InterfaceCard.Material.FROSTED); require(surfaces(session[0]).get(card[0]).role == GlassSurface.Role.CONTROL_PAGE && surfaces(session[0]).get(rail).role == GlassSurface.Role.LAUNCHER_PANEL, "changing outer material keeps inner containers transparent");
             card[0].material(InterfaceCard.Material.TRANSPARENT); require(card[0].glass() == session[0], "all surfaces keep the same captured background");
