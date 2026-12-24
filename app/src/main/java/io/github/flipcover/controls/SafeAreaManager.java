@@ -120,7 +120,10 @@ final class SafeAreaManager {
         return cutoutInsets(bounds, width, height);
     }
     static Insets automaticInsets(WindowInsets insets, DisplayCutout cutout, int width, int height) {
-        Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.mandatorySystemGestures());
+        // Mandatory gesture regions are touch-reservation zones, not visual content insets.
+        // Keeping them out of the page frame prevents Samsung's hidden-nav gesture strip
+        // from becoming a phantom blank band at the bottom of the cover display.
+        Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars());
         return Insets.max(safe, cutoutInsets(cutout, width, height));
     }
     static Snapshot resolve(Context context, Prefs prefs, Display display, Point size, Insets automatic, SafeAreaGeometry.Profile preview) {
