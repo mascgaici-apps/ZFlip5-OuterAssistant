@@ -176,11 +176,8 @@ final class InterfaceCardChecks {
             require(!surfaces.containsKey(card[0].findViewWithTag("hub-apps")), "expanded Dock entrance keeps its transparent feedback instead of a white selected glass disc");
             DockGeometry.Box safeContent = (DockGeometry.Box) field("hubFrame"); require(hub.getTop() + card[0].getTop() == safeContent.y() && hub.getHeight() == safeContent.height(), "full plate preserves launcher content origin and height");
             DockGeometry.Box expandedClip = card[0].contentClipBounds();
-            card[0].collapsedDockBottomEdge(true);
             hub.setExpanded(false);
-            require(card[0].contentClipBounds().bottom() == card[0].getHeight(), "0-degree collapsed launcher Dock can draw through the bottom system-inset strip");
-            card[0].collapsedDockBottomEdge(false);
-            require(card[0].contentClipBounds().bottom() == expandedClip.bottom(), "other rotations keep the original bottom safe-area clip");
+            require(card[0].contentClipBounds().equals(expandedClip), "collapsed Dock keeps the card safe-area clip while its own layout reserves the shortcut band");
             hub.setExpanded(true);
             require(card[0].contentClipBounds().equals(expandedClip), "expanded catalog keeps its original safe-area clip");
             owner.applyHubBlur(hub, new WindowManager.LayoutParams(), false); require(rail.getBackground() == before, "window state update cannot overwrite nested glass backgrounds");
