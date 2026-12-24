@@ -12,6 +12,9 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.ImageReader;
 import android.widget.FrameLayout;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -29,6 +32,8 @@ final class RecentTasksGlassChecks {
     private RecentTasksView page;
     private PanelGlassSession session;
     private InterfaceCard hostCard;
+    private VirtualDisplay fixtureDisplay;
+    private ImageReader fixtureSurface;
     private final List<Bitmap> snapshots = new ArrayList<>();
     private final List<java.util.function.Consumer<ShizukuBridge.Snapshot>> waiting = new ArrayList<>();
     private boolean deferSnapshots, managedEntrance;
@@ -44,9 +49,23 @@ final class RecentTasksGlassChecks {
         main(() -> { activity.getWindow().setDecorFitsSystemWindows(false); activity.getWindow().getInsetsController().hide(WindowInsets.Type.systemBars()); }); idle();
         require(rotation < 0 || activity.getDisplay().getRotation() == rotation, "actual display rotation matches requested orientation");
         prefs = new Prefs(activity); main(() -> new Prefs(activity).data.edit().clear().commit());
+        // The emulator's default display is display 0, which production deliberately
+        // excludes from cover-task routing. Create a dedicated public virtual cover
+        // display and select it so this suite exercises the same displayId filter as
+        // the real cover panel instead of feeding tasks for a nonexistent display 2.
+        android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        fixtureSurface = ImageReader.newInstance(720, 748, android.graphics.PixelFormat.RGBA_8888, 2);
+        fixtureDisplay = activity.getSystemService(DisplayManager.class).createVirtualDisplay(
+                "CoverOS task-glass fixture", 720, 748, metrics.densityDpi,
+                fixtureSurface.getSurface(), DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
+                        | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION);
+        require(fixtureDisplay != null && fixtureDisplay.getDisplay().isValid(),
+                "synthetic cover display is available for task routing");
+        prefs.data.edit().putInt("display", fixtureDisplay.getDisplay().getDisplayId()).commit();
+        int fixtureDisplayId = fixtureDisplay.getDisplay().getDisplayId();
         List<AppCatalogCache.Entry> apps = CoverApp.catalog(activity).entriesBlocking(); require(apps.size() >= 3, "installed label and icon fixtures");
         List<RecentTasks.Task> tasks = new ArrayList<>();
-        for (int i = 0; i < 6; i++) { AppCatalogCache.Entry app = apps.get(i % apps.size()); tasks.add(new RecentTasks.Task(200 + i, 2, 0, app.id().substring(4), app.packageName(), false)); }
+        for (int i = 0; i < 6; i++) { AppCatalogCache.Entry app = apps.get(i % apps.size()); tasks.add(new RecentTasks.Task(200 + i, fixtureDisplayId, 0, app.id().substring(4), app.packageName(), false)); }
         try {
             main(() -> {
                 root = new FrameLayout(activity); root.setBackgroundColor(0xFF1A2037);
@@ -188,7 +207,7 @@ final class RecentTasksGlassChecks {
             int trimmedRequests = requests; main(() -> hub.recentResult(tasks, null)); idle(); require(requests == trimmedRequests, "memory trim does not immediately reload previews");
             main(() -> hub.showTasks(false)); checkRevealRequests(tasks); checkExitEffects(); checkOptics();
             return "PASS: " + assertions + " task glass assertions; rotation=" + rotation + "; reveal-to-request=" + revealRequestMillis + "ms; production hardware rendering, crop/convex pixels, lifecycle, bounded previews";
-        } finally { main(() -> { if (session != null) session.close(); if (hub != null) hub.dispose(); if (root != null) root.removeAllViews(); }); }
+        } finally { main(() -> { if (session != null) session.close(); if (hub != null) hub.dispose(); if (root != null) root.removeAllViews(); }); if (fixtureDisplay != null) fixtureDisplay.release(); if (fixtureSurface != null) fixtureSurface.close(); }
     }
     private void checkWallpaperBackplate() throws Exception {
         PanelGlassSession originalSession = session;
