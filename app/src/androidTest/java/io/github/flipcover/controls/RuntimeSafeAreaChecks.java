@@ -119,7 +119,10 @@ final class RuntimeSafeAreaChecks {
                 measure(host, w, h);
                 View content = task ? hub.findViewWithTag("tasks-stage") : hub;
                 Rect bounds = new Rect(); content.getDrawingRect(bounds); card.offsetDescendantRectToMyCoords(content, bounds);
-                inside(new DockGeometry.Box(bounds.left, bounds.top, bounds.width(), bounds.height()), snapshot.frame());
+                DockGeometry.Box measuredContent = new DockGeometry.Box(bounds.left, bounds.top, bounds.width(), bounds.height());
+                // The expanded launcher owns a physical full-screen background;
+                // only its task-page content is constrained by the configured safe area.
+                inside(measuredContent, task ? snapshot.frame() : snapshot.rawFrame());
                 picture(host, "manual-" + (task ? "tasks" : "launcher") + "-" + rotation);
             }
             finally { card.release(); host.removeAllViews(); }
