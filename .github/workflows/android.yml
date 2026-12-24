@@ -220,10 +220,11 @@ jobs:
           grep -q "PASS: runtime-safe-area" "$RUNNER_TEMP/coveros-runtime-safe-area-test.txt"
           timeout 300 adb shell am instrument -w -r -e scenario dock-input com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-dock-input-test.txt"
           grep -q "PASS: .* dock input assertions; five buttons, four edges, both hands" "$RUNNER_TEMP/coveros-dock-input-test.txt"
-          timeout 300 adb shell am instrument -w -r -e scenario app-workspace com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-app-workspace-test.txt"
-          grep -q "PASS: app-workspace" "$RUNNER_TEMP/coveros-app-workspace-test.txt"
+          # Run the task-glass suite before unrelated workspace checks so its result is never masked by them.
           timeout 300 adb shell am instrument -w -r -e scenario recent-tasks-glass com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-recent-tasks-glass-test.txt"
           grep -q "PASS: .* task glass assertions" "$RUNNER_TEMP/coveros-recent-tasks-glass-test.txt"
+          timeout 300 adb shell am instrument -w -r -e scenario app-workspace com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-app-workspace-test.txt"
+          grep -q "PASS: app-workspace" "$RUNNER_TEMP/coveros-app-workspace-test.txt"
       - name: Preserve emulator diagnostics
         if: always()
         uses: actions/upload-artifact@v4
