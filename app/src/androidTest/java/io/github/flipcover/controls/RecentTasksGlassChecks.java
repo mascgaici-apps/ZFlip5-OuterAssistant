@@ -166,21 +166,28 @@ final class RecentTasksGlassChecks {
     }
     private void checkWallpaperBackplate() throws Exception {
         android.graphics.drawable.Drawable original = hub.getBackground();
-        Bitmap wallpaper = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888); wallpaper.eraseColor(0xFF3A7B59);
-        main(() -> hub.setBackground(new LauncherWallpaperDrawable(wallpaper, 1f, .5f, .5f, 255)));
-        idle(); Bitmap opaque = pixels(); int full = opaque.getPixel(20, 40); opaque.recycle();
-        require(Color.red(full) == 0x3A && Color.green(full) == 0x7B && Color.blue(full) == 0x59, "task floor displays the launcher wallpaper at 100% opacity");
-        main(() -> hub.setBackground(new LauncherWallpaperDrawable(wallpaper, 1f, .5f, .5f, 128)));
-        idle(); Bitmap half = pixels(); int blended = half.getPixel(20, 40); half.recycle();
+        prefs.data.edit().putString("launcher_wallpaper_uri", "coveros:aurora").putInt("launcher_wallpaper_opacity", 100).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap image = pixels(); int imagePixel = image.getPixel(20, 40); image.recycle();
+        require(imagePixel != 0xFF1A2037 && Color.blue(imagePixel) > Color.red(imagePixel), "task floor reveals the configured bitmap wallpaper");
+        prefs.data.edit().putString("launcher_wallpaper_uri", "coveros:color:3A7B59").putInt("launcher_wallpaper_opacity", 100).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap opaque = pixels(); int full = opaque.getPixel(20, 40); opaque.recycle();
+        require(Color.red(full) == 0x3A && Color.green(full) == 0x7B && Color.blue(full) == 0x59, "task floor displays the configured solid color at 100% opacity");
+        prefs.data.edit().putInt("launcher_wallpaper_opacity", 50).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap half = pixels(); int blended = half.getPixel(20, 40); half.recycle();
         int expectedRed = (0x3A * 128 + 0x1A * 127) / 255;
         int expectedGreen = (0x7B * 128 + 0x20 * 127) / 255;
         int expectedBlue = (0x59 * 128 + 0x37 * 127) / 255;
-        require(Math.abs(Color.red(blended) - expectedRed) <= 2 && Math.abs(Color.green(blended) - expectedGreen) <= 2 && Math.abs(Color.blue(blended) - expectedBlue) <= 2, "task floor follows launcher wallpaper opacity instead of using a fixed black plate");
-        main(() -> hub.setBackground(new LauncherWallpaperDrawable(wallpaper, 1f, .5f, .5f, 0)));
-        idle(); Bitmap transparent = pixels(); int clear = transparent.getPixel(20, 40); transparent.recycle();
+        require(Math.abs(Color.red(blended) - expectedRed) <= 2 && Math.abs(Color.green(blended) - expectedGreen) <= 2 && Math.abs(Color.blue(blended) - expectedBlue) <= 2, "task floor follows the configured wallpaper opacity");
+        prefs.data.edit().putInt("launcher_wallpaper_opacity", 0).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap transparent = pixels(); int clear = transparent.getPixel(20, 40); transparent.recycle();
         require(Color.red(clear) == 0x1A && Color.green(clear) == 0x20 && Color.blue(clear) == 0x37, "zero wallpaper opacity reveals the underlying launcher host without a black task floor");
-        main(() -> hub.setBackground(original)); wallpaper.recycle();
-        require(((TaskPreviewView) page.findViewWithTag("task-preview:200")).refracting(), "wallpaper and opacity changes leave every visible task preview's glass optics enabled");
+        prefs.data.edit().remove("launcher_wallpaper_uri").remove("launcher_wallpaper_opacity").commit();
+        main(() -> { hub.wallpaperPreferencesChanged(); hub.setBackground(original); }); idle();
+        require(((TaskPreviewView) page.findViewWithTag("task-preview:200")).refracting(), "live wallpaper changes leave task preview glass optics enabled");
     }
     private void attachGlass() { attachGlass(false); }
     private void checkExitEffects() throws Exception {
