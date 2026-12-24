@@ -594,6 +594,13 @@ final class LauncherWidgetChecks {
                 require(launchReport.contains("source=native_card") && launchReport.contains("preflight") && launchReport.contains("start_activity returned visibility=unconfirmed"), "native PendingIntent diagnostics cover lifecycle, checks and accepted launch");
                 require(!launchReport.contains(all.get(0)), "native launch diagnostics exclude application identity");
                 sharedServiceLaunch(context, prefs, ids[0], target, all.get(0), launchedDisplay);
+                // The cancellation regression deliberately hides the native card. Restore its
+                // host visibility before exercising the folder return control below; a hidden
+                // RemoteViews host cannot reliably dispatch a user click.
+                Bundle restoredVisibility = new Bundle(); restoredVisibility.putBoolean("visible", true);
+                main(() -> { bridge.optionsChanged(ids[0], restoredVisibility); bridge.refresh(); });
+                until(() -> bridge.visible(target) && text(card, "修改后别名") != null,
+                        "native card is visible again before folder return verification");
             }
             finally { context.unregisterReceiver(launched); }
             main(() -> prefs.saveActions("favorites", List.of("app_dock", all.get(0))));
