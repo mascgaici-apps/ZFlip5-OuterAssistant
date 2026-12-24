@@ -74,7 +74,14 @@ final class RecentTasksGlassChecks {
                 require(slot instanceof PanelActionSlot && slot.getWidth() == Ui.dp(activity, PanelUi.SLOT) && slot.getHeight() == Ui.dp(activity, PanelUi.SLOT), "action uses the same 36dp control center slot: " + tag);
                 require(Math.abs(button.getWidth() * button.getScaleX() - Ui.dp(activity, PanelUi.SLOT) * .8f) < 1, "visible action diameter matches 28.8dp control center artwork: " + tag);
             }
-            require(requests == 3, "only three visible tasks request previews");
+            // Snapshot callbacks are intentionally serialized. Wait for the three visible
+            // requests instead of assuming the emulator main queue drains within one idle slice.
+            long initialPreviewDeadline = SystemClock.uptimeMillis() + 1800;
+            while (requests < 3 && SystemClock.uptimeMillis() < initialPreviewDeadline) {
+                SystemClock.sleep(20); test.waitForIdleSync();
+            }
+            require(requests == 3, "only three visible tasks request previews; actual=" + requests
+                    + "; cards=" + page.findViewWithTag("task-carousel").toString());
             View clearSlot = (View) page.findViewWithTag("tasks-clear").getParent();
             require(Math.abs(clearSlot.getX() + clearSlot.getWidth() / 2f - ((View) clearSlot.getParent()).getWidth() / 2f) < 1, "compact clear action is horizontally centered");
             main(() -> tapSlot(clearSlot)); require(clearRequests == 1, "outer corner of compact action remains clickable");
