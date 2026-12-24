@@ -159,12 +159,15 @@ final class RuntimeSafeAreaChecks {
                     View grid = (View) field(hub, "grid");
                     SafeAreaGeometry.Edges cutoutEdges = SafeAreaManager.cutoutEdges(snapshot.cutouts(), w, h);
                     View appContent = (View) field(hub, "appContent");
+                    DockGeometry.Box available = box(owner, "hubAvailableFrame");
                     int expectedCatalogTop = 0; // Top exclusion is applied once by appDrawerGeometry.bodyTop().
+                    int expectedBodyTop = Math.max(0, cutoutEdges.top() - available.y());
                     require(catalog.getPaddingLeft() == cutoutEdges.left() && catalog.getPaddingTop() == expectedCatalogTop
                             && catalog.getPaddingRight() == cutoutEdges.right() && catalog.getPaddingBottom() == cutoutEdges.bottom()
-                            && appContent.getTop() >= cutoutEdges.top(),
+                            && appContent.getTop() >= expectedBodyTop,
                         "expanded app catalog reserves physical cutout edges without double-applying the top offset (rotation=" + rotation
-                            + ", appContentTop=" + appContent.getTop() + ", padding=" + catalog.getPaddingLeft() + "/" + catalog.getPaddingTop()
+                            + ", appContentTop=" + appContent.getTop() + ", expectedBodyTop=" + expectedBodyTop + ", available=" + available
+                            + ", padding=" + catalog.getPaddingLeft() + "/" + catalog.getPaddingTop()
                             + "/" + catalog.getPaddingRight() + "/" + catalog.getPaddingBottom() + ", expected sides/bottom="
                             + cutoutEdges.left() + "/" + cutoutEdges.right() + "/" + cutoutEdges.bottom() + ")");
                     require(grid.getLeft() >= cutoutEdges.left() && grid.getTop() >= 0
@@ -184,6 +187,24 @@ final class RuntimeSafeAreaChecks {
             }
             finally { card.release(); host.removeAllViews(); }
         }
+        // The compact entry must show the Dock itself, not an empty full-screen touch backdrop.
+        AppHubView compact = new AppHubView(context, prefs, listener);
+        compact.setExpanded(false);
+        FrameLayout compactHost = owner.attachHubContent(compact);
+        try {
+            measure(compactHost, w, h);
+            View dock = (View) field(compact, "dockHost");
+            View dockRow = compact.findViewWithTag("hub-dock");
+            require(dock.getVisibility() == View.VISIBLE && dock.isShown()
+                    && dock.getMeasuredWidth() == w && dock.getMeasuredHeight() > 0
+                    && dock.getBottom() <= compact.getHeight()
+                    && dockRow != null && dockRow.getVisibility() == View.VISIBLE
+                    && dockRow.getMeasuredWidth() > 0 && dockRow.getMeasuredHeight() > 0,
+                "compact app entry renders a measured bottom Dock instead of only a full-screen swipe backdrop (rotation="
+                    + rotation + ", hub=" + compact.getWidth() + "x" + compact.getHeight()
+                    + ", dock=" + dock.getLeft() + "," + dock.getTop() + ".." + dock.getRight() + "," + dock.getBottom()
+                    + ", row=" + (dockRow == null ? "missing" : dockRow.getWidth() + "x" + dockRow.getHeight()) + ")");
+        } finally { compact.dispose(); compactHost.removeAllViews(); }
         var nativeFrame = SafeAreaManager.nativeFrame(w / 2.125f, h / 2.125f, new Point(w, h), 2.125f, widget, widget);
         require(nativeFrame.left() == 0 && nativeFrame.top() == 0 && Math.abs(nativeFrame.width() * 2.125f - widget.width()) < 1 && Math.abs(nativeFrame.height() * 2.125f - widget.height()) < 1, "native host already at safe bounds is not inset twice");
         cases++;
