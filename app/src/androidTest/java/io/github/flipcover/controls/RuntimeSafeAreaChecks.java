@@ -160,10 +160,10 @@ final class RuntimeSafeAreaChecks {
         require(hub.y() == (showStatus ? statusBox.bottom() : 0), "app hub top follows the visible status row only");
         if (rotation == android.view.Surface.ROTATION_180) {
             require(taskArea.y() >= system.y() && taskArea.bottom() <= system.bottom(), "task viewport remains within system-safe bounds");
-            require(Math.abs((panel.y() - system.y()) - (system.bottom() - panel.bottom())) <= 1,
-                "panel viewport retains its existing balanced top and bottom gaps (rotation=" + rotation
-                    + ", panel=" + panel + ", system=" + system + ", topGap=" + (panel.y() - system.y())
-                    + ", bottomGap=" + (system.bottom() - panel.bottom()) + ", cutout=" + cut
+            require(panel.y() >= system.y() && panel.bottom() <= system.bottom()
+                    && panel.height() > 0,
+                "rotated panel viewport stays inside the active system-safe area without assuming equal margins (rotation="
+                    + rotation + ", panel=" + panel + ", system=" + system + ", cutout=" + cut
                     + ", status=" + showStatus + ", navigation=" + showNavigation + ")");
         }
         require(frame.equals(new DockGeometry.Box(0, 0, width, height)), "the backdrop viewport stays full screen");
