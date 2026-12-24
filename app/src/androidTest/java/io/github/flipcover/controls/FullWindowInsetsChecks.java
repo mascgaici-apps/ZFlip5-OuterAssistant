@@ -20,6 +20,7 @@ final class FullWindowInsetsChecks {
         Activity activity = test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             test.runOnMainSync(() -> {
+                cornerCutoutChecks();
                 var configuration = new android.content.res.Configuration(activity.getResources().getConfiguration()); configuration.densityDpi = 340;
                 var context = activity.createConfigurationContext(configuration);
                 Prefs prefs = new Prefs(context);
@@ -74,6 +75,20 @@ final class FullWindowInsetsChecks {
             });
             return "PASS: " + assertions + " full-window insets checks; four rotations, every entry position, 144/66 geometry, real mandatory areas, hidden nav, invalid and stale sources; Samsung routing pending";
         } finally { test.runOnMainSync(activity::finish); }
+    }
+    private void cornerCutoutChecks() {
+        record Case(String name, int width, int height, DockGeometry.Box cutout, Insets expected) { }
+        List<Case> cases = List.of(
+            new Case("0° bottom-right corner", 748, 720, new DockGeometry.Box(379, 654, 369, 66), Insets.of(0, 0, 0, 66)),
+            new Case("90° top-right corner", 720, 748, new DockGeometry.Box(654, 0, 66, 369), Insets.of(0, 0, 66, 0)),
+            new Case("180° top-left corner", 748, 720, new DockGeometry.Box(0, 0, 369, 66), Insets.of(0, 66, 0, 0)),
+            new Case("270° bottom-left corner", 720, 748, new DockGeometry.Box(0, 379, 66, 369), Insets.of(66, 0, 0, 0)),
+            new Case("centered top cutout", 1080, 2640, new DockGeometry.Box(505, 0, 71, 94), Insets.of(0, 94, 0, 0))
+        );
+        for (Case item : cases) {
+            Insets actual = SafeAreaManager.cutoutInsets(List.of(item.cutout()), item.width(), item.height());
+            require(actual.equals(item.expected()), item.name() + " reserves only the shallow edge depth; expected " + item.expected() + " but was " + actual);
+        }
     }
     private void rejectionChecks(CoverWindowInsets.Geometry key, DockGeometry.Box frame, WindowInsets maximum) {
         CoverWindowInsets source = new CoverWindowInsets();
