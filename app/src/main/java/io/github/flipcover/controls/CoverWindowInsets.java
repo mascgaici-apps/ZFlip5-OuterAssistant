@@ -27,8 +27,11 @@ final class CoverWindowInsets {
         }
         return actual != null ? actual : deferred || maximum == null ? this.maximum : maximum;
     }
-    static boolean matchesDisplayBounds(int boundsWidth, int boundsHeight, int displayWidth, int displayHeight) {
-        return boundsWidth == displayWidth && boundsHeight == displayHeight;
+    static boolean matchesDisplayOrientation(int boundsWidth, int boundsHeight, int displayWidth, int displayHeight) {
+        if (boundsWidth <= 0 || boundsHeight <= 0 || displayWidth <= 0 || displayHeight <= 0) return false;
+        // Samsung compatibility windows can use a different pixel extent from Display.getRealSize().
+        // Their coordinate scale may differ, but a stale quarter-turned sample has the opposite orientation.
+        return (boundsWidth > boundsHeight) == (displayWidth > displayHeight);
     }
     long sampleRevision() { return deferred ? -1 : revision; }
     boolean deferred() { return deferred; }
