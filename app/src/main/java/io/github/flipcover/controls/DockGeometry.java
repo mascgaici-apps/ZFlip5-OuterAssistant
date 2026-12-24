@@ -295,8 +295,11 @@ public final class DockGeometry {
         if (lane != null && lane.edge % 2 == 1 && (rotation == 1 || rotation == 3)) {
             // Normal layout is 90° left/top and 270° right/bottom, regardless of
             // which side a modified device reports as its usable cutout tail.
-            int normalEdge = rotation == 1 ? LEFT : RIGHT;
-            int desiredEdge = reversed ? (normalEdge + 2) % 4 : normalEdge;
+            // Keep the dock in the usable tail of the physical cutout edge:
+            // 90° follows the right edge, 270° follows the left edge. The explicit
+            // reverse-layout preference still moves it to the opposite side.
+            int notchEdge = rotation == 1 ? RIGHT : LEFT;
+            int desiredEdge = reversed ? (notchEdge + 2) % 4 : notchEdge;
             oppositeLane = lane.edge != desiredEdge;
         }
         if (oppositeLane && lane != null) {
