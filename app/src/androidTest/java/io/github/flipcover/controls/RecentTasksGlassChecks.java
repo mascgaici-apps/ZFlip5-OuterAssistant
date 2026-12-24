@@ -248,8 +248,10 @@ final class RecentTasksGlassChecks {
         while (requests == before && SystemClock.uptimeMillis() < deadline) { SystemClock.sleep(10); test.waitForIdleSync(); }
         revealRequestMillis = SystemClock.uptimeMillis() - revealed;
         require(requests == before + 1 && revealRequestMillis < 500, "visible page requests immediately without waiting for the 3-second task refresh");
-        SystemClock.sleep(140); test.waitForIdleSync();
-        require(hub.getTranslationY() > 0 && hub.getAlpha() == 1, "thumbnail loading begins while the 500ms task entrance is still sliding upward");
+        SystemClock.sleep(140);
+        float[] entrance = new float[2];
+        test.runOnMainSync(() -> { entrance[0] = hub.getTranslationY(); entrance[1] = hub.getAlpha(); });
+        require(entrance[0] > 0 && entrance[1] == 1, "thumbnail loading begins while the 500ms task entrance is still sliding upward");
         Bitmap early = screen(0); snapshots.add(early);
         main(() -> { root.setVisibility(View.INVISIBLE); waiting.remove(0).accept(new ShizukuBridge.Snapshot(early, "arrived while preparing")); }); idle();
         require(!early.isRecycled() && requests == before + 1, "valid in-flight snapshot survives temporary capture invisibility");
