@@ -2031,7 +2031,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     String entryGeometryDiagnostics() {
         return "\n白条几何诊断（显示器像素；rotation 0/1/2/3=0°/90°/180°/270°；边衬按左上右下）\n启动器会话延后边衬更新=" + hubInsetsDeferred + "\n最近窗口度量读取=" + entryWindowMetrics + "\n最新采样：" + coverWindowInsets.diagnostics() + "\n当前已应用布局：\n" + entryGeometrySnapshot()
-            + "\n最近位置变化（布局完成／卸载前采样，最多12条，仅本次服务内存，旧到新）：\n" + (entryGeometryHistory.isEmpty() ? "暂无布局记录" : String.join("\n---\n", entryGeometryHistory)) + "\n";
+            + "\n应用中心窗口框=" + hubFrame + "，可用框=" + hubAvailableFrame + "，任务框=" + taskFrame\n            + "\n应用中心实际视图：" + (hub == null ? "当前未创建" : hub.layoutDiagnostics())\n            + "\n最近位置变化（布局完成／卸载前采样，最多12条，仅本次服务内存，旧到新）：\n" + (entryGeometryHistory.isEmpty() ? "暂无布局记录" : String.join("\n---\n", entryGeometryHistory)) + "\n";
     }
     private static void setStatus(String value) {
         if (value.equals(status)) return;

@@ -213,6 +213,30 @@ final class AppHubView extends PanelSurface {
     void prepareEntrance() { sceneKnown = false; if (ValueAnimator.areAnimatorsEnabled()) revealProgress(0); }
     void enter() { removeCallbacks(enter); postOnAnimation(enter); }
     void revealSidebar() { if (!disposed && !closing && !showingTasks()) { dockHost.reveal(); if (expanded) sidebar.reveal(); } }
+    /** Read-only snapshot for field diagnostics; does not alter layout or animation state. */
+    String layoutDiagnostics() {
+        StringBuilder out = new StringBuilder("attached=").append(isAttachedToWindow())
+            .append(", expanded=").append(expanded).append(", closing=").append(closing)
+            .append(", size=").append(getWidth()).append("x").append(getHeight());
+        appendViewGeometry(out, "dockHost", dockHost);
+        appendViewGeometry(out, "appContent", appContent);
+        appendViewGeometry(out, "catalog", catalog);
+        appendViewGeometry(out, "grid", grid);
+        appendViewGeometry(out, "hub-dock", findViewWithTag("hub-dock"));
+        return out.toString();
+    }
+    private static void appendViewGeometry(StringBuilder out, String name, View view) {
+        if (view == null) { out.append("\\n").append(name).append("=null"); return; }
+        int[] screen = new int[2];
+        if (view.isAttachedToWindow()) view.getLocationOnScreen(screen);
+        out.append("\\n").append(name).append(" bounds=(").append(view.getLeft()).append(",").append(view.getTop())
+            .append(")-(").append(view.getRight()).append(",").append(view.getBottom()).append(")")
+            .append(" measured=").append(view.getMeasuredWidth()).append("x").append(view.getMeasuredHeight())
+            .append(" screen=(").append(screen[0]).append(",").append(screen[1]).append(")")
+            .append(" visibility=").append(view.getVisibility()).append(" shown=").append(view.isShown())
+            .append(" alpha=").append(view.getAlpha()).append(" translation=(")
+            .append(view.getTranslationX()).append(",").append(view.getTranslationY()).append(")");
+    }
     void sceneMotion(float x, float y) {
         if (disposed || showingTasks()) return;
         if (sceneKnown) { float density = getResources().getDisplayMetrics().density; launcherForce.scene((x - sceneX) / density, (y - sceneY) / density); wakeLauncherForce(); }
