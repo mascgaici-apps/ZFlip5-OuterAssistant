@@ -124,7 +124,19 @@ final class AppWorkspaceChecks {
         prefs.saveWorkspace(new AppWorkspaceLayout(fixtureSlots), false);
         try {
             compactCoverRows();
-            mount(null); String first = apps.get(0).id(), second = apps.get(1).id(), third = apps.get(2).id();
+            mount(null);
+            // Exercise the actual all-apps button in the collapsed App Dock, not
+            // only setExpanded() directly. A regression here makes the Dock appear
+            // present while its primary button does nothing.
+            main(() -> {
+                hub.setExpanded(false);
+                View appsButton = hub.findViewWithTag("hub-apps");
+                require(appsButton != null && appsButton.getVisibility() == View.VISIBLE,
+                    "collapsed App Dock exposes its all-apps button");
+                require(appsButton.performClick(), "all-apps Dock button dispatches a click");
+                require(hub.expanded(), "clicking the Dock button opens the full app catalog");
+            });
+            String first = apps.get(0).id(), second = apps.get(1).id(), third = apps.get(2).id();
             require(grid.getChildCount() > 0 && grid.getNumColumns() >= 3, "paged grid mounts native cells at cover width");
             require(grid.getChildCount() <= grid.capacity() * 3, "only three pages can be mounted"); frame("workspace-initial");
             boolean[] flingStarted = {false}; main(() -> { grid.flingPaging(-4200); flingStarted[0] = grid.flingActive(); grid.stopPaging(); }); require(flingStarted[0], "an upward app-grid swipe can start inertial scrolling");
