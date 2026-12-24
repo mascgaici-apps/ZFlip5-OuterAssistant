@@ -243,7 +243,7 @@ final class RecentTasksGlassChecks {
         require(hub.getTranslationY() >= hub.getHeight(), "prepared task entrance stays below the display until capture completion");
         require(requests == before, "hidden capture preparation does not start snapshot requests");
         long revealed = SystemClock.uptimeMillis();
-        main(() -> { root.setVisibility(View.VISIBLE); hub.revealTasks(page); require(hub.getTranslationY() >= hub.getHeight(), "task entrance begins fully below the screen instead of at a partial-height offset"); });
+        test.runOnMainSync(() -> { root.setVisibility(View.VISIBLE); hub.revealTasks(page); require(hub.getTranslationY() >= hub.getHeight(), "task entrance begins fully below the screen instead of at a partial-height offset"); });
         long deadline = revealed + 500;
         while (requests == before && SystemClock.uptimeMillis() < deadline) { SystemClock.sleep(10); test.waitForIdleSync(); }
         revealRequestMillis = SystemClock.uptimeMillis() - revealed;
