@@ -42,7 +42,7 @@ final class RecentTasksGlassChecks {
         activity = test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         main(() -> { activity.getWindow().setDecorFitsSystemWindows(false); activity.getWindow().getInsetsController().hide(WindowInsets.Type.systemBars()); }); idle();
         require(rotation < 0 || activity.getDisplay().getRotation() == rotation, "actual display rotation matches requested orientation");
-        prefs = new Prefs(activity); main(() -> this.prefs.data.edit().clear().commit());
+        prefs = new Prefs(activity); main(() -> new Prefs(activity).data.edit().clear().commit());
         List<AppCatalogCache.Entry> apps = CoverApp.catalog(activity).entriesBlocking(); require(apps.size() >= 3, "installed label and icon fixtures");
         List<RecentTasks.Task> tasks = new ArrayList<>();
         for (int i = 0; i < 6; i++) { AppCatalogCache.Entry app = apps.get(i % apps.size()); tasks.add(new RecentTasks.Task(200 + i, 2, 0, app.id().substring(4), app.packageName(), false)); }
@@ -168,26 +168,26 @@ final class RecentTasksGlassChecks {
     private void checkWallpaperBackplate() throws Exception {
         PanelGlassSession originalSession = session;
         android.graphics.drawable.Drawable original = hub.getBackground();
-        this.prefs.data.edit().putString("launcher_wallpaper_uri", "coveros:aurora").putInt("launcher_wallpaper_opacity", 100).commit();
+        new Prefs(activity).data.edit().putString("launcher_wallpaper_uri", "coveros:aurora").putInt("launcher_wallpaper_opacity", 100).commit();
         main(hub::wallpaperPreferencesChanged); idle();
         Bitmap image = pixels(); int imagePixel = image.getPixel(20, 40); image.recycle();
         require(imagePixel != 0xFF1A2037 && Color.blue(imagePixel) > Color.red(imagePixel), "task floor reveals the configured bitmap wallpaper");
-        this.prefs.data.edit().putString("launcher_wallpaper_uri", "coveros:color:3A7B59").putInt("launcher_wallpaper_opacity", 100).commit();
+        new Prefs(activity).data.edit().putString("launcher_wallpaper_uri", "coveros:color:3A7B59").putInt("launcher_wallpaper_opacity", 100).commit();
         main(hub::wallpaperPreferencesChanged); idle();
         Bitmap opaque = pixels(); int full = opaque.getPixel(20, 40); opaque.recycle();
         require(Color.red(full) == 0x3A && Color.green(full) == 0x7B && Color.blue(full) == 0x59, "task floor displays the configured solid color at 100% opacity");
-        this.prefs.data.edit().putInt("launcher_wallpaper_opacity", 50).commit();
+        new Prefs(activity).data.edit().putInt("launcher_wallpaper_opacity", 50).commit();
         main(hub::wallpaperPreferencesChanged); idle();
         Bitmap half = pixels(); int blended = half.getPixel(20, 40); half.recycle();
         int expectedRed = (0x3A * 128 + 0x1A * 127) / 255;
         int expectedGreen = (0x7B * 128 + 0x20 * 127) / 255;
         int expectedBlue = (0x59 * 128 + 0x37 * 127) / 255;
         require(Math.abs(Color.red(blended) - expectedRed) <= 2 && Math.abs(Color.green(blended) - expectedGreen) <= 2 && Math.abs(Color.blue(blended) - expectedBlue) <= 2, "task floor follows the configured wallpaper opacity");
-        this.prefs.data.edit().putInt("launcher_wallpaper_opacity", 0).commit();
+        new Prefs(activity).data.edit().putInt("launcher_wallpaper_opacity", 0).commit();
         main(hub::wallpaperPreferencesChanged); idle();
         Bitmap transparent = pixels(); int clear = transparent.getPixel(20, 40); transparent.recycle();
         require(Color.red(clear) == 0x1A && Color.green(clear) == 0x20 && Color.blue(clear) == 0x37, "zero wallpaper opacity reveals the underlying launcher host without a black task floor");
-        this.prefs.data.edit().remove("launcher_wallpaper_uri").remove("launcher_wallpaper_opacity").commit();
+        new Prefs(activity).data.edit().remove("launcher_wallpaper_uri").remove("launcher_wallpaper_opacity").commit();
         main(() -> { hub.wallpaperPreferencesChanged(); hub.setBackground(original); }); idle();
         require(session == originalSession && originalSession.ready(), "live wallpaper changes preserve the existing task glass session");
         require(((TaskPreviewView) page.findViewWithTag("task-preview:200")).refracting(), "live wallpaper changes leave task preview glass optics enabled");
