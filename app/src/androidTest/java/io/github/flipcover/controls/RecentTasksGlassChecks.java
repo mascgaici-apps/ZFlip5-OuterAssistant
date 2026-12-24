@@ -76,8 +76,9 @@ final class RecentTasksGlassChecks {
             Rect geometry = bounds(page.findViewWithTag("task-card:200"));
             attachGlass(); idle();
             require(page.getBackground() instanceof GlassSurface, "task page uses shared production glass");
-            require(((GlassSurface) page.getBackground()).role == GlassSurface.Role.NOTIFICATION_PAGE, "full page uses notification transparency and corner geometry");
-            require(page.getWidth() == root.getWidth() && page.getHeight() == root.getHeight(), "background covers the full host independently of content insets");
+            require(((GlassSurface) page.getBackground()).role == GlassSurface.Role.CLEAR, "task floor stays transparent so launcher wallpaper remains visible");
+            require(page.getWidth() == root.getWidth() && page.getHeight() == root.getHeight(), "transparent task floor covers the full host independently of content insets");
+            checkWallpaperBackplate();
             require(page.findViewWithTag("task-card:200").getBackground() == null, "no nested outer glass card behind the app preview");
             require(geometry.equals(bounds(page.findViewWithTag("task-card:200"))), "glass keeps card position and dimensions");
             TaskPreviewView first = page.findViewWithTag("task-preview:200"); require(first.refracting(), "visible snapshot uses hardware convex optics");
@@ -141,10 +142,10 @@ final class RecentTasksGlassChecks {
             main(() -> page.performAccessibilityAction(R.id.action_task_apps, null)); idle(); require(changes == 2 && page == null && hub.findViewWithTag("hub-grid").isShown(), "return action remains available and restores app surface");
             for (Bitmap bitmap : snapshots) require(bitmap.isRecycled(), "leaving task page releases all task bitmaps");
             main(() -> owner.applyHubBlur(hub, layout, true)); require((layout.flags & WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0, "app center regains its original blur");
-            main(() -> hub.showTasks(true)); idle(); attachGlass(true); idle();
+            main(() -> { hub.setBackground(new LauncherWallpaperDrawable(Color.WHITE, 255)); hub.showTasks(true); }); idle(); attachGlass(true); idle();
             TaskPreviewView lightPreview = page.findViewWithTag("task-preview:200"); Rect lightBounds = bounds(lightPreview); Bitmap lightPixels = pixels();
             int plate = lightPixels.getPixel(lightBounds.left + 1, lightBounds.top + 1); lightPixels.recycle();
-            require(Math.abs(Color.red(plate) - 194) < 5, "preview corners reveal the undistorted notification floor, not another card"); capture("tasks-light");
+            require(Math.abs(Color.red(plate) - 255) < 5, "preview corners reveal the configured launcher wallpaper, not a black or captured glass floor"); capture("tasks-light");
             main(() -> { hub.recentCapabilities(true, false, true); hub.recentResult(tasks, null); }); idle();
             View disabledClear = page.findViewWithTag("tasks-clear");
             require(!disabledClear.isEnabled() && disabledClear.getAlpha() == 1, "unavailable clear action stays visible instead of fading the entire glass circle");
@@ -162,6 +163,24 @@ final class RecentTasksGlassChecks {
             main(() -> hub.showTasks(false)); checkRevealRequests(tasks); checkExitEffects(); checkOptics();
             return "PASS: " + assertions + " task glass assertions; rotation=" + rotation + "; reveal-to-request=" + revealRequestMillis + "ms; production hardware rendering, crop/convex pixels, lifecycle, bounded previews";
         } finally { main(() -> { if (session != null) session.close(); if (hub != null) hub.dispose(); if (root != null) root.removeAllViews(); }); }
+    }
+    private void checkWallpaperBackplate() throws Exception {
+        android.graphics.drawable.Drawable original = hub.getBackground();
+        Bitmap wallpaper = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888); wallpaper.eraseColor(0xFF3A7B59);
+        main(() -> hub.setBackground(new LauncherWallpaperDrawable(wallpaper, 1f, .5f, .5f, 255)));
+        idle(); Bitmap opaque = pixels(); int full = opaque.getPixel(20, 40); opaque.recycle();
+        require(Color.red(full) == 0x3A && Color.green(full) == 0x7B && Color.blue(full) == 0x59, "task floor displays the launcher wallpaper at 100% opacity");
+        main(() -> hub.setBackground(new LauncherWallpaperDrawable(wallpaper, 1f, .5f, .5f, 128)));
+        idle(); Bitmap half = pixels(); int blended = half.getPixel(20, 40); half.recycle();
+        int expectedRed = (0x3A * 128 + 0x1A * 127) / 255;
+        int expectedGreen = (0x7B * 128 + 0x20 * 127) / 255;
+        int expectedBlue = (0x59 * 128 + 0x37 * 127) / 255;
+        require(Math.abs(Color.red(blended) - expectedRed) <= 2 && Math.abs(Color.green(blended) - expectedGreen) <= 2 && Math.abs(Color.blue(blended) - expectedBlue) <= 2, "task floor follows launcher wallpaper opacity instead of using a fixed black plate");
+        main(() -> hub.setBackground(new LauncherWallpaperDrawable(wallpaper, 1f, .5f, .5f, 0)));
+        idle(); Bitmap transparent = pixels(); int clear = transparent.getPixel(20, 40); transparent.recycle();
+        require(Color.red(clear) == 0x1A && Color.green(clear) == 0x20 && Color.blue(clear) == 0x37, "zero wallpaper opacity reveals the underlying launcher host without a black task floor");
+        main(() -> hub.setBackground(original)); wallpaper.recycle();
+        require(((TaskPreviewView) page.findViewWithTag("task-preview:200")).refracting(), "wallpaper and opacity changes leave every visible task preview's glass optics enabled");
     }
     private void attachGlass() { attachGlass(false); }
     private void checkExitEffects() throws Exception {
