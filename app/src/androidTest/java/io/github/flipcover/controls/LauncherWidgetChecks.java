@@ -591,10 +591,8 @@ final class LauncherWidgetChecks {
             android.content.BroadcastReceiver launched = new android.content.BroadcastReceiver() { public void onReceive(Context c, Intent intent) { launchedDisplay.set(intent.getIntExtra("display", -1)); } };
             context.registerReceiver(launched, new android.content.IntentFilter("fixture.LAUNCHER_RESULT"), Context.RECEIVER_EXPORTED);
             try {
-                main(() -> {
-                    View member = described(card.findViewById(R.id.launcher_grid), "修改后别名");
-                    require(member != null && member.performClick(), "folder member dispatches its RemoteViews click");
-                }); until(() -> launchedDisplay.get() == target, "folder member click through the GridView collection launches the app on the selected display");
+                main(() -> clickCollectionItem("修改后别名"));
+                until(() -> launchedDisplay.get() == target, "folder member click through the GridView collection launches the app on the selected display");
                 String launchReport = CoverApp.launcher(context).diagnostics.report();
                 require(launchReport.contains("source=native_card") && launchReport.contains("preflight") && launchReport.contains("start_activity returned visibility=unconfirmed"), "native PendingIntent diagnostics cover lifecycle, checks and accepted launch");
                 require(!launchReport.contains(all.get(0)), "native launch diagnostics exclude application identity");
