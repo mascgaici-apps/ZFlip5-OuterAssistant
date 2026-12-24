@@ -28,6 +28,7 @@ final class RecentTasksGlassChecks {
     private Prefs prefs;
     private RecentTasksView page;
     private PanelGlassSession session;
+    private InterfaceCard hostCard;
     private final List<Bitmap> snapshots = new ArrayList<>();
     private final List<java.util.function.Consumer<ShizukuBridge.Snapshot>> waiting = new ArrayList<>();
     private boolean deferSnapshots, managedEntrance;
@@ -60,6 +61,10 @@ final class RecentTasksGlassChecks {
                 });
                 root.addView(hub, new FrameLayout.LayoutParams(-1, -1)); activity.setContentView(root);
                 hub.recentCapabilities(true, true, true); hub.recentResult(tasks, null); hub.showTasks(true);
+                root.removeView(hub); hub.cardHosted();
+                hostCard = new InterfaceCard(activity, prefs, InterfaceCard.TASKS, hub, hub::preparePanelPush, hub::dispose);
+                hostCard.plateVisible(InterfaceCard.plateVisibleForContent(hub));
+                root.addView(hostCard, new FrameLayout.LayoutParams(-1, -1));
             }); idle();
             main(this::insetPage); idle();
             require(changes == 1 && page != null, "task entry emits exactly one material lifecycle event");
@@ -75,7 +80,13 @@ final class RecentTasksGlassChecks {
             main(() -> tapSlot(clearSlot)); require(clearRequests == 1, "outer corner of compact action remains clickable");
             require(closeRequests == 0, "clear action is not treated as a blank tap"); checkBlankTaps();
             Rect geometry = bounds(page.findViewWithTag("task-card:200"));
+            require(!hostCard.plateVisible() && !InterfaceCard.plateVisibleForContent(hub), "hosted AppHubView never places an opaque shell plate behind its wallpaper");
+            boolean previousBlur = prefs.panelBlur();
+            prefs.data.edit().putBoolean("panel_blur", false).commit();
+            require(!PanelGlassSession.allowed(activity, prefs) && PanelGlassSession.allowedForTasks(activity, prefs), "task glass remains eligible when optional background blur is disabled");
             attachGlass(); idle();
+            require(((TaskPreviewView) page.findViewWithTag("task-preview:200")).refracting(), "task snapshot optics remain enabled with background blur disabled");
+            prefs.data.edit().putBoolean("panel_blur", previousBlur).commit();
             require(page.getBackground() instanceof GlassSurface, "task page uses shared production glass; background=" + (page.getBackground() == null ? "null" : page.getBackground().getClass().getName()) + "; session=" + session.diagnostics());
             require(((GlassSurface) page.getBackground()).role == GlassSurface.Role.CLEAR, "task floor stays transparent so launcher wallpaper remains visible");
             require(page.getWidth() == root.getWidth() && page.getHeight() == root.getHeight(), "transparent task floor covers the full host independently of content insets");
