@@ -274,7 +274,7 @@ final class RecentTasksGlassChecks {
         Bitmap backdrop = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888); Canvas canvas = new Canvas(backdrop); Paint paint = new Paint();
         paint.setShader(new android.graphics.LinearGradient(0, 0, backdrop.getWidth(), backdrop.getHeight(), new int[]{0xFF405374, 0xFF212E47, 0xFF694861}, new float[]{0, .58f, 1}, android.graphics.Shader.TileMode.CLAMP)); canvas.drawRect(0, 0, backdrop.getWidth(), backdrop.getHeight(), paint);
         if (light) canvas.drawColor(Color.WHITE);
-        session.fixture(backdrop); main(() -> session.attach(page, false));
+        session.fixture(backdrop); main(() -> page.glass(session, false));
     }
     private void checkOptics() throws Exception {
         TaskPreviewView preview = new TaskPreviewView(activity); Bitmap gradient = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
