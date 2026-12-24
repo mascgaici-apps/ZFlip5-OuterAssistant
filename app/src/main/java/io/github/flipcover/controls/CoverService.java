@@ -611,14 +611,14 @@ public final class CoverService extends AccessibilityService implements DisplayM
             WindowManager metrics = windows != null && display != null && display.getDisplayId() == selected.getDisplayId() ? windows : context.getSystemService(WindowManager.class);
             android.view.WindowInsets displayInsets = readMaximumInsets(metrics, size);
             android.view.DisplayCutout maximumCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
-            if (maximumCutout == null) maximumCutout = SafeAreaManager.cutout(selected);
+            if (maximumCutout == null) maximumCutout = SafeAreaManager.cutout(context, selected);
             displayInsets = coverWindowInsets.resolve(windowGeometry(selected, size, density, maximumCutout), displayInsets, controlEditor != null || Boolean.TRUE.equals(keyboardVisible));
             android.graphics.Insets mandatory = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures());
             android.graphics.Insets navigation = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.navigationBars());
             android.graphics.Insets navigationBounds = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars());
             android.view.DisplayCutout currentCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
             cutoutSource = currentCutout != null ? "WindowInsets / " + coverWindowInsets.source() : "Display.getCutout() 回退（当前 WindowInsets 缺口为空）";
-            if (currentCutout == null) currentCutout = SafeAreaManager.cutout(selected);
+            if (currentCutout == null) currentCutout = SafeAreaManager.cutout(context, selected);
             android.graphics.Insets systemInsets = contentInsets(displayInsets, currentCutout, size.x, size.y);
             String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + currentCutout;
             String nextSignature = nextDisplaySignature + ":" + mandatory + ":" + navigation + ":" + navigationBounds + ":" + systemInsets;
@@ -1277,7 +1277,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         PanelInsetsSample[] pending = {null};
         host.setOnApplyWindowInsetsListener((view, insets) -> {
             Display selected = prefs == null ? null : Displays.selected(this, prefs);
-            if (host == panelHost && selected != null && windows != null && mounted.equals(windowGeometry(selected, SafeAreaManager.rawDisplaySize(selected), CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density, insets.getDisplayCutout() == null ? SafeAreaManager.cutout(selected) : insets.getDisplayCutout()))) {
+            if (host == panelHost && selected != null && windows != null && mounted.equals(windowGeometry(selected, SafeAreaManager.rawDisplaySize(selected), CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density, insets.getDisplayCutout() == null ? SafeAreaManager.cutout(CoverDisplayContext.forDisplay(this, selected), selected) : insets.getDisplayCutout()))) {
                 // A fresh dispatch is evidence; getRootWindowInsets() on a layout-only
                 // callback may still be the old value from an invisible host.
                 long before = coverWindowInsets.sampleRevision();
@@ -1300,7 +1300,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         Point size = SafeAreaManager.rawDisplaySize(selected); float density = CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density;
         int[] origin = new int[2]; SafeAreaManager.screenLocation(host, origin);
         DockGeometry.Box frame = new DockGeometry.Box(origin[0], origin[1], host.getWidth(), host.getHeight());
-        if (coverWindowInsets.observe(mounted, windowGeometry(selected, size, density, sample.insets().getDisplayCutout() == null ? SafeAreaManager.cutout(selected) : sample.insets().getDisplayCutout()), host.getDisplay() == null ? -1 : host.getDisplay().getDisplayId(), host.getResources().getDisplayMetrics().density, frame, sample.insets(), sample.revision())) scheduleDisplay();
+        if (coverWindowInsets.observe(mounted, windowGeometry(selected, size, density, sample.insets().getDisplayCutout() == null ? SafeAreaManager.cutout(CoverDisplayContext.forDisplay(this, selected), selected) : sample.insets().getDisplayCutout()), host.getDisplay() == null ? -1 : host.getDisplay().getDisplayId(), host.getResources().getDisplayMetrics().density, frame, sample.insets(), sample.revision())) scheduleDisplay();
         return frame.equals(new DockGeometry.Box(0, 0, size.x, size.y));
     }
     void closePanel() { closePanel(false); }
