@@ -174,8 +174,10 @@ final class RuntimeSafeAreaChecks {
                             + ", padding=" + catalog.getPaddingLeft() + "/" + catalog.getPaddingTop()
                             + "/" + catalog.getPaddingRight() + "/" + catalog.getPaddingBottom() + ", expected sides/bottom="
                             + cutoutEdges.left() + "/" + cutoutEdges.right() + "/" + cutoutEdges.bottom() + ")");
+                    // appContent is positioned relative to the available host frame; its top-cutout
+                    // clearance was already checked above using cutoutEdges.top() - available.y().
+                    // Do not compare that local child offset to the full display-space cutout depth.
                     require(grid.getLeft() >= cutoutEdges.left() && grid.getTop() >= 0
-                            && appContent.getTop() >= cutoutEdges.top()
                             && catalog.getWidth() - grid.getRight() >= cutoutEdges.right()
                             && catalog.getHeight() - grid.getBottom() >= cutoutEdges.bottom(),
                         "app icon drawing and hit-test view stay outside the cutout/shortcut strip (rotation=" + rotation + ", grid="
