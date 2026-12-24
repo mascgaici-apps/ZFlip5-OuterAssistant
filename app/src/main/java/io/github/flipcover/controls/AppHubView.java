@@ -262,7 +262,12 @@ final class AppHubView extends PanelSurface {
     void folderForce(AppFolderGrid members) { members.launcherForce(launcherForce, this::wakeLauncherForce); }
     void folderPulse() { launcherForce.impulse(LauncherForce.FOLDER, 0, -160); wakeLauncherForce(); }
     PanelGlassSession launcherGlass() { return cardHosted && getParent() instanceof InterfaceCard card ? card.glass() : null; }
-    private boolean forceHit(View view, MotionEvent event) { return view.getVisibility() == VISIBLE && view.getGlobalVisibleRect(launcherHit) && launcherHit.contains((int) event.getRawX(), (int) event.getRawY()); }
+    private boolean forceHit(View view, MotionEvent event) {
+        if (view == null || view.getVisibility() != VISIBLE || view.getWidth() <= 0 || view.getHeight() <= 0) return false;
+        launcherHit.set(0, 0, view.getWidth(), view.getHeight());
+        offsetDescendantRectToMyCoords(view, launcherHit);
+        return launcherHit.contains((int) event.getX(), (int) event.getY());
+    }
     void followScenePush(float progress, int edge, float extent) {
         removeCallbacks(enter); cancelReveal(); followingDismissal = false;
         cancelContentAnimation(); contentProgress(expanded ? 1 : 0); finishContent();
