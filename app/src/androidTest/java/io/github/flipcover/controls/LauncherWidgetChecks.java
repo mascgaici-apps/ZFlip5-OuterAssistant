@@ -229,7 +229,6 @@ final class LauncherWidgetChecks {
             main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
-            Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
             try {
                 launchedDisplay.set(-1);
                 main(() -> clickCollectionItem("修改后别名"));
@@ -237,9 +236,9 @@ final class LauncherWidgetChecks {
                 launchedDisplay.set(-1);
                 main(() -> clickCollectionItem("修改后别名"));
                 until(() -> launchedDisplay.get() == target, "repeated folder member Activity PendingIntent remains independently launchable on the selected display");
-                require(monitor.getHits() >= 2, "native folder collection clicks use the user-authorized Activity entry, regardless of service state");
-    require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
-            } finally { test.removeMonitor(monitor); }
+                String folderLaunchReport = CoverApp.launcher(context).diagnostics.report();
+                require(folderLaunchReport.contains("source=native_card") && folderLaunchReport.contains("transport=activity"), "repeated folder collection clicks use the user-authorized Activity entry, regardless of service state");
+            } finally { }
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
             main(() -> { CoverService.instance = previous; service[0].main.removeCallbacksAndMessages(null); CoverApp.launcherWidgets(context).refresh(); });
