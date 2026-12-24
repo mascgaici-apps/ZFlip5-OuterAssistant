@@ -6,6 +6,10 @@ import java.util.List;
 /** Coordinates are display pixels, not dp; cutout rectangles already follow display rotation. */
 public final class DockGeometry {
     public static final int BOTTOM = 0, LEFT = 1, TOP = 2, RIGHT = 3;
+    /** Bottom clearance needed to place the launcher Dock immediately above bottom-edge shortcut chrome. */
+    static int launcherDockBottomClearance(int displayBottom, int rotation, int chromeEdge, int chromeTop, int gap) {
+        return rotation == 0 && chromeEdge == BOTTOM ? Math.max(0, displayBottom - chromeTop + Math.max(0, gap)) : 0;
+    }
     public record Box(int x, int y, int width, int height) {
         public int right() { return x + width; }
         public int bottom() { return y + height; }
