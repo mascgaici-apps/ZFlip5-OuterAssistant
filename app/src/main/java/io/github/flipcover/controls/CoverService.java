@@ -1659,11 +1659,13 @@ public final class CoverService extends AccessibilityService implements DisplayM
             hubCard.frameBounds(panelFrame, cardSafeBounds());
             if (!content.showingTasks()) {
                 DockGeometry.Box available = hubAvailableFrame == null ? hubFrame : hubAvailableFrame;
-                content.centeringSpace(hubFrame.y() - available.y());
-                if (safeArea != null) {
-                    SafeAreaGeometry.Edges cutout = SafeAreaManager.cutoutEdges(safeArea.cutouts(), safeArea.width(), safeArea.height());
-                    content.catalogCutoutInsets(cutout.left(), cutout.top(), cutout.right(), cutout.bottom());
-                }
+                SafeAreaGeometry.Edges cutout = safeArea == null
+                    ? new SafeAreaGeometry.Edges(0, 0, 0, 0)
+                    : SafeAreaManager.cutoutEdges(safeArea.cutouts(), safeArea.width(), safeArea.height());
+                // The status row and top camera notch share one top exclusion zone;
+                // taking the maximum avoids stacking the two offsets.
+                content.centeringSpace(Math.max(hubFrame.y() - available.y(), cutout.top()));
+                content.catalogCutoutInsets(cutout.left(), 0, cutout.right(), cutout.bottom());
                 hubCard.contentBounds(available, panelFrame);
             }
         }
