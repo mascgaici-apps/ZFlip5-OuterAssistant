@@ -768,12 +768,21 @@ final class AppHubView extends PanelSurface {
                 catalog.setClipChildren(true);
             }
             AppLauncherStyle.HubGeometry geometry = AppLauncherStyle.appDrawerGeometry(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec), getResources().getDisplayMetrics().density, rightRail, centeringSpace);
-            LayoutParams body = (LayoutParams) appContent.getLayoutParams(); body.height = geometry.bodyHeight(); body.weight = 0;
-            body.topMargin = geometry.bodyTop() - inset; body.bottomMargin = Math.max(0, MeasureSpec.getSize(heightSpec) - 2 * inset - geometry.dockHeight() - geometry.bodyHeight() - body.topMargin);
+            // The expanded drawer owns every pixel from its top safety offset to the
+            // physical bottom. Do not carry the compact Dock's former bottom reserve
+            // into this full-height layout (notably when the notch is at the top).
+            int availableHeight = Math.max(0, height - 2 * inset);
+            int bodyTop = Math.max(0, Math.min(availableHeight, geometry.bodyTop() - inset));
+            LayoutParams body = (LayoutParams) appContent.getLayoutParams();
+            body.height = Math.max(0, availableHeight - bodyTop);
+            body.weight = 0;
+            body.topMargin = bodyTop;
+            body.bottomMargin = 0;
             LayoutParams workspace = (LayoutParams) grid.getLayoutParams();
-            // The catalog's physical cutout padding reduces its content viewport, but
-            // this fixed-height workspace would otherwise overflow that padded area.
-            workspace.height = Math.max(0, geometry.gridHeight() + geometry.pagerHeight() - topCutout - bottomCutout); workspace.weight = 0;
+            // Cutout padding is applied to the catalog; the interactive grid must
+            // exactly fill the remaining catalog viewport, without a hidden-Dock gap.
+            workspace.height = Math.max(0, body.height - topCutout - bottomCutout);
+            workspace.weight = 0;
         }
         super.onMeasure(widthSpec, heightSpec);
     }
