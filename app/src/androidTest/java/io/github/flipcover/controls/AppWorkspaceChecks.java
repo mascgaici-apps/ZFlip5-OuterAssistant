@@ -196,6 +196,10 @@ final class AppWorkspaceChecks {
             mount(hub.workspaceState()); require(((EditText) hub.findViewWithTag("hub-search")).getText().toString().equals("__missing_workspace_app__"), "window reconstruction restores the search query");
             main(() -> ((EditText) hub.findViewWithTag("hub-search")).setText("")); test.waitForIdleSync(); require(grid.page() == 1 && before.equals(prefs.workspace()), "clearing search restores manual page and cells; page=" + grid.page() + " savedPage=" + prefs.launcherPage() + " layoutUnchanged=" + before.equals(prefs.workspace()));
             AppHubView.WorkspaceState state = hub.workspaceState(); mount(state); require(grid.page() == 1 && before.equals(prefs.workspace()), "reconstructed workspace restores its logical page anchor");
+            int originalWidth = grid.getWidth(), originalHeight = grid.getHeight();
+            main(() -> { grid.measure(View.MeasureSpec.makeMeasureSpec(originalHeight, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(originalWidth, View.MeasureSpec.EXACTLY)); grid.layout(0, 0, originalHeight, originalWidth); });
+            require(grid.page() == 0 && prefs.launcherPage() == 0 && before.equals(prefs.workspace()), "a portrait/landscape geometry change resets only the browsing viewport to page one");
+            main(() -> { grid.measure(View.MeasureSpec.makeMeasureSpec(originalWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(originalHeight, View.MeasureSpec.EXACTLY)); grid.layout(0, 0, originalWidth, originalHeight); });
             lift(first); main(() -> { FrameLayout.LayoutParams parameters = (FrameLayout.LayoutParams) hub.getLayoutParams(); parameters.width = Ui.dp(activity, 210); hub.setLayoutParams(parameters); });
             touch(MotionEvent.ACTION_MOVE, grid.getWidth() - 2, y(destination)); touch(MotionEvent.ACTION_UP, grid.getWidth() - 2, y(destination));
             require(!grid.dragging() && before.equals(prefs.workspace()), "real size changes cancel the old sequence without rewriting saved cells"); mount(state);
