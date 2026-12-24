@@ -137,7 +137,7 @@ final class SafeAreaManager {
         return Insets.max(safe, cutoutInsets(cutout, width, height));
     }
     static Snapshot resolve(Context context, Prefs prefs, Display display, Point size, Insets automatic, SafeAreaGeometry.Profile preview) {
-        return resolve(context, prefs, display, size, automatic, cutout(display), preview);
+        return resolve(context, prefs, display, size, automatic, cutout(context, display), preview);
     }
     /** Prefer the selected display's current WindowInsets cutout: Samsung may expose
      * Display.getCutout() in its natural-orientation coordinates after a 90/270 turn. */
