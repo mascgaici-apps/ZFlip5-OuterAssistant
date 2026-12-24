@@ -156,7 +156,8 @@ final class InterfaceCard extends FrameLayout {
         DockGeometry.Box clipBounds = contentClipBounds();
         int clip = canvas.save(); canvas.clipRect(clipBounds.x(), clipBounds.y(), clipBounds.right(), clipBounds.bottom());
         DockGeometry.Box safe = effectSafeArea();
-        if (contentFadesLocally() || safe.bottom() >= getHeight()) { boolean drawn = super.drawChild(canvas, child, drawingTime); canvas.restoreToCount(clip); return drawn; }
+        boolean compactDock = content instanceof AppHubView launcher && !launcher.expanded() && !launcher.showingTasks();
+        if (compactDock || contentFadesLocally() || safe.bottom() >= getHeight()) { boolean drawn = super.drawChild(canvas, child, drawingTime); canvas.restoreToCount(clip); return drawn; }
         int band = Ui.dp(getContext(), 16); int checkpoint = canvas.saveLayer(0, 0, getWidth(), getHeight(), null);
         boolean drawn = super.drawChild(canvas, child, drawingTime);
         if (maskBottom != safe.bottom()) { maskBottom = safe.bottom(); contentMask.setShader(new android.graphics.LinearGradient(0, maskBottom - band, 0, maskBottom, Color.BLACK, Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP)); contentMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
