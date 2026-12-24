@@ -143,7 +143,7 @@ final class RecentTasksGlassChecks {
             main(() -> page.performAccessibilityAction(R.id.action_task_apps, null)); idle(); require(changes == 2 && page == null && hub.findViewWithTag("hub-grid").isShown(), "return action remains available and restores app surface");
             for (Bitmap bitmap : snapshots) require(bitmap.isRecycled(), "leaving task page releases all task bitmaps");
             main(() -> owner.applyHubBlur(hub, layout, true)); require((layout.flags & WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0, "app center regains its original blur");
-            main(() -> { hub.setBackground(new LauncherWallpaperDrawable(Color.WHITE, 255)); hub.showTasks(true); }); idle(); attachGlass(true); idle();
+            main(() -> { hub.recentResult(tasks, null); hub.setBackground(new LauncherWallpaperDrawable(Color.WHITE, 255)); hub.showTasks(true); }); idle(); attachGlass(true); idle();
             TaskPreviewView lightPreview = page.findViewWithTag("task-preview:200"); Rect lightBounds = bounds(lightPreview); Bitmap lightPixels = pixels();
             int plate = lightPixels.getPixel(lightBounds.left + 1, lightBounds.top + 1); lightPixels.recycle();
             require(Math.abs(Color.red(plate) - 255) < 5, "preview corners reveal the configured launcher wallpaper, not a black or captured glass floor"); capture("tasks-light");
