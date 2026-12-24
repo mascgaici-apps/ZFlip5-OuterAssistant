@@ -165,6 +165,7 @@ final class RecentTasksGlassChecks {
         } finally { main(() -> { if (session != null) session.close(); if (hub != null) hub.dispose(); if (root != null) root.removeAllViews(); }); }
     }
     private void checkWallpaperBackplate() throws Exception {
+        PanelGlassSession originalSession = session;
         android.graphics.drawable.Drawable original = hub.getBackground();
         prefs.data.edit().putString("launcher_wallpaper_uri", "coveros:aurora").putInt("launcher_wallpaper_opacity", 100).commit();
         main(hub::wallpaperPreferencesChanged); idle();
@@ -187,6 +188,7 @@ final class RecentTasksGlassChecks {
         require(Color.red(clear) == 0x1A && Color.green(clear) == 0x20 && Color.blue(clear) == 0x37, "zero wallpaper opacity reveals the underlying launcher host without a black task floor");
         prefs.data.edit().remove("launcher_wallpaper_uri").remove("launcher_wallpaper_opacity").commit();
         main(() -> { hub.wallpaperPreferencesChanged(); hub.setBackground(original); }); idle();
+        require(session == originalSession && originalSession.ready(), "live wallpaper changes preserve the existing task glass session");
         require(((TaskPreviewView) page.findViewWithTag("task-preview:200")).refracting(), "live wallpaper changes leave task preview glass optics enabled");
     }
     private void attachGlass() { attachGlass(false); }
