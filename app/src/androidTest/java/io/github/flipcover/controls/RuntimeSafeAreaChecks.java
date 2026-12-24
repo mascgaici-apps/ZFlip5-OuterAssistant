@@ -94,7 +94,13 @@ final class RuntimeSafeAreaChecks {
         for (DockGeometry.Box part : List.of(owner.placement.touch(), handle.collapsed())) {
             inside(part, snapshot.rawFrame()); require(!SafeAreaGeometry.overlaps(part, snapshot.contentFrame()) && !SafeAreaGeometry.overlaps(part, cut), "Dock and collapsed handle stay outside the page and real camera");
         }
-        for (DockGeometry.Box part : List.of(entry.touch(), owner.placement.panel(), box(owner, "controlStatusBox"), box(owner, "hubFrame"), box(owner, "taskFrame"), widget, handle.expanded())) {
+        DockGeometry.Box hubFrame = box(owner, "hubFrame");
+        DockGeometry.Box controlStatus = box(owner, "controlStatusBox");
+        require(hubFrame.x() == 0 && hubFrame.width() == w && hubFrame.bottom() == h
+                && hubFrame.y() == controlStatus.bottom(),
+            "expanded App Hub background spans the physical width and bottom, starting below the enabled status row (rotation="
+                + rotation + ", hub=" + hubFrame + ", status=" + controlStatus + ")");
+        for (DockGeometry.Box part : List.of(entry.touch(), owner.placement.panel(), controlStatus, box(owner, "taskFrame"), widget, handle.expanded())) {
             inside(part, snapshot.frame()); require(!SafeAreaGeometry.overlaps(part, cut), "manual UI stays clear of camera in all rotations");
         }
         for (String page : List.of("controls", "notifications")) {
