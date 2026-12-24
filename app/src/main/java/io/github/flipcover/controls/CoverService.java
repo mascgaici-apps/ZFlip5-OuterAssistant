@@ -1662,7 +1662,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 content.centeringSpace(hubFrame.y() - available.y());
                 if (safeArea != null) {
                     SafeAreaGeometry.Edges cutout = SafeAreaManager.cutoutEdges(safeArea.cutouts(), safeArea.width(), safeArea.height());
-                    content.horizontalCutoutInsets(cutout.left(), cutout.right());
+                    content.catalogCutoutInsets(cutout.left(), cutout.top(), cutout.right(), cutout.bottom());
                 }
                 hubCard.contentBounds(available, panelFrame);
             }
