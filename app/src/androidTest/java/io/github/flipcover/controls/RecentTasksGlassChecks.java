@@ -81,6 +81,13 @@ final class RecentTasksGlassChecks {
                 SystemClock.sleep(20); test.waitForIdleSync();
             }
             require(requests == 3, "only three visible tasks request previews; actual=" + requests
+                    + "; taskCount=" + ((List<?>) fieldValue(page, "tasks")).size()
+                    + "; selected=" + fieldValue(page, "selected")
+                    + "; firstVisible=" + fieldValue(page, "firstVisible")
+                    + "; canSnapshot=" + fieldValue(page, "canSnapshot")
+                    + "; snapshotPending=" + fieldValue(page, "snapshotPending")
+                    + "; attached=" + page.isAttachedToWindow()
+                    + "; shown=" + page.isShown()
                     + "; cards=" + page.findViewWithTag("task-carousel").toString());
             View clearSlot = (View) page.findViewWithTag("tasks-clear").getParent();
             require(Math.abs(clearSlot.getX() + clearSlot.getWidth() / 2f - ((View) clearSlot.getParent()).getWidth() / 2f) < 1, "compact clear action is horizontally centered");
@@ -343,6 +350,11 @@ final class RecentTasksGlassChecks {
         main(() -> root.removeView(preview)); gradient.recycle();
     }
     private static Rect bounds(View view) { int[] point = new int[2]; view.getLocationOnScreen(point); return new Rect(point[0], point[1], point[0] + view.getWidth(), point[1] + view.getHeight()); }
+    private static Object fieldValue(Object target, String name) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
     private static void field(CoverService owner, String name, Object value) throws Exception { java.lang.reflect.Field field = CoverService.class.getDeclaredField(name); field.setAccessible(true); field.set(owner, value); }
     private static void tapSlot(View slot) {
         long now = SystemClock.uptimeMillis(); android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, 1, 1, 0), up = android.view.MotionEvent.obtain(now, now + 30, android.view.MotionEvent.ACTION_UP, 1, 1, 0);
