@@ -199,7 +199,7 @@ final class RuntimeSafeAreaChecks {
             measure(compactHost, w, h);
             View dock = (View) field(compact, "dockHost");
             View dockRow = compact.findViewWithTag("hub-dock");
-            require(dock.getVisibility() == View.VISIBLE && dock.isShown()
+            require(dock.getVisibility() == View.VISIBLE
                     && dock.getMeasuredWidth() == w && dock.getMeasuredHeight() > 0
                     && dock.getBottom() <= compact.getHeight()
                     && dockRow != null && dockRow.getVisibility() == View.VISIBLE

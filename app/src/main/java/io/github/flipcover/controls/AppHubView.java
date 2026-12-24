@@ -227,12 +227,9 @@ final class AppHubView extends PanelSurface {
     }
     private static void appendViewGeometry(StringBuilder out, String name, View view) {
         if (view == null) { out.append("\\n").append(name).append("=null"); return; }
-        int[] screen = new int[2];
-        if (view.isAttachedToWindow()) view.getLocationOnScreen(screen);
         out.append("\\n").append(name).append(" bounds=(").append(view.getLeft()).append(",").append(view.getTop())
             .append(")-(").append(view.getRight()).append(",").append(view.getBottom()).append(")")
             .append(" measured=").append(view.getMeasuredWidth()).append("x").append(view.getMeasuredHeight())
-            .append(" screen=(").append(screen[0]).append(",").append(screen[1]).append(")")
             .append(" visibility=").append(view.getVisibility()).append(" shown=").append(view.isShown())
             .append(" alpha=").append(view.getAlpha()).append(" translation=(")
             .append(view.getTranslationX()).append(",").append(view.getTranslationY()).append(")");
