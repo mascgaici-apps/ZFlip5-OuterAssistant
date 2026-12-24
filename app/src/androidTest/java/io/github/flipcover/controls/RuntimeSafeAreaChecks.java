@@ -161,7 +161,8 @@ final class RuntimeSafeAreaChecks {
                             + ", appContentTop=" + appContent.getTop() + ", padding=" + catalog.getPaddingLeft() + "/" + catalog.getPaddingTop()
                             + "/" + catalog.getPaddingRight() + "/" + catalog.getPaddingBottom() + ", expected sides/bottom="
                             + cutoutEdges.left() + "/" + cutoutEdges.right() + "/" + cutoutEdges.bottom() + ")");
-                    require(grid.getLeft() >= cutoutEdges.left() && grid.getTop() >= cutoutEdges.top()
+                    require(grid.getLeft() >= cutoutEdges.left() && grid.getTop() >= 0
+                            && appContent.getTop() >= cutoutEdges.top()
                             && catalog.getWidth() - grid.getRight() >= cutoutEdges.right()
                             && catalog.getHeight() - grid.getBottom() >= cutoutEdges.bottom(),
                         "app icon drawing and hit-test view stay outside the cutout/shortcut strip (rotation=" + rotation + ", grid="
