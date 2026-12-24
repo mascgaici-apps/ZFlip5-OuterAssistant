@@ -76,7 +76,7 @@ final class RecentTasksGlassChecks {
             require(closeRequests == 0, "clear action is not treated as a blank tap"); checkBlankTaps();
             Rect geometry = bounds(page.findViewWithTag("task-card:200"));
             attachGlass(); idle();
-            require(page.getBackground() instanceof GlassSurface, "task page uses shared production glass");
+            require(page.getBackground() instanceof GlassSurface, "task page uses shared production glass; background=" + (page.getBackground() == null ? "null" : page.getBackground().getClass().getName()) + "; session=" + session.diagnostics());
             require(((GlassSurface) page.getBackground()).role == GlassSurface.Role.CLEAR, "task floor stays transparent so launcher wallpaper remains visible");
             require(page.getWidth() == root.getWidth() && page.getHeight() == root.getHeight(), "transparent task floor covers the full host independently of content insets");
             checkWallpaperBackplate();
