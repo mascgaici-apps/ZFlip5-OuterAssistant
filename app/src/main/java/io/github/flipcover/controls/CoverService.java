@@ -1664,7 +1664,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
                     : SafeAreaManager.cutoutEdges(safeArea.cutouts(), safeArea.width(), safeArea.height());
                 // The status row and top camera notch share one top exclusion zone;
                 // taking the maximum avoids stacking the two offsets.
-                content.centeringSpace(Math.max(hubFrame.y() - available.y(), cutout.top()));
+                // The launcher host already begins at the status-row bottom. Only
+                // retain the portion of the physical top cutout not covered by that
+                // host origin; otherwise the notch depth is counted twice.
+                content.centeringSpace(Math.max(0, cutout.top() - available.y()));
                 content.catalogCutoutInsets(cutout.left(), 0, cutout.right(), cutout.bottom());
                 hubCard.contentBounds(available, panelFrame);
             }

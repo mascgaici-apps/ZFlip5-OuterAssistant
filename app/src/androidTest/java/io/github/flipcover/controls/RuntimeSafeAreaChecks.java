@@ -217,6 +217,12 @@ final class RuntimeSafeAreaChecks {
         prefs.data.edit().putBoolean("status_enabled", showStatus).commit();
         DockGeometry.Placement anchor = DockGeometry.resolve(width, height, cuts, 2.125f, (rotation + 3) % 4, .46f, .088f, hasCutout);
         owner.placement = DockGeometry.edgeTouch(anchor, width, height);
+        // Exercise the same live safe-area path used by CoverService when it
+        // mounts AppHubView, including the current-orientation cutout bounds.
+        java.lang.reflect.Field safeAreaField = CoverService.class.getDeclaredField("safeArea");
+        safeAreaField.setAccessible(true);
+        safeAreaField.set(owner, new SafeAreaManager.Snapshot(-1, "", rotation, width, height, 2.125f,
+            false, false, actual, actual, cuts));
         DockGeometry.Box widget = owner.resolveContentGeometry(new Point(width, height), rotation, cuts, anchor, actual, Math.max(mandatory.bottom, showNavigation ? navigation.bottom : 0));
         DockGeometry.Box panel = owner.placement.panel(), hub = box(owner, "hubFrame"), statusBox = box(owner, "controlStatusBox"), frame = box(owner, "panelFrame");
         DockGeometry.Box available = box(owner, "hubAvailableFrame"), taskArea = box(owner, "taskFrame");
@@ -287,9 +293,16 @@ final class RuntimeSafeAreaChecks {
                 require(body.getHeight() == oldBody.getHeight(), "centering retains sidebar and application body height");
                 require(body.getWidth() == oldBody.getWidth(), "centering never changes horizontal geometry");
                 int above = body.getTop() - launcher.getPaddingTop(), below = launcher.getHeight() - body.getPaddingBottom() - body.getBottom();
-                int expectedTopOffset = hub.y() - available.y();
-                require(Math.abs(above - expectedTopOffset) <= 1, "launcher body starts at the resolved top safe-area offset");
+                SafeAreaGeometry.Edges cutoutEdges = SafeAreaManager.cutoutEdges(cuts, width, height);
+                int expectedTopOffset = Math.max(0, cutoutEdges.top() - available.y());
+                require(Math.abs(above - expectedTopOffset) <= 1, "launcher body consumes only the top cutout depth not already covered by its host origin");
                 require(Math.abs(below) <= 1, "expanded launcher body reaches the available frame bottom without a hidden-Dock reserve");
+                View catalog = launcher.findViewWithTag("hub-catalog");
+                require(grid.getTop() == catalog.getPaddingTop()
+                        && grid.getBottom() == catalog.getHeight() - catalog.getPaddingBottom(),
+                    "expanded app grid fills the catalog viewport after applying each physical cutout edge once (rotation="
+                        + rotation + ", status=" + showStatus + ", gridBottom=" + grid.getBottom()
+                        + ", catalogHeight=" + catalog.getHeight() + ", bottomPadding=" + catalog.getPaddingBottom() + ")");
                 // A newly-created launcher starts expanded, so its Dock is GONE and has
                 // no measured top yet. Measure the reference Dock in its visible state.
                 original.setExpanded(false); measure(original, hub.width(), Math.min(hub.height(), available.height()));

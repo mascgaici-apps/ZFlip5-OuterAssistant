@@ -781,7 +781,9 @@ final class AppHubView extends PanelSurface {
             LayoutParams workspace = (LayoutParams) grid.getLayoutParams();
             // Cutout padding is applied to the catalog; the interactive grid must
             // exactly fill the remaining catalog viewport, without a hidden-Dock gap.
-            workspace.height = Math.max(0, body.height - topCutout - bottomCutout);
+            // bodyTop already consumes the top cutout when it lies below the
+            // host origin. The catalog separately reserves only a bottom cutout.
+            workspace.height = Math.max(0, body.height - bottomCutout);
             workspace.weight = 0;
         }
         super.onMeasure(widthSpec, heightSpec);
