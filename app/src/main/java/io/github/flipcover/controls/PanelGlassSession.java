@@ -102,9 +102,12 @@ final class PanelGlassSession implements AutoCloseable {
         Point size = SafeAreaManager.rawDisplaySize(display); width = size.x; height = size.y; captureArea.set(0, 0, width, height); density = context.getResources().getDisplayMetrics().density;
     }
     static boolean allowed(Context context, Prefs prefs) { return blockedReason(context, prefs) == null; }
-    static String blockedReason(Context context, Prefs prefs) {
+    /** Task preview lenses are independent of the optional page/window background blur switch. */
+    static boolean allowedForTasks(Context context, Prefs prefs) { return blockedReason(context, prefs, true) == null; }
+    static String blockedReason(Context context, Prefs prefs) { return blockedReason(context, prefs, false); }
+    static String blockedReason(Context context, Prefs prefs, boolean independentTaskGlass) {
         if (Build.VERSION.SDK_INT < 33) return "unsupported-api";
-        if (!prefs.panelBlur()) return "effect-disabled";
+        if (!independentTaskGlass && !prefs.panelBlur()) return "effect-disabled";
         if (context.getSystemService(PowerManager.class).isPowerSaveMode()) return "power-save-api";
         if (context.getSystemService(KeyguardManager.class).isKeyguardLocked()) return "keyguard";
         return null;
