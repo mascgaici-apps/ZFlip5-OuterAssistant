@@ -229,16 +229,14 @@ final class LauncherWidgetChecks {
             main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
-            try {
-                launchedDisplay.set(-1);
-                main(() -> clickCollectionItem("修改后别名"));
-                until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
-                launchedDisplay.set(-1);
-                main(() -> clickCollectionItem("修改后别名"));
-                until(() -> launchedDisplay.get() == target, "repeated folder member Activity PendingIntent remains independently launchable on the selected display");
-                String folderLaunchReport = CoverApp.launcher(context).diagnostics.report();
-                require(folderLaunchReport.contains("source=native_card") && folderLaunchReport.contains("transport=activity"), "repeated folder collection clicks use the user-authorized Activity entry, regardless of service state");
-            } finally { }
+            launchedDisplay.set(-1);
+            main(() -> clickCollectionItem("修改后别名"));
+            until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
+            launchedDisplay.set(-1);
+            main(() -> clickCollectionItem("修改后别名"));
+            until(() -> launchedDisplay.get() == target, "repeated folder member Activity PendingIntent remains independently launchable on the selected display");
+            String folderLaunchReport = CoverApp.launcher(context).diagnostics.report();
+            require(folderLaunchReport.contains("source=native_card") && folderLaunchReport.contains("transport=activity"), "repeated folder collection clicks use the user-authorized Activity entry, regardless of service state");
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
             main(() -> { CoverService.instance = previous; service[0].main.removeCallbacksAndMessages(null); CoverApp.launcherWidgets(context).refresh(); });
