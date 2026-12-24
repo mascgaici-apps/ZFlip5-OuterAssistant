@@ -62,6 +62,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     DockGeometry.Placement placement;
     private WindowManager windows;
     private DockView dock;
+    private int hubDockVisibilityBeforeOcclusion = -1;
     private final java.util.Map<String, View> edgeGestureOverlays = new java.util.LinkedHashMap<>();
     private String edgeGestureSignature = "";
     private DockHandleView dockHandle;
@@ -755,6 +756,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         placement = layout.dock(); panelEntryPlacement = layout.entry(); cardSafeFrame = layout.card(); statusBox = layout.status(); controlStatusBox = layout.controlStatus();
         hubFrame = layout.hub(); hubAvailableFrame = layout.hubAvailable(); taskFrame = layout.tasks(); panelFrame = new DockGeometry.Box(0, 0, size.x, size.y);
         launcherFrameRotation = rotation;
+        syncCollapsedLauncherDockOcclusion();
         return layout.widget();
     }
     private void syncSafeAreaGuide() {
@@ -894,6 +896,23 @@ public final class CoverService extends AccessibilityService implements DisplayM
             launcherVisibilityState = state;
             if (launcherVisibilityTransitions.size() == 16) launcherVisibilityTransitions.removeFirst();
             launcherVisibilityTransitions.addLast(android.os.SystemClock.uptimeMillis() + "ms · " + state);
+        }
+    }
+    /** The launcher Dock and shortcut chrome share the bottom band only at 0 degrees.
+     * Temporarily hide just the overlapping chrome window while the collapsed launcher Dock is shown;
+     * restore its prior visibility as soon as the launcher expands, changes page, rotates, or closes. */
+    private void syncCollapsedLauncherDockOcclusion() {
+        if (dock == null) return;
+        boolean overlaps = hub != null && safeArea != null && dockPlacement != null
+            && DockGeometry.collapsedLauncherDockOverlapsChrome(safeArea.rotation(), dockPlacement.edge(), hub.expanded(), hub.showingTasks());
+        if (overlaps) {
+            if (hubDockVisibilityBeforeOcclusion < 0 && dock.getVisibility() == View.VISIBLE) {
+                hubDockVisibilityBeforeOcclusion = dock.getVisibility();
+                dock.setVisibility(View.INVISIBLE);
+            }
+        } else if (hubDockVisibilityBeforeOcclusion >= 0) {
+            dock.setVisibility(hubDockVisibilityBeforeOcclusion);
+            hubDockVisibilityBeforeOcclusion = -1;
         }
     }
     private void syncDockVisibility() {
@@ -1619,7 +1638,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             @Override public void closeTask(RecentTasks.Task task) { if (hub == owner[0]) requestHubTasks(java.util.List.of(task), true); }
             @Override public void openTask(RecentTasks.Task task) { if (hub == owner[0]) openHubTask(task); }
             @Override public boolean managesTaskEntrance() { return true; }
-            @Override public void taskPageChanged(RecentTasksView page) { if (hub == owner[0]) CoverService.this.taskPageChanged(page); }
+            @Override public void taskPageChanged(RecentTasksView page) { if (hub == owner[0]) { syncCollapsedLauncherDockOcclusion(); CoverService.this.taskPageChanged(page); } }
             @Override public boolean navigateTaskPage(boolean tasks) {
                 if (hub != owner[0] || hubHost == null || !hubHost.isAttachedToWindow() || hub.closing()) return false;
                 showHub(true, tasks); return true;
@@ -1627,6 +1646,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             @Override public void snapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) { if (hub == owner[0]) requestTaskSnapshot(task, callback); else callback.accept(new ShizukuBridge.Snapshot(null, "页面已关闭")); }
             @Override public void expand(boolean expanded) {
                 if (hub != owner[0] || hub == null || hubHost == null || !hubHost.isAttachedToWindow()) return;
+                syncCollapsedLauncherDockOcclusion();
                 if (hubCard != null) { hubCard.plateVisible(hub.showingTasks()); prepareHubCard(hubCard, hub); }
                 WindowManager.LayoutParams layout = hubParameters(expanded);
                 if (!expanded) screenContext.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(hub.getWindowToken(), 0);
@@ -1639,6 +1659,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // ACTION_OUTSIDE on DOWN would close it early, then UP would reopen it.
         hub.setExpanded(expandedInitially); if (tasksInitially) hub.showTasks(true);
         attachHubContent(hub, hubHosts[0].getChildCount() == 0 ? hubHosts[0] : hubHosts[1]);
+        syncCollapsedLauncherDockOcclusion();
         hubCard.prepareEntry();
         setHubSceneProgress(0);
         try {
@@ -1877,6 +1898,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (Build.VERSION.SDK_INT >= 31 && hubBlurListener != null && hubBlurWindows != null) try { hubBlurWindows.removeCrossWindowBlurEnabledListener(hubBlurListener); } catch (RuntimeException ignored) { }
         hubBlurListener = null; hubBlurWindows = null;
         AppHubView removed = hub; FrameLayout host = hubHost; InterfaceCard card = hubCard; hub = null; hubHost = null; hubCard = null;
+        syncCollapsedLauncherDockOcclusion();
         if (openingTaskHub == removed) openingTaskHub = null;
         if (removed != null) { screenContext.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(removed.getWindowToken(), 0); if (card != null) card.release(); else removed.dispose(); }
         if (host != null) clearHubHost(host);
