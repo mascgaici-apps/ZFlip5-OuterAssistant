@@ -298,6 +298,7 @@ final class RuntimeSafeAreaChecks {
                 require(Math.abs(above - expectedTopOffset) <= 1, "launcher body consumes only the top cutout depth not already covered by its host origin");
                 require(Math.abs(below) <= 1, "expanded launcher body reaches the available frame bottom without a hidden-Dock reserve");
                 View catalog = launcher.findViewWithTag("hub-catalog");
+                View grid = (View) field(launcher, "grid");
                 require(grid.getTop() == catalog.getPaddingTop()
                         && grid.getBottom() == catalog.getHeight() - catalog.getPaddingBottom(),
                     "expanded app grid fills the catalog viewport after applying each physical cutout edge once (rotation="
