@@ -3,7 +3,7 @@ name: Project checks, Pages and APK release
 on:
   # Isolated device-geometry fixes run the same APK and emulator gates as release candidates.
   push:
-    branches: [main, coveros-zflip5, zflip5-dedicated, fix/dock-icon-slider, fix/dock-icon-slider-restore-original, feature/apphub-icon-visual-refine, fix/apphub-wallpaper-preserve-card-background, fix/rotated-cover-cutout-position]
+    branches: [main, coveros-zflip5, zflip5-dedicated, fix/dock-icon-slider, fix/dock-icon-slider-restore-original, feature/apphub-icon-visual-refine, fix/apphub-wallpaper-preserve-card-background, fix/rotated-cover-cutout-position, fix/task-glass-wallpaper-isolation]
     tags: ['v*']
   workflow_dispatch:
 
