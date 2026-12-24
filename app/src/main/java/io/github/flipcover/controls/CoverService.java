@@ -775,14 +775,27 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     private void syncEdgeGestureOverlays(Display target, Point size) {
         if (windows == null || screenContext == null || target == null || !prefs.edgeGesturesEnabled()) { removeEdgeGestureOverlays(); return; }
-        String requested = "left=" + prefs.edgeGestureAction("left") + ";right=" + prefs.edgeGestureAction("right") + ";bottom=" + prefs.edgeGestureAction("bottom");
-        if (requested.equals(edgeGestureSignature) && edgeGestureOverlays.size() == 3 && edgeGestureOverlays.values().stream().allMatch(View::isAttachedToWindow)) return;
-        removeEdgeGestureOverlays();
         int side = Ui.dp(screenContext, 24), bottom = Ui.dp(screenContext, 28);
-        addEdgeGestureOverlay("left", new DockGeometry.Box(0, 0, side, size.y));
-        addEdgeGestureOverlay("right", new DockGeometry.Box(size.x - side, 0, side, size.y));
-        addEdgeGestureOverlay("bottom", new DockGeometry.Box(side, size.y - bottom, Math.max(1, size.x - side * 2), bottom));
+        DockGeometry.Box left = new DockGeometry.Box(0, 0, side, size.y);
+        DockGeometry.Box right = new DockGeometry.Box(size.x - side, 0, side, size.y);
+        DockGeometry.Box lower = new DockGeometry.Box(side, size.y - bottom, Math.max(1, size.x - side * 2), bottom);
+        DockGeometry.Box dockTouch = dockPlacement == null ? new DockGeometry.Box(0, 0, 0, 0) : dockPlacement.touch();
+        // Edge overlays are added above the Dock window. Never let a transparent
+        // gesture target cover any part of the Dock's touch region.
+        boolean useLeft = !overlaps(left, dockTouch), useRight = !overlaps(right, dockTouch), useBottom = !overlaps(lower, dockTouch);
+        String requested = "left=" + prefs.edgeGestureAction("left") + ";right=" + prefs.edgeGestureAction("right") + ";bottom=" + prefs.edgeGestureAction("bottom")
+                + ";dock=" + dockTouch + ";enabled=" + useLeft + useRight + useBottom;
+        int expected = (useLeft ? 1 : 0) + (useRight ? 1 : 0) + (useBottom ? 1 : 0);
+        if (requested.equals(edgeGestureSignature) && edgeGestureOverlays.size() == expected && edgeGestureOverlays.values().stream().allMatch(View::isAttachedToWindow)) return;
+        removeEdgeGestureOverlays();
+        if (useLeft) addEdgeGestureOverlay("left", left);
+        if (useRight) addEdgeGestureOverlay("right", right);
+        if (useBottom) addEdgeGestureOverlay("bottom", lower);
         edgeGestureSignature = requested;
+    }
+    private static boolean overlaps(DockGeometry.Box a, DockGeometry.Box b) {
+        DockGeometry.Box intersection = a.intersect(b);
+        return intersection.width() > 0 && intersection.height() > 0;
     }
     private void addEdgeGestureOverlay(String edge, DockGeometry.Box bounds) {
         EdgeGestureOverlayView view = new EdgeGestureOverlayView(screenContext, edge, prefs.edgeGestureAction(edge), () -> act(prefs.edgeGestureAction(edge)));
