@@ -60,7 +60,7 @@ final class AppConfigChecks {
         require(Math.abs(TypedValue.complexToFloat(radius.data) - BuildConfig.APPEARANCE_LAUNCHER_FOLDER_RADIUS_DP) < .001, "folder radius resource");
         context.getResources().getValue(R.dimen.launcher_dock_radius, radius, true);
         require(Math.abs(TypedValue.complexToFloat(radius.data) - BuildConfig.APPEARANCE_LAUNCHER_DOCK_RADIUS_DP) < .001, "Dock radius resource");
-        require(AppLauncherStyle.GRID_COLUMNS == 5 && AppLauncherStyle.GRID_ROWS == 3 && AppDockPlacement.LIMIT == 4 && WidgetGrid.SIDE == 4, "fixed layout contracts remain in owners");
+        require(AppLauncherStyle.GRID_COLUMNS == 5 && AppLauncherStyle.GRID_ROWS == 3 && AppDockPlacement.LIMIT == 10 && WidgetGrid.SIDE == 4, "fixed layout contracts remain in owners");
         SharedPreferences data = context.getSharedPreferences("cover", Context.MODE_PRIVATE); Map<String, ?> original = data.getAll();
         try {
             data.edit().clear().putBoolean("enabled", false).putInt("display", -1).commit(); Prefs prefs = new Prefs(context);

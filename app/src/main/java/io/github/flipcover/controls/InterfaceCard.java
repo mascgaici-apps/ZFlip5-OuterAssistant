@@ -24,7 +24,7 @@ final class InterfaceCard extends FrameLayout {
     static final Definition CONTROLS = new Definition("controls", Material.FROSTED, true, true, true);
     static final Definition NOTIFICATIONS = new Definition("notifications", Material.TRANSPARENT, false, true, true);
     static final Definition TASKS = new Definition("tasks", Material.TRANSPARENT, false, true, true);
-    static final Definition LAUNCHER = new Definition("launcher", Material.TRANSPARENT, false, true, true);
+    static final Definition LAUNCHER = new Definition("launcher", Material.TRANSPARENT, false, true, false);
     static Definition panel(String page) { return page.equals("controls") ? CONTROLS : page.equals("notifications") ? NOTIFICATIONS : new Definition(page, Material.FROSTED, false); }
     static android.animation.ValueAnimator motion(float from, float to) {
         android.animation.ValueAnimator animation = android.animation.ValueAnimator.ofFloat(from, to);
@@ -82,6 +82,7 @@ final class InterfaceCard extends FrameLayout {
         if (status != null) { status.setTag("panel-status"); addView(status, new LayoutParams(-1, status.heightPixels())); statusBounds(new DockGeometry.Box(0, 0, SafeAreaManager.contentBounds(context).width(), status.heightPixels())); }
     }
     Definition definition() { return definition; }
+    static boolean hideDuringGlassCapture(Definition definition) { return !definition.id().equals("launcher"); }
     StatusBarView statusBar() { return status; }
     void statusVisible(boolean visible) {
         if (closed || status == null) return;
@@ -139,9 +140,14 @@ final class InterfaceCard extends FrameLayout {
         if (status == null || statusArea == null) return area;
         int top = Math.max(area.y(), statusArea.bottom() + Ui.dp(getContext(), 4)); return new DockGeometry.Box(area.x(), top, area.width(), Math.max(1, area.bottom() - top));
     }
+    DockGeometry.Box contentClipBounds() {
+        if (localSafeArea == null) return null;
+        return localSafeArea;
+    }
     @Override protected boolean drawChild(android.graphics.Canvas canvas, View child, long drawingTime) {
         if (child != content || localSafeArea == null || !definition.useSafeArea()) return super.drawChild(canvas, child, drawingTime);
-        int clip = canvas.save(); canvas.clipRect(localSafeArea.x(), localSafeArea.y(), localSafeArea.right(), localSafeArea.bottom());
+        DockGeometry.Box clipBounds = contentClipBounds();
+        int clip = canvas.save(); canvas.clipRect(clipBounds.x(), clipBounds.y(), clipBounds.right(), clipBounds.bottom());
         DockGeometry.Box safe = effectSafeArea();
         if (contentFadesLocally() || safe.bottom() >= getHeight()) { boolean drawn = super.drawChild(canvas, child, drawingTime); canvas.restoreToCount(clip); return drawn; }
         int band = Ui.dp(getContext(), 16); int checkpoint = canvas.saveLayer(0, 0, getWidth(), getHeight(), null);
@@ -190,7 +196,12 @@ final class InterfaceCard extends FrameLayout {
             if (status != null && statusArea != null) required.union(statusArea.x(), statusArea.y(), statusArea.right(), statusArea.bottom());
             glass.captureArea(required);
         }
-        glass.attach(this, false); setVisibility(INVISIBLE);
+        glass.attach(this, false);
+        // The compact launcher Dock is the only visible entry surface before the
+        // app drawer expands. Keep its content available while the optional glass
+        // snapshot is captured; otherwise a delayed/blocked capture leaves a
+        // full-screen touch window with no Dock rendered.
+        if (hideDuringGlassCapture(definition)) setVisibility(INVISIBLE);
         glass.capture(service, () -> !closed && current.getAsBoolean(), () -> { if (!closed) { setVisibility(VISIBLE); ready.run(); } }, windowOnly);
     }
     void windowMaterial(WindowManager.LayoutParams layout, boolean effects, boolean supported) {

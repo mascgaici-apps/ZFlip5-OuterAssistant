@@ -77,6 +77,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private PanelEntryView panelEntry;
     private DockGeometry.Placement panelEntryPlacement;
     private String entryGeometryInputs = "尚未计算", computedEntryGeometryInputs = "尚未计算", lastEntryGeometry = "", entryWindowMetrics = "未读取";
+    private String cutoutSource = "未确定";
     private final java.util.ArrayDeque<String> entryGeometryHistory = new java.util.ArrayDeque<>();
     private android.view.ViewTreeObserver.OnPreDrawListener entryGeometryCapture;
     private final CoverWindowInsets coverWindowInsets = new CoverWindowInsets();
@@ -157,6 +158,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private Consumer<Boolean> hubBlurListener;
     private WindowManager hubBlurWindows;
     private String panelPage = "", signature = "", displaySignature = "";
+    private int mountedRotation = -1;
     private boolean hubInsetsDeferred;
     private record BrightnessRequest(Panels target, int displayId, int value, long deadline, long sequence, Runnable finished) { }
     private BrightnessRequest pendingBrightness, activeBrightness;
@@ -608,13 +610,18 @@ public final class CoverService extends AccessibilityService implements DisplayM
             Context context = CoverDisplayContext.forDisplay(this, selected);
             float density = context.getResources().getDisplayMetrics().density;
             WindowManager metrics = windows != null && display != null && display.getDisplayId() == selected.getDisplayId() ? windows : context.getSystemService(WindowManager.class);
-            android.view.WindowInsets displayInsets = readMaximumInsets(metrics);
-            displayInsets = coverWindowInsets.resolve(windowGeometry(selected, size, density), displayInsets, controlEditor != null || Boolean.TRUE.equals(keyboardVisible));
+            android.view.WindowInsets displayInsets = readMaximumInsets(metrics, size);
+            android.view.DisplayCutout maximumCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
+            if (maximumCutout == null) maximumCutout = SafeAreaManager.cutout(context, selected);
+            displayInsets = coverWindowInsets.resolve(windowGeometry(selected, size, density, maximumCutout), displayInsets, controlEditor != null || Boolean.TRUE.equals(keyboardVisible));
             android.graphics.Insets mandatory = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures());
             android.graphics.Insets navigation = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.navigationBars());
             android.graphics.Insets navigationBounds = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars());
-            android.graphics.Insets systemInsets = contentInsets(displayInsets, SafeAreaManager.cutout(selected));
-            String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + SafeAreaManager.cutout(selected);
+            android.view.DisplayCutout currentCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
+            cutoutSource = currentCutout != null ? "WindowInsets / " + coverWindowInsets.source() : "Display-context.getCutout() 回退（当前 WindowInsets 缺口为空）";
+            if (currentCutout == null) currentCutout = SafeAreaManager.cutout(context, selected);
+            android.graphics.Insets systemInsets = contentInsets(displayInsets, currentCutout, size.x, size.y);
+            String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + currentCutout;
             String nextSignature = nextDisplaySignature + ":" + mandatory + ":" + navigation + ":" + navigationBounds + ":" + systemInsets;
             if (!force && nextSignature.equals(signature) && dock != null && dock.isAttachedToWindow() && panelEntry != null && panelEntry.isAttachedToWindow()) { syncEdgeGestureOverlays(selected, size); syncDockVisibility(); resumeNativeCardUpdates(); return; }
             // IME and foreground changes can alter navigation insets on the same display.
@@ -622,9 +629,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
             // existing window still handles IME resizing without losing its input connection.
             if (!force && retainHubSession(nextDisplaySignature)) { hubInsetsDeferred = true; return; }
             hubInsetsDeferred = false;
-            if (!force && nextDisplaySignature.equals(displaySignature) && updateWindowInsets(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets)) {
+            if (!force && nextDisplaySignature.equals(displaySignature) && updateWindowInsets(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets, currentCutout)) {
                 signature = nextSignature; resumeNativeCardUpdates(); return;
             }
+            boolean rotationChanged = mountedRotation >= 0 && mountedRotation != rotation;
             String reopen = homeClosing ? "" : panelPage; boolean reopenHub = !homeClosing && hub != null && !hub.closing() && hub != openingTaskHub, expandedHub = reopenHub && hub.expanded(), reopenTasks = reopenHub && hub.showingTasks();
             android.os.Bundle editorState = !homeClosing && controlEditor != null && display != null && display.getDisplayId() == selected.getDisplayId() ? controlEditor.snapshot() : null;
             RecentTasks.Task selectedTask = reopenHub ? hub.selectedTask() : null;
@@ -639,7 +647,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             screenContext = context;
             windows = screenContext.getSystemService(WindowManager.class);
             lastMountStage = "计算外屏窗口布局";
-            DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets);
+            DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets, currentCutout);
             lastMountStage = "挂载面板与应用中心宿主";
             ensurePanelHost(); ensureHubHosts();
             lastMountStage = "挂载快捷栏窗口";
@@ -655,13 +663,13 @@ public final class CoverService extends AccessibilityService implements DisplayM
             entryGeometryInputs = computedEntryGeometryInputs;
             scheduleEntryGeometryCapture();
             CoverApp.widgets(this).safeArea(selected, size.x, size.y, widgetArea);
-            signature = nextSignature; displaySignature = nextDisplaySignature;
+            signature = nextSignature; displaySignature = nextDisplaySignature; mountedRotation = rotation;
             main.removeCallbacks(retryBadTokenMount); badTokenRetryCount = 0;
             lastMountStage = "挂载完成"; lastMountFailure = "";
             observeForeground(null);
             resumeNativeCardUpdates();
             setStatus("快捷栏运行中 · 屏幕 " + selected.getDisplayId() + (placement.measured() ? " · 按缺口定位" : " · 位置需校准"));
-            if (!reopen.isEmpty()) { showPanel(reopen); if (editorState != null) editControls(editorState); } else if (reopenHub) { showHub(expandedHub, reopenTasks); if (hub != null) { hub.restoreWorkspaceState(workspaceState); if (reopenTasks) { hub.showTasks(true); hub.selectTask(selectedTask); } } }
+            if (!reopen.isEmpty()) { showPanel(reopen); if (editorState != null) editControls(editorState); } else if (reopenHub) { showHub(expandedHub, reopenTasks); if (hub != null) { hub.restoreWorkspaceState(workspaceState, rotationChanged); if (reopenTasks) { hub.showTasks(true); hub.selectTask(selectedTask); } } }
         } catch (RuntimeException e) {
             String stack = android.util.Log.getStackTraceString(e);
             lastMountFailure = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()) + "\n" + stack;
@@ -676,18 +684,18 @@ public final class CoverService extends AccessibilityService implements DisplayM
             }
         }
     }
-    private DockGeometry.Box resolveWindowGeometry(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets) {
+    private DockGeometry.Box resolveWindowGeometry(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets, android.view.DisplayCutout currentCutout) {
         float density = screenContext.getResources().getDisplayMetrics().density;
         ArrayList<DockGeometry.Box> cutouts = new ArrayList<>();
-        if (SafeAreaManager.cutout(selected) != null) for (android.graphics.Rect r : SafeAreaManager.cutout(selected).getBoundingRects()) cutouts.add(new DockGeometry.Box(r.left, r.top, r.width(), r.height()));
-        safeArea = SafeAreaManager.resolve(screenContext, prefs, selected, size, systemInsets, safeAreaCalibration == null ? null : safeAreaCalibration.preview(selected));
+        if (currentCutout != null) for (android.graphics.Rect r : currentCutout.getBoundingRects()) cutouts.add(new DockGeometry.Box(r.left, r.top, r.width(), r.height()));
+        safeArea = SafeAreaManager.resolve(screenContext, prefs, selected, size, systemInsets, currentCutout, safeAreaCalibration == null ? null : safeAreaCalibration.preview(selected));
         SafeAreaManager.Chrome chrome = SafeAreaManager.chrome(screenContext, prefs, safeArea, mandatory, navigation, navigationBounds);
         placement = chrome.dock(); DockGeometry.Placement entryAnchor = chrome.anchor();
         int panelHomeInset = chrome.homeInset(); navigationInsetPixels = chrome.navigationInset(); systemInsets = safeArea.effective();
         DockGeometry.Box widgetArea = resolveContentGeometry(size, rotation, cutouts, entryAnchor, systemInsets, panelHomeInset);
         computedEntryGeometryInputs = "显示器=" + selected.getDisplayId() + ", rotation=" + rotation + ", size=" + size.x + "×" + size.y + ", density=" + density
             + "\n计算所用最大窗口度量=" + entryWindowMetrics + "\n" + coverWindowInsets.diagnostics()
-            + "\nDisplay 缺口=" + SafeAreaManager.cutout(selected) + "\n缺口矩形=" + cutouts
+            + "\n缺口坐标来源=" + cutoutSource + "\n当前采用缺口=" + currentCutout + "\nDisplay.getCutout() 原始值=" + SafeAreaManager.cutout(selected) + "\n当前方向缺口矩形=" + cutouts
             + "\n强制手势边衬=" + mandatory + "\n可见导航边衬=" + navigation + "\n忽略可见性的导航边衬=" + navigationBounds
             + "\n正文综合边衬=" + systemInsets + ", 白条 Home 避让=" + panelHomeInset
             + "\n入口设置=" + prefs.entryPosition(rotation) + ", 自动定位=" + prefs.data.getBoolean("auto_placement", true) + ", 导航避让=" + prefs.avoidNavigation() + ", 额外内移dp=" + prefs.navigationGap()
@@ -700,13 +708,13 @@ public final class CoverService extends AccessibilityService implements DisplayM
         return widgetArea;
     }
     /** Insets can change between apps without invalidating the mounted chrome or its subscriptions. */
-    private boolean updateWindowInsets(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets) {
+    private boolean updateWindowInsets(Display selected, Point size, int rotation, android.graphics.Insets mandatory, android.graphics.Insets navigation, android.graphics.Insets navigationBounds, android.graphics.Insets systemInsets, android.view.DisplayCutout currentCutout) {
         if (windows == null || screenContext == null || dock == null || !dock.isAttachedToWindow() || panelEntry == null || !panelEntry.isAttachedToWindow()
             || prefs.statusEnabled() && (statusBar == null || !statusBar.isAttachedToWindow())
             || panel != null || hub != null || panelPush != null || hubPush != null || panelDragging || panelPulling || homeClosing || panelAnimation != null || sceneBootstrap != null) return false;
         DockGeometry.Placement oldDock = dockPlacement;
         DockGeometry.ClockHandle oldHandle = dockHandlePositions;
-        DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets);
+        DockGeometry.Box widgetArea = resolveWindowGeometry(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets, currentCutout);
         if (!sameDockShape(oldDock, placement)) return false;
         // DockView owns immutable local slots; insets only translate this equivalent shape.
         dockPlacement = placement;
@@ -739,8 +747,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
         layout.x = box.x(); layout.y = box.y(); layout.width = box.width(); layout.height = box.height(); windows.updateViewLayout(view, layout);
     }
     /** Visibility-aware system bars; physical cutout safety also works when window metrics are unavailable. */
-    static android.graphics.Insets contentInsets(android.view.WindowInsets insets, android.view.DisplayCutout cutout) {
-        return SafeAreaManager.automaticInsets(insets, cutout);
+    static android.graphics.Insets contentInsets(android.view.WindowInsets insets, android.view.DisplayCutout cutout, int width, int height) {
+        return SafeAreaManager.automaticInsets(insets, cutout, width, height);
     }
     /** One display-coordinate content frame for runtime pages and both native card hosts. Entry touch keeps its own edge policy. */
     DockGeometry.Box resolveContentGeometry(Point size, int rotation, java.util.List<DockGeometry.Box> cutouts, DockGeometry.Placement entryAnchor, android.graphics.Insets insets, int homeInset) {
@@ -749,6 +757,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         placement = layout.dock(); panelEntryPlacement = layout.entry(); cardSafeFrame = layout.card(); statusBox = layout.status(); controlStatusBox = layout.controlStatus();
         hubFrame = layout.hub(); hubAvailableFrame = layout.hubAvailable(); taskFrame = layout.tasks(); panelFrame = new DockGeometry.Box(0, 0, size.x, size.y);
         launcherFrameRotation = rotation;
+        syncHubDockBottomClearance();
         return layout.widget();
     }
     private void syncSafeAreaGuide() {
@@ -771,14 +780,27 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     private void syncEdgeGestureOverlays(Display target, Point size) {
         if (windows == null || screenContext == null || target == null || !prefs.edgeGesturesEnabled()) { removeEdgeGestureOverlays(); return; }
-        String requested = "left=" + prefs.edgeGestureAction("left") + ";right=" + prefs.edgeGestureAction("right") + ";bottom=" + prefs.edgeGestureAction("bottom");
-        if (requested.equals(edgeGestureSignature) && edgeGestureOverlays.size() == 3 && edgeGestureOverlays.values().stream().allMatch(View::isAttachedToWindow)) return;
-        removeEdgeGestureOverlays();
         int side = Ui.dp(screenContext, 24), bottom = Ui.dp(screenContext, 28);
-        addEdgeGestureOverlay("left", new DockGeometry.Box(0, 0, side, size.y));
-        addEdgeGestureOverlay("right", new DockGeometry.Box(size.x - side, 0, side, size.y));
-        addEdgeGestureOverlay("bottom", new DockGeometry.Box(side, size.y - bottom, Math.max(1, size.x - side * 2), bottom));
+        DockGeometry.Box left = new DockGeometry.Box(0, 0, side, size.y);
+        DockGeometry.Box right = new DockGeometry.Box(size.x - side, 0, side, size.y);
+        DockGeometry.Box lower = new DockGeometry.Box(side, size.y - bottom, Math.max(1, size.x - side * 2), bottom);
+        DockGeometry.Box dockTouch = dockPlacement == null ? new DockGeometry.Box(0, 0, 0, 0) : dockPlacement.touch();
+        // Edge overlays are added above the Dock window. Never let a transparent
+        // gesture target cover any part of the Dock's touch region.
+        boolean useLeft = !overlaps(left, dockTouch), useRight = !overlaps(right, dockTouch), useBottom = !overlaps(lower, dockTouch);
+        String requested = "left=" + prefs.edgeGestureAction("left") + ";right=" + prefs.edgeGestureAction("right") + ";bottom=" + prefs.edgeGestureAction("bottom")
+                + ";dock=" + dockTouch + ";enabled=" + useLeft + useRight + useBottom;
+        int expected = (useLeft ? 1 : 0) + (useRight ? 1 : 0) + (useBottom ? 1 : 0);
+        if (requested.equals(edgeGestureSignature) && edgeGestureOverlays.size() == expected && edgeGestureOverlays.values().stream().allMatch(View::isAttachedToWindow)) return;
+        removeEdgeGestureOverlays();
+        if (useLeft) addEdgeGestureOverlay("left", left);
+        if (useRight) addEdgeGestureOverlay("right", right);
+        if (useBottom) addEdgeGestureOverlay("bottom", lower);
         edgeGestureSignature = requested;
+    }
+    private static boolean overlaps(DockGeometry.Box a, DockGeometry.Box b) {
+        DockGeometry.Box intersection = a.intersect(b);
+        return intersection.width() > 0 && intersection.height() > 0;
     }
     private void addEdgeGestureOverlay(String edge, DockGeometry.Box bounds) {
         EdgeGestureOverlayView view = new EdgeGestureOverlayView(screenContext, edge, prefs.edgeGestureAction(edge), () -> act(prefs.edgeGestureAction(edge)));
@@ -876,6 +898,12 @@ public final class CoverService extends AccessibilityService implements DisplayM
             if (launcherVisibilityTransitions.size() == 16) launcherVisibilityTransitions.removeFirst();
             launcherVisibilityTransitions.addLast(android.os.SystemClock.uptimeMillis() + "ms · " + state);
         }
+    }
+    /** Keep the collapsed launcher Dock above the shortcut chrome only in natural portrait. */
+    private void syncHubDockBottomClearance() {
+        if (hub == null || safeArea == null || placement == null || panelFrame == null) return;
+        int clearance = DockGeometry.launcherDockBottomClearance(panelFrame.bottom(), safeArea.rotation(), placement.edge(), placement.visual().y(), Ui.dp(screenContext, 4));
+        hub.dockBottomClearance(clearance);
     }
     private void syncDockVisibility() {
         if (dock == null || windows == null || panelDragging) return;
@@ -1233,29 +1261,36 @@ public final class CoverService extends AccessibilityService implements DisplayM
         WindowManager.LayoutParams layout = parameters(panelFrame); layout.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         windows.addView(panelHost, layout);
     }
-    private static CoverWindowInsets.Geometry windowGeometry(Display target, Point size, float density) {
-        return new CoverWindowInsets.Geometry(target.getDisplayId(), SafeAreaManager.rotation(target), size.x, size.y, density, String.valueOf(SafeAreaManager.cutout(target)));
+    private static CoverWindowInsets.Geometry windowGeometry(Display target, Point size, float density, android.view.DisplayCutout currentCutout) {
+        return new CoverWindowInsets.Geometry(target.getDisplayId(), SafeAreaManager.rotation(target), size.x, size.y, density, String.valueOf(currentCutout));
     }
-    private android.view.WindowInsets readMaximumInsets(WindowManager metrics) {
+    private android.view.WindowInsets readMaximumInsets(WindowManager metrics, Point expectedSize) {
         long now = android.os.SystemClock.elapsedRealtime();
         try {
-            android.view.WindowMetrics maximum = SafeAreaManager.maximumWindowMetrics(metrics); android.view.WindowInsets insets = maximum.getWindowInsets();
-            entryWindowMetrics = now + "ms（开机后）, bounds=" + maximum.getBounds() + ", navigationVisible=" + insets.isVisible(android.view.WindowInsets.Type.navigationBars())
+            android.view.WindowMetrics maximum = SafeAreaManager.maximumWindowMetrics(metrics);
+            android.graphics.Rect bounds = maximum.getBounds();
+            if (!CoverWindowInsets.matchesDisplayOrientation(bounds.width(), bounds.height(), expectedSize.x, expectedSize.y)) {
+                entryWindowMetrics = now + "ms（开机后）, bounds=" + bounds + ", expected=" + expectedSize.x + "×" + expectedSize.y
+                    + "，方向切换期间丢弃旧窗口边衬";
+                return null;
+            }
+            android.view.WindowInsets insets = maximum.getWindowInsets();
+            entryWindowMetrics = now + "ms（开机后）, bounds=" + bounds + ", navigationVisible=" + insets.isVisible(android.view.WindowInsets.Type.navigationBars())
                 + ", cutout=" + insets.getDisplayCutout() + ", 原始边衬=mandatory=" + insets.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures()) + ", navigation=" + insets.getInsets(android.view.WindowInsets.Type.navigationBars());
             return insets;
         } catch (RuntimeException error) { entryWindowMetrics = now + "ms（开机后）, 读取失败：" + error.getClass().getSimpleName(); return null; }
     }
     private record PanelInsetsSample(android.view.WindowInsets insets, long revision) { }
     private void observePanelInsets(View host) {
-        CoverWindowInsets.Geometry mounted = windowGeometry(display, SafeAreaManager.rawDisplaySize(display), screenContext.getResources().getDisplayMetrics().density);
+        CoverWindowInsets.Geometry mounted = windowGeometry(display, SafeAreaManager.rawDisplaySize(display), screenContext.getResources().getDisplayMetrics().density, SafeAreaManager.cutout(screenContext, display));
         PanelInsetsSample[] pending = {null};
         host.setOnApplyWindowInsetsListener((view, insets) -> {
             Display selected = prefs == null ? null : Displays.selected(this, prefs);
-            if (host == panelHost && selected != null && windows != null && mounted.equals(windowGeometry(selected, SafeAreaManager.rawDisplaySize(selected), CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density))) {
+            if (host == panelHost && selected != null && windows != null && mounted.equals(windowGeometry(selected, SafeAreaManager.rawDisplaySize(selected), CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density, insets.getDisplayCutout() == null ? SafeAreaManager.cutout(CoverDisplayContext.forDisplay(this, selected), selected) : insets.getDisplayCutout()))) {
                 // A fresh dispatch is evidence; getRootWindowInsets() on a layout-only
                 // callback may still be the old value from an invisible host.
                 long before = coverWindowInsets.sampleRevision();
-                coverWindowInsets.resolve(mounted, readMaximumInsets(windows), controlEditor != null || insets.isVisible(android.view.WindowInsets.Type.ime()));
+                coverWindowInsets.resolve(mounted, readMaximumInsets(windows, SafeAreaManager.rawDisplaySize(selected)), controlEditor != null || insets.isVisible(android.view.WindowInsets.Type.ime()));
                 pending[0] = new PanelInsetsSample(new android.view.WindowInsets(insets), coverWindowInsets.sampleRevision());
                 if (acceptPanelInsets(view, mounted, pending[0])) pending[0] = null;
                 if (before != coverWindowInsets.sampleRevision()) scheduleDisplay();
@@ -1274,7 +1309,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         Point size = SafeAreaManager.rawDisplaySize(selected); float density = CoverDisplayContext.forDisplay(this, selected).getResources().getDisplayMetrics().density;
         int[] origin = new int[2]; SafeAreaManager.screenLocation(host, origin);
         DockGeometry.Box frame = new DockGeometry.Box(origin[0], origin[1], host.getWidth(), host.getHeight());
-        if (coverWindowInsets.observe(mounted, windowGeometry(selected, size, density), host.getDisplay() == null ? -1 : host.getDisplay().getDisplayId(), host.getResources().getDisplayMetrics().density, frame, sample.insets(), sample.revision())) scheduleDisplay();
+        if (coverWindowInsets.observe(mounted, windowGeometry(selected, size, density, sample.insets().getDisplayCutout() == null ? SafeAreaManager.cutout(CoverDisplayContext.forDisplay(this, selected), selected) : sample.insets().getDisplayCutout()), host.getDisplay() == null ? -1 : host.getDisplay().getDisplayId(), host.getResources().getDisplayMetrics().density, frame, sample.insets(), sample.revision())) scheduleDisplay();
         return frame.equals(new DockGeometry.Box(0, 0, size.x, size.y));
     }
     void closePanel() { closePanel(false); }
@@ -1601,6 +1636,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             @Override public void snapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) { if (hub == owner[0]) requestTaskSnapshot(task, callback); else callback.accept(new ShizukuBridge.Snapshot(null, "页面已关闭")); }
             @Override public void expand(boolean expanded) {
                 if (hub != owner[0] || hub == null || hubHost == null || !hubHost.isAttachedToWindow()) return;
+                syncHubDockBottomClearance();
                 if (hubCard != null) { hubCard.plateVisible(hub.showingTasks()); prepareHubCard(hubCard, hub); }
                 WindowManager.LayoutParams layout = hubParameters(expanded);
                 if (!expanded) screenContext.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(hub.getWindowToken(), 0);
@@ -1613,6 +1649,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // ACTION_OUTSIDE on DOWN would close it early, then UP would reopen it.
         hub.setExpanded(expandedInitially); if (tasksInitially) hub.showTasks(true);
         attachHubContent(hub, hubHosts[0].getChildCount() == 0 ? hubHosts[0] : hubHosts[1]);
+        syncHubDockBottomClearance();
         hubCard.prepareEntry();
         setHubSceneProgress(0);
         try {
@@ -1641,12 +1678,24 @@ public final class CoverService extends AccessibilityService implements DisplayM
         content.cardHosted();
         hubCard = new InterfaceCard(screenContext, prefs, content.showingTasks() ? InterfaceCard.TASKS : InterfaceCard.LAUNCHER, content, content::preparePanelPush, content::dispose);
         hubCard.plateVisible(content.showingTasks());
-        if (content.showingTasks()) hubCard.contentOwnsInsets();
+        // The hub frame is already positioned below the optional status row.
+        // Do not apply InterfaceCard's generic extra 10dp status-bar content padding.
+        hubCard.contentOwnsInsets();
         if (hubFrame != null && panelFrame != null) {
             hubCard.frameBounds(panelFrame, cardSafeBounds());
             if (!content.showingTasks()) {
                 DockGeometry.Box available = hubAvailableFrame == null ? hubFrame : hubAvailableFrame;
-                content.centeringSpace(hubFrame.y() - available.y()); hubCard.contentBounds(available, panelFrame);
+                SafeAreaGeometry.Edges cutout = safeArea == null
+                    ? new SafeAreaGeometry.Edges(0, 0, 0, 0)
+                    : SafeAreaManager.cutoutEdges(safeArea.cutouts(), safeArea.width(), safeArea.height());
+                // The status row and top camera notch share one top exclusion zone;
+                // taking the maximum avoids stacking the two offsets.
+                // The launcher host already begins at the status-row bottom. Only
+                // retain the portion of the physical top cutout not covered by that
+                // host origin; otherwise the notch depth is counted twice.
+                content.centeringSpace(Math.max(0, cutout.top() - available.y()));
+                content.catalogCutoutInsets(cutout.left(), 0, cutout.right(), cutout.bottom());
+                hubCard.contentBounds(available, panelFrame);
             }
         }
         hubCard.statusBounds(controlStatusBox);
@@ -2008,6 +2057,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     String entryGeometryDiagnostics() {
         return "\n白条几何诊断（显示器像素；rotation 0/1/2/3=0°/90°/180°/270°；边衬按左上右下）\n启动器会话延后边衬更新=" + hubInsetsDeferred + "\n最近窗口度量读取=" + entryWindowMetrics + "\n最新采样：" + coverWindowInsets.diagnostics() + "\n当前已应用布局：\n" + entryGeometrySnapshot()
+            + "\n应用中心窗口框=" + hubFrame + "，可用框=" + hubAvailableFrame + "，任务框=" + taskFrame
+            + "\n应用中心实际视图：" + (hub == null ? "当前未创建" : hub.layoutDiagnostics())
             + "\n最近位置变化（布局完成／卸载前采样，最多12条，仅本次服务内存，旧到新）：\n" + (entryGeometryHistory.isEmpty() ? "暂无布局记录" : String.join("\n---\n", entryGeometryHistory)) + "\n";
     }
     private static void setStatus(String value) {

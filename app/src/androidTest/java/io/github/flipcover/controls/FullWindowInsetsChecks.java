@@ -20,6 +20,7 @@ final class FullWindowInsetsChecks {
         Activity activity = test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             test.runOnMainSync(() -> {
+                cornerCutoutChecks();
                 var configuration = new android.content.res.Configuration(activity.getResources().getConfiguration()); configuration.densityDpi = 340;
                 var context = activity.createConfigurationContext(configuration);
                 Prefs prefs = new Prefs(context);
@@ -39,7 +40,7 @@ final class FullWindowInsetsChecks {
                         WindowInsets selected = source.resolve(key, maximum);
                         require(source.diagnostics().contains("边衬来源=全屏实测"), "source is identified");
                         require(selected.getInsets(WindowInsets.Type.mandatorySystemGestures()).equals(edge(rotation, mandatory)), "actual forced gesture areas survive unchanged");
-                        Insets safe = CoverService.contentInsets(selected, cutout);
+                        Insets safe = CoverService.contentInsets(selected, cutout, width, height);
                         require(safe.equals(Insets.max(physical, edge(rotation, mandatory))), "hidden nav bounds do not leak into content");
                         require(!observe(source, key, key, 1, 2.125f, frame, actual), "identical dispatch does not schedule a layout loop");
                         List<DockGeometry.Box> cuts = List.of(new DockGeometry.Box(rect.left, rect.top, rect.width(), rect.height()));
@@ -75,6 +76,20 @@ final class FullWindowInsetsChecks {
             return "PASS: " + assertions + " full-window insets checks; four rotations, every entry position, 144/66 geometry, real mandatory areas, hidden nav, invalid and stale sources; Samsung routing pending";
         } finally { test.runOnMainSync(activity::finish); }
     }
+    private void cornerCutoutChecks() {
+        record Case(String name, int width, int height, DockGeometry.Box cutout, Insets expected) { }
+        List<Case> cases = List.of(
+            new Case("0° bottom-right corner", 748, 720, new DockGeometry.Box(379, 654, 369, 66), Insets.of(0, 0, 0, 66)),
+            new Case("90° top-right corner", 720, 748, new DockGeometry.Box(654, 0, 66, 369), Insets.of(0, 0, 66, 0)),
+            new Case("180° top-left corner", 748, 720, new DockGeometry.Box(0, 0, 369, 66), Insets.of(0, 66, 0, 0)),
+            new Case("270° bottom-left corner", 720, 748, new DockGeometry.Box(0, 379, 66, 369), Insets.of(66, 0, 0, 0)),
+            new Case("centered top cutout", 1080, 2640, new DockGeometry.Box(505, 0, 71, 94), Insets.of(0, 94, 0, 0))
+        );
+        for (Case item : cases) {
+            Insets actual = SafeAreaManager.cutoutInsets(List.of(item.cutout()), item.width(), item.height());
+            require(actual.equals(item.expected()), item.name() + " reserves only the shallow edge depth; expected " + item.expected() + " but was " + actual);
+        }
+    }
     private void rejectionChecks(CoverWindowInsets.Geometry key, DockGeometry.Box frame, WindowInsets maximum) {
         CoverWindowInsets source = new CoverWindowInsets();
         WindowInsets zero = insets(null, Insets.NONE, Insets.NONE, Insets.NONE, false);
@@ -87,7 +102,7 @@ final class FullWindowInsetsChecks {
         observe(source, key, key, 1, 2.125f, frame, WindowInsets.CONSUMED); require(source.resolve(key, maximum) == maximum, "consumed insets are unknown rather than zero");
         observe(source, key, key, 1, 2.125f, frame, null); require(source.resolve(key, maximum) == maximum, "missing insets retain fallback");
         observe(source, key, key, 1, 2.125f, frame, zero);
-        require(CoverService.contentInsets(source.resolve(key, maximum), maximum.getDisplayCutout()).equals(edge(key.rotation(), 66)), "physical notch survives a full host reporting no cutout");
+        require(CoverService.contentInsets(source.resolve(key, maximum), maximum.getDisplayCutout(), key.width(), key.height()).equals(edge(key.rotation(), 66)), "physical notch survives a full host reporting no cutout");
         WindowInsets keyboard = new WindowInsets.Builder(maximum).setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 300)).setVisible(WindowInsets.Type.ime(), true).build();
         require(!observe(source, key, key, 1, 2.125f, new DockGeometry.Box(0, 0, key.width(), key.height() - 300), keyboard), "IME resize does not schedule a source switch or rebuild");
         require(!observe(source, key, key, 1, 2.125f, frame, keyboard), "full-size IME dispatch also preserves the editing session");

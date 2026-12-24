@@ -6,6 +6,10 @@ import java.util.List;
 /** Coordinates are display pixels, not dp; cutout rectangles already follow display rotation. */
 public final class DockGeometry {
     public static final int BOTTOM = 0, LEFT = 1, TOP = 2, RIGHT = 3;
+    /** Bottom clearance needed to place the launcher Dock immediately above bottom-edge shortcut chrome. */
+    static int launcherDockBottomClearance(int displayBottom, int rotation, int chromeEdge, int chromeTop, int gap) {
+        return rotation == 0 && chromeEdge == BOTTOM ? Math.max(0, displayBottom - chromeTop + Math.max(0, gap)) : 0;
+    }
     public record Box(int x, int y, int width, int height) {
         public int right() { return x + width; }
         public int bottom() { return y + height; }
@@ -293,10 +297,11 @@ public final class DockGeometry {
         }
         boolean oppositeLane = reversed;
         if (lane != null && lane.edge % 2 == 1 && (rotation == 1 || rotation == 3)) {
-            // Normal layout is 90° left/top and 270° right/bottom, regardless of
-            // which side a modified device reports as its usable cutout tail.
-            int normalEdge = rotation == 1 ? LEFT : RIGHT;
-            int desiredEdge = reversed ? (normalEdge + 2) % 4 : normalEdge;
+            // Keep the dock in the usable tail of the physical cutout edge:
+            // 90° follows the right edge, 270° follows the left edge. The explicit
+            // reverse-layout preference still moves it to the opposite side.
+            int notchEdge = rotation == 1 ? RIGHT : LEFT;
+            int desiredEdge = reversed ? (notchEdge + 2) % 4 : notchEdge;
             oppositeLane = lane.edge != desiredEdge;
         }
         if (oppositeLane && lane != null) {

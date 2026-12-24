@@ -213,6 +213,27 @@ final class AppHubView extends PanelSurface {
     void prepareEntrance() { sceneKnown = false; if (ValueAnimator.areAnimatorsEnabled()) revealProgress(0); }
     void enter() { removeCallbacks(enter); postOnAnimation(enter); }
     void revealSidebar() { if (!disposed && !closing && !showingTasks()) { dockHost.reveal(); if (expanded) sidebar.reveal(); } }
+    /** Read-only snapshot for field diagnostics; does not alter layout or animation state. */
+    String layoutDiagnostics() {
+        StringBuilder out = new StringBuilder("attached=").append(isAttachedToWindow())
+            .append(", expanded=").append(expanded).append(", closing=").append(closing)
+            .append(", size=").append(getWidth()).append("x").append(getHeight());
+        appendViewGeometry(out, "dockHost", dockHost);
+        appendViewGeometry(out, "appContent", appContent);
+        appendViewGeometry(out, "catalog", catalog);
+        appendViewGeometry(out, "grid", grid);
+        appendViewGeometry(out, "hub-dock", findViewWithTag("hub-dock"));
+        return out.toString();
+    }
+    private static void appendViewGeometry(StringBuilder out, String name, View view) {
+        if (view == null) { out.append("\\n").append(name).append("=null"); return; }
+        out.append("\\n").append(name).append(" bounds=(").append(view.getLeft()).append(",").append(view.getTop())
+            .append(")-(").append(view.getRight()).append(",").append(view.getBottom()).append(")")
+            .append(" measured=").append(view.getMeasuredWidth()).append("x").append(view.getMeasuredHeight())
+            .append(" visibility=").append(view.getVisibility()).append(" shown=").append(view.isShown())
+            .append(" alpha=").append(view.getAlpha()).append(" translation=(")
+            .append(view.getTranslationX()).append(",").append(view.getTranslationY()).append(")");
+    }
     void sceneMotion(float x, float y) {
         if (disposed || showingTasks()) return;
         if (sceneKnown) { float density = getResources().getDisplayMetrics().density; launcherForce.scene((x - sceneX) / density, (y - sceneY) / density); wakeLauncherForce(); }
@@ -241,7 +262,12 @@ final class AppHubView extends PanelSurface {
     void folderForce(AppFolderGrid members) { members.launcherForce(launcherForce, this::wakeLauncherForce); }
     void folderPulse() { launcherForce.impulse(LauncherForce.FOLDER, 0, -160); wakeLauncherForce(); }
     PanelGlassSession launcherGlass() { return cardHosted && getParent() instanceof InterfaceCard card ? card.glass() : null; }
-    private boolean forceHit(View view, MotionEvent event) { return view.getVisibility() == VISIBLE && view.getGlobalVisibleRect(launcherHit) && launcherHit.contains((int) event.getRawX(), (int) event.getRawY()); }
+    private boolean forceHit(View view, MotionEvent event) {
+        if (view == null || view.getVisibility() != VISIBLE || view.getWidth() <= 0 || view.getHeight() <= 0) return false;
+        launcherHit.set(0, 0, view.getWidth(), view.getHeight());
+        offsetDescendantRectToMyCoords(view, launcherHit);
+        return launcherHit.contains((int) event.getX(), (int) event.getY());
+    }
     void followScenePush(float progress, int edge, float extent) {
         removeCallbacks(enter); cancelReveal(); followingDismissal = false;
         cancelContentAnimation(); contentProgress(expanded ? 1 : 0); finishContent();
@@ -370,9 +396,9 @@ final class AppHubView extends PanelSurface {
         if (action == MotionEvent.ACTION_DOWN) {
             drawerSwipeTriggered = false;
             drawerSwipeTracking = !expanded && !showingTasks() && !closing && forceHit(dismissBackdrop, event) && !forceHit(dockHost, event);
-            drawerSwipeDownX = event.getRawX(); drawerSwipeDownY = event.getRawY();
+            drawerSwipeDownX = event.getX(); drawerSwipeDownY = event.getY();
         } else if (drawerSwipeTracking && action == MotionEvent.ACTION_MOVE) {
-            float dx = event.getRawX() - drawerSwipeDownX, dy = event.getRawY() - drawerSwipeDownY;
+            float dx = event.getX() - drawerSwipeDownX, dy = event.getY() - drawerSwipeDownY;
             float slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
             if (AppDrawerSwipe.shouldExpand(dx, dy, slop)) {
                 MotionEvent cancel = MotionEvent.obtain(event); cancel.setAction(MotionEvent.ACTION_CANCEL); super.dispatchTouchEvent(cancel); cancel.recycle();
@@ -734,11 +760,35 @@ final class AppHubView extends PanelSurface {
     void back() { if (dockHeld != null || grid.dragging()) { dockHeld = null; dockMoving = false; grid.cancelInteraction(); } else if (workspaceTools.back()) { } else if (grid.editing()) grid.editing(false); else if (expanded) setExpanded(false); else listener.close(); }
     record WorkspaceState(String query, AppWorkspaceView.State position, String folder) { WorkspaceState(String query, AppWorkspaceView.State position) { this(query, position, null); } }
     WorkspaceState workspaceState() { return new WorkspaceState(search.getText().toString(), grid.state(), workspaceTools.opened()); }
-    void restoreWorkspaceState(WorkspaceState state) { if (state != null) { search.setText(state.query()); grid.restore(state.position()); if (state.folder() != null) post(() -> { if (!disposed && isAttachedToWindow() && expanded) workspaceTools.folder(state.folder()); }); } }
+    void restoreWorkspaceState(WorkspaceState state) { restoreWorkspaceState(state, false); }
+    void restoreWorkspaceState(WorkspaceState state, boolean resetPage) {
+        if (state != null) {
+            search.setText(state.query());
+            if (resetPage) grid.startAtFirstPage(); else grid.restore(state.position());
+            if (state.folder() != null) post(() -> { if (!disposed && isAttachedToWindow() && expanded) workspaceTools.folder(state.folder()); });
+        }
+    }
     void workspacePreferencesChanged() { grid.preferencesChanged(); }
     boolean expanded() { return expanded; }
     private int centeringSpace;
+    private int dockBottomClearance;
+    private int catalogCutoutLeft, catalogCutoutTop, catalogCutoutRight, catalogCutoutBottom;
     void centeringSpace(int pixels) { centeringSpace = Math.max(0, pixels); requestLayout(); }
+    /** Reserve only the bottom band occupied by the shortcut chrome, keeping the compact launcher Dock above it. */
+    void dockBottomClearance(int pixels) {
+        dockBottomClearance = Math.max(0, pixels);
+        if (dockHost != null && dockHost.getLayoutParams() instanceof LayoutParams params) {
+            if (params.bottomMargin != dockBottomClearance) { params.bottomMargin = dockBottomClearance; dockHost.setLayoutParams(params); }
+        }
+    }
+    /** Keep app icons and their hit targets out of every physical cutout edge. */
+    void catalogCutoutInsets(int left, int top, int right, int bottom) {
+        catalogCutoutLeft = Math.max(0, left);
+        catalogCutoutTop = Math.max(0, top);
+        catalogCutoutRight = Math.max(0, right);
+        catalogCutoutBottom = Math.max(0, bottom);
+        requestLayout();
+    }
     void widgetEntry(String operation) {
         if (operation.equals("sort")) showSort();
         else if (operation.equals("search")) { search.requestFocus(); getContext().getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(search, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT); }
@@ -747,10 +797,32 @@ final class AppHubView extends PanelSurface {
         int inset = 0; // The cover-screen app hub uses the full measured card width; no nested frame inset.
         if (getPaddingLeft() != inset || getPaddingTop() != inset || getPaddingRight() != inset || getPaddingBottom() != inset) setPadding(inset, inset, inset, inset);
         if (expanded && taskPage == null && MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) {
+            int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
+            int leftCutout = Math.min(width, catalogCutoutLeft);
+            int rightCutout = Math.min(Math.max(0, width - leftCutout), catalogCutoutRight);
+            int topCutout = Math.min(height, catalogCutoutTop);
+            int bottomCutout = Math.min(Math.max(0, height - topCutout), catalogCutoutBottom);
+            if (catalog.getPaddingLeft() != leftCutout || catalog.getPaddingTop() != topCutout
+                    || catalog.getPaddingRight() != rightCutout || catalog.getPaddingBottom() != bottomCutout) {
+                catalog.setPadding(leftCutout, topCutout, rightCutout, bottomCutout);
+                catalog.setClipToPadding(true);
+                catalog.setClipChildren(true);
+            }
             AppLauncherStyle.HubGeometry geometry = AppLauncherStyle.appDrawerGeometry(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec), getResources().getDisplayMetrics().density, rightRail, centeringSpace);
-            LayoutParams body = (LayoutParams) appContent.getLayoutParams(); body.height = geometry.bodyHeight(); body.weight = 0;
-            body.topMargin = geometry.bodyTop() - inset; body.bottomMargin = Math.max(0, MeasureSpec.getSize(heightSpec) - 2 * inset - geometry.dockHeight() - geometry.bodyHeight() - body.topMargin);
-            LayoutParams workspace = (LayoutParams) grid.getLayoutParams(); workspace.height = geometry.gridHeight() + geometry.pagerHeight(); workspace.weight = 0;
+            // The expanded drawer owns every pixel from its top safety offset to the
+            // physical bottom. Do not carry the compact Dock's former bottom reserve
+            // into this full-height layout (notably when the notch is at the top).
+            int availableHeight = Math.max(0, height - 2 * inset);
+            int bodyTop = Math.max(0, Math.min(availableHeight, geometry.bodyTop() - inset));
+            LayoutParams body = (LayoutParams) appContent.getLayoutParams();
+            body.height = Math.max(0, availableHeight - bodyTop);
+            body.weight = 0;
+            body.topMargin = bodyTop;
+            body.bottomMargin = 0;
+            // catalog is a vertical LinearLayout: its bottom padding already
+            // reserves the cutout before the weighted grid is measured. Keep the
+            // grid's original height=0 / weight=1 params so that inset is consumed
+            // exactly once and the grid fills the remaining viewport.
         }
         super.onMeasure(widthSpec, heightSpec);
     }

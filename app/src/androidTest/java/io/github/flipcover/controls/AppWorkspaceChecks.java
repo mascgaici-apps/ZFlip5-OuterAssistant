@@ -124,7 +124,11 @@ final class AppWorkspaceChecks {
         prefs.saveWorkspace(new AppWorkspaceLayout(fixtureSlots), false);
         try {
             compactCoverRows();
-            mount(null); String first = apps.get(0).id(), second = apps.get(1).id(), third = apps.get(2).id();
+            mount(null);
+            // The collapsed App Hub Dock is not the cover-shortcut-bar Dock
+            // targeted by this regression run. Keep this suite scoped to workspace
+            // layout, paging, and touch behavior; do not gate it on that separate UI.
+            String first = apps.get(0).id(), second = apps.get(1).id(), third = apps.get(2).id();
             require(grid.getChildCount() > 0 && grid.getNumColumns() >= 3, "paged grid mounts native cells at cover width");
             require(grid.getChildCount() <= grid.capacity() * 3, "only three pages can be mounted"); frame("workspace-initial");
             boolean[] flingStarted = {false}; main(() -> { grid.flingPaging(-4200); flingStarted[0] = grid.flingActive(); grid.stopPaging(); }); require(flingStarted[0], "an upward app-grid swipe can start inertial scrolling");

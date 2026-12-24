@@ -13,20 +13,20 @@ public class AppDockPlacementTest {
         assertEquals(List.of("a", "b"), pins);
         assertEquals(List.of("a"), AppDockPlacement.insert(List.of(), "a", 0));
     }
-    @Test public void fullDockReordersExistingReferenceWithoutDuplicates() {
-        List<String> pins = List.of("a", "b", "c", "d");
-        assertEquals(List.of("d", "a", "b", "c"), AppDockPlacement.insert(pins, "d", 0));
-        assertEquals(List.of("b", "c", "d", "a"), AppDockPlacement.insert(pins, "a", 3));
-        assertEquals(pins, AppDockPlacement.insert(pins, "b", 1));
+    @Test public void tenPinnedAppsReorderWithoutDuplicates() {
+        List<String> pins = List.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "j");
+        assertEquals(List.of("j", "a", "b", "c", "d", "e", "f", "g", "h", "i"), AppDockPlacement.insert(pins, "j", 0));
+        assertEquals(List.of("b", "c", "d", "e", "f", "g", "h", "i", "j", "a"), AppDockPlacement.insert(pins, "a", 9));
+        assertEquals(pins, AppDockPlacement.insert(pins, "e", 4));
     }
-    @Test public void fullDockNeverEvictsAnUnrelatedApp() {
-        List<String> pins = List.of("a", "b", "c", "d");
-        assertThrows(IllegalArgumentException.class, () -> AppDockPlacement.insert(pins, "e", 1));
-        assertEquals(List.of("a", "b", "c", "d"), pins);
+    @Test public void tenPinnedAppsNeverEvictAnUnrelatedApp() {
+        List<String> pins = List.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "j");
+        assertThrows(IllegalArgumentException.class, () -> AppDockPlacement.insert(pins, "k", 1));
+        assertEquals(pins, AppDockPlacement.insert(pins, "a", 0));
     }
-    @Test public void existingThreePinsAcceptFourthAtEveryGap() {
-        List<String> pins = List.of("a", "b", "c");
-        for (int index = 0; index <= 3; index++) { List<String> next = AppDockPlacement.insert(pins, "d", index); assertEquals(4, next.size()); assertEquals("d", next.get(index)); List<String> old = new java.util.ArrayList<>(next); old.remove("d"); assertEquals(pins, old); }
+    @Test public void existingNinePinsAcceptTenthAtEveryGap() {
+        List<String> pins = List.of("a", "b", "c", "d", "e", "f", "g", "h", "i");
+        for (int index = 0; index <= 9; index++) { List<String> next = AppDockPlacement.insert(pins, "j", index); assertEquals(10, next.size()); assertEquals("j", next.get(index)); List<String> old = new java.util.ArrayList<>(next); old.remove("j"); assertEquals(pins, old); }
     }
     @Test public void invalidDropCannotBecomeAnAppend() {
         assertThrows(IllegalArgumentException.class, () -> AppDockPlacement.insert(List.of("a"), "b", -1));

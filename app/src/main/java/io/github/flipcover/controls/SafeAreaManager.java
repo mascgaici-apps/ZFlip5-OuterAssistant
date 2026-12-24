@@ -29,6 +29,16 @@ final class SafeAreaManager {
     static int modePhysicalWidth(Display.Mode mode) { return mode.getPhysicalWidth(); }
     static int modePhysicalHeight(Display.Mode mode) { return mode.getPhysicalHeight(); }
     static DisplayCutout cutout(Display display) { return display.getCutout(); }
+    /** Prefer a Display bound to the selected display context: Android rotates its cutout for that context's local orientation. */
+    static DisplayCutout cutout(Context context, Display display) {
+        if (context != null && display != null) {
+            try {
+                Display local = context.getDisplay();
+                if (local != null && local.getDisplayId() == display.getDisplayId()) return local.getCutout();
+            } catch (RuntimeException ignored) { }
+        }
+        return display == null ? null : display.getCutout();
+    }
     static WindowMetrics maximumWindowMetrics(WindowManager windows) { return windows.getMaximumWindowMetrics(); }
     private static WindowMetrics currentWindowMetrics(Context context) { return context.getSystemService(WindowManager.class).getCurrentWindowMetrics(); }
     /** Actual host coordinates for diagnostics, raw MotionEvent coordinates and View-to-View deltas.
@@ -78,22 +88,67 @@ final class SafeAreaManager {
             dock = DockGeometry.avoidEdge(dock, area.width(), area.height(), Math.max(navigationInset, minimum), gap);
         } else dock = DockGeometry.edgeTouch(dock, area.width(), area.height());
         dock = SafeAreaGeometry.outside(dock, area.contentFrame(), area.width(), area.height(), area.cutouts(), area.density(), allowed);
-        return new Chrome(dock, anchor, Math.max(mandatory.bottom, navigation.bottom), navigationInset, Insets.max(area.effective(), mandatory));
+        return new Chrome(dock, anchor, navigation.bottom, navigationInset, Insets.max(area.effective(), mandatory));
     }
     static String identity(Display display) { Point size = physicalSize(display); return display.getDisplayId() + ":" + display.getName() + ":" + size.x + "x" + size.y; }
-    static Insets automaticInsets(WindowInsets insets, DisplayCutout cutout) {
-        Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.mandatorySystemGestures() | WindowInsets.Type.displayCutout());
-        return Insets.max(safe, cutoutInsets(cutout));
+    /** Cutout rectangles are already expressed in the current display orientation.
+     * Deriving all four edges from them prevents a stale natural-orientation bottom
+     * safe inset from creating a phantom blank strip after a quarter-turn. */
+    static SafeAreaGeometry.Edges cutoutEdges(List<DockGeometry.Box> cutouts, int width, int height) {
+        int left = 0, top = 0, right = 0, bottom = 0;
+        for (DockGeometry.Box rect : cutouts) {
+            boolean atLeft = rect.x() <= 0, atTop = rect.y() <= 0;
+            boolean atRight = rect.right() >= width, atBottom = rect.bottom() >= height;
+            // A corner cutout can touch two adjacent edges. Its long span is not
+            // an inset: reserve only the shallow edge depth (e.g. 369x66 => 66px).
+            boolean touchesHorizontalAndVertical = (atLeft || atRight) && (atTop || atBottom);
+            if (touchesHorizontalAndVertical) {
+                if (rect.width() < rect.height()) {
+                    if (atLeft) left = Math.max(left, rect.right());
+                    else right = Math.max(right, width - rect.x());
+                } else {
+                    if (atTop) top = Math.max(top, rect.bottom());
+                    else bottom = Math.max(bottom, height - rect.y());
+                }
+                continue;
+            }
+            if (atLeft) left = Math.max(left, rect.right());
+            if (atTop) top = Math.max(top, rect.bottom());
+            if (atRight) right = Math.max(right, width - rect.x());
+            if (atBottom) bottom = Math.max(bottom, height - rect.y());
+        }
+        return new SafeAreaGeometry.Edges(left, top, right, bottom);
     }
-    static Insets cutoutInsets(DisplayCutout cutout) { return cutout == null ? Insets.NONE : Insets.of(cutout.getSafeInsetLeft(), cutout.getSafeInsetTop(), cutout.getSafeInsetRight(), cutout.getSafeInsetBottom()); }
+    static Insets cutoutInsets(List<DockGeometry.Box> cutouts, int width, int height) {
+        SafeAreaGeometry.Edges edges = cutoutEdges(cutouts, width, height);
+        return Insets.of(edges.left(), edges.top(), edges.right(), edges.bottom());
+    }
+    static Insets cutoutInsets(DisplayCutout cutout, int width, int height) {
+        if (cutout == null) return Insets.NONE;
+        List<DockGeometry.Box> bounds = new ArrayList<>();
+        for (Rect rect : cutout.getBoundingRects()) bounds.add(new DockGeometry.Box(rect.left, rect.top, rect.width(), rect.height()));
+        return cutoutInsets(bounds, width, height);
+    }
+    static Insets automaticInsets(WindowInsets insets, DisplayCutout cutout, int width, int height) {
+        // Mandatory gesture regions are touch-reservation zones, not visual content insets.
+        // Keeping them out of the page frame prevents Samsung's hidden-nav gesture strip
+        // from becoming a phantom blank band at the bottom of the cover display.
+        Insets safe = insets == null ? Insets.NONE : insets.getInsets(WindowInsets.Type.systemBars());
+        return Insets.max(safe, cutoutInsets(cutout, width, height));
+    }
     static Snapshot resolve(Context context, Prefs prefs, Display display, Point size, Insets automatic, SafeAreaGeometry.Profile preview) {
+        return resolve(context, prefs, display, size, automatic, cutout(context, display), preview);
+    }
+    /** Prefer the selected display's current WindowInsets cutout: Samsung may expose
+     * Display.getCutout() in its natural-orientation coordinates after a 90/270 turn. */
+    static Snapshot resolve(Context context, Prefs prefs, Display display, Point size, Insets automatic, DisplayCutout currentCutout, SafeAreaGeometry.Profile preview) {
         SafeAreaGeometry.Profile profile = preview == null ? prefs.safeArea(display.getRotation()) : preview;
         boolean matches = profile != null && profile.matches(identity(display), size.x, size.y);
         boolean manual = matches && profile.manual();
         Insets effective = automatic;
         if (manual) { SafeAreaGeometry.Edges e = profile.edges().clipped(); effective = Insets.of(e.left(), e.top(), e.right(), e.bottom()); }
         List<DockGeometry.Box> cutouts = new ArrayList<>();
-        if (display.getCutout() != null) for (android.graphics.Rect r : display.getCutout().getBoundingRects()) cutouts.add(new DockGeometry.Box(r.left, r.top, r.width(), r.height()));
+        if (currentCutout != null) for (android.graphics.Rect r : currentCutout.getBoundingRects()) cutouts.add(new DockGeometry.Box(r.left, r.top, r.width(), r.height()));
         return new Snapshot(display.getDisplayId(), identity(display), display.getRotation(), size.x, size.y, context.getResources().getDisplayMetrics().density, manual, profile != null && profile.manual() && !matches, automatic, effective, List.copyOf(cutouts));
     }
     static Layout contents(Context context, Prefs prefs, Snapshot area, DockGeometry.Placement dock, DockGeometry.Placement anchor, int homeInset) {
@@ -113,14 +168,21 @@ final class SafeAreaManager {
         DockGeometry.Box content = physical.intersect(entry.panel()), status = prefs.statusEnabled() ? controlStatus : null;
         if (status != null) { int top = Math.max(content.y(), status.bottom() + Ui.dp(context, 4)); content = new DockGeometry.Box(content.x(), top, content.width(), Math.max(0, content.bottom() - top)); }
         DockGeometry.Placement chrome = new DockGeometry.Placement(dock.visual(), dock.touch(), content, dock.edge(), dock.measured());
-        DockGeometry.Box hub = DockGeometry.hubContent(physical, chrome.panel(), systemSafe), available = hub, tasks = hub;
+        // The expanded app hub is a full-width, bottom-anchored surface. Its top
+        // follows the optional status row; transparent cutout shortcuts do not
+        // reserve any edge of the app hub background.
+        DockGeometry.Box safeHub = DockGeometry.hubContent(physical, chrome.panel(), systemSafe);
+        int appHubTop = prefs.statusEnabled() ? controlStatus.bottom() : 0;
+        DockGeometry.Box hub = new DockGeometry.Box(0, Math.max(0, Math.min(height - 1, appHubTop)), width,
+                Math.max(1, height - Math.max(0, Math.min(height - 1, appHubTop))));
+        DockGeometry.Box available = hub, tasks = safeHub;
         content = content.intersect(systemSafe);
         if (rotation == android.view.Surface.ROTATION_180) {
             entry = DockGeometry.compactTopEntry(entry, density);
             DockGeometry.Box space = physical.intersect(entry.panel()).intersect(systemSafe);
             content = DockGeometry.centerVertically(content, space);
-            available = new DockGeometry.Box(hub.x(), space.y(), hub.width(), Math.max(0, hub.bottom() - space.y()));
-            tasks = DockGeometry.centerVertically(hub, available);
+            DockGeometry.Box taskAvailable = new DockGeometry.Box(safeHub.x(), space.y(), safeHub.width(), Math.max(0, safeHub.bottom() - space.y()));
+            tasks = DockGeometry.centerVertically(safeHub, taskAvailable);
         }
         DockGeometry.Placement result = new DockGeometry.Placement(chrome.visual(), chrome.touch(), content, chrome.edge(), chrome.measured());
         return new Layout(result, entry, area.contentFrame(), status, controlStatus, hub, available, tasks, DockGeometry.widgetContent(physical, entry, status, density).intersect(systemSafe));
@@ -180,7 +242,7 @@ final class SafeAreaManager {
      * without it, use physical cutout plus saved manual bounds, then map into the actual host once. */
     static DockGeometry.Box nativeContent(Context context, Prefs prefs, Display display, Point size, DockGeometry.Box runtime) {
         if (runtime != null) return runtime;
-        Snapshot area = resolve(context, prefs, display, size, cutoutInsets(cutout(display)), null);
+        Snapshot area = resolve(context, prefs, display, size, cutoutInsets(cutout(context, display), size.x, size.y), null);
         return area.contentFrame();
     }
     static WidgetSafeArea.Frame nativeFrame(float width, float height, Point display, float density, DockGeometry.Box safe, DockGeometry.Box host) {
@@ -201,7 +263,7 @@ final class SafeAreaManager {
             && area.identity().equals(identity(selected)) && area.width() == size.x && area.height() == size.y) return area;
         Context source = CoverDisplayContext.forDisplay(application, selected);
         WindowInsets insets = maximumWindowMetrics(source.getSystemService(WindowManager.class)).getWindowInsets();
-        return resolve(source, prefs, selected, size, automaticInsets(insets, cutout(selected)), null);
+        return resolve(source, prefs, selected, size, automaticInsets(insets, cutout(source, selected), size.x, size.y), null);
     }
     private static DockGeometry.Box localContent(Context context, Rect window, WindowInsets insets) {
         Insets fallback = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());

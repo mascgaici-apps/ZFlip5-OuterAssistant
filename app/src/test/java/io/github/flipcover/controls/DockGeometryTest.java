@@ -5,11 +5,17 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class DockGeometryTest {
+    @Test public void launcherDockMovesAboveBottomChromeOnlyAtNaturalPortrait() {
+        assertEquals(104, DockGeometry.launcherDockBottomClearance(2640, 0, DockGeometry.BOTTOM, 2540, 4));
+        for (int rotation : new int[]{1, 2, 3}) assertEquals(0, DockGeometry.launcherDockBottomClearance(2640, rotation, DockGeometry.BOTTOM, 2540, 4));
+        assertEquals(0, DockGeometry.launcherDockBottomClearance(2640, 0, DockGeometry.LEFT, 2540, 4));
+        assertEquals(0, DockGeometry.launcherDockBottomClearance(2640, 0, DockGeometry.RIGHT, 2540, 4));
+    }
     @Test public void disabledUsesNormalPhotoLayoutAndEnabledUsesModifiedPhotoLayout() {
         for (int rotation : new int[]{1, 3}) for (DockGeometry.Box cut : new DockGeometry.Box[]{new DockGeometry.Box(654, 0, 66, 369), new DockGeometry.Box(0, 379, 66, 369)}) {
             for (boolean enabled : new boolean[]{false, true}) {
                 DockGeometry.Placement dock = DockGeometry.resolve(720, 748, List.of(cut), 2.125f, (rotation + 3) % 4, .46f, .088f, true, rotation, enabled);
-                boolean left = (rotation == 1) != enabled;
+                boolean left = (rotation == 3) != enabled;
                 assertEquals(left ? DockGeometry.LEFT : DockGeometry.RIGHT, dock.edge());
                 assertTrue(left ? dock.visual().x() < 360 && dock.visual().y() < 374 : dock.visual().x() > 360 && dock.visual().y() > 374);
                 assertEquals(0, dock.touch().intersect(cut).width() * dock.touch().intersect(cut).height());

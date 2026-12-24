@@ -22,6 +22,58 @@ public class SafeAreaGeometryTest {
             }
         }
     }
+    @Test public void quarterTurnCutoutDoesNotLeavePhantomBottomReserve() {
+        for (int rotation : new int[]{1, 3}) {
+            int width = 720, height = 748;
+            var cutout = rotation == 1
+                ? new DockGeometry.Box(654, 190, 66, 369)
+                : new DockGeometry.Box(0, 190, 66, 369);
+            var insets = SafeAreaManager.cutoutEdges(List.of(cutout), width, height);
+            assertEquals(rotation == 1 ? 0 : 66, insets.left());
+            assertEquals(rotation == 1 ? 66 : 0, insets.right());
+            assertEquals(0, insets.top());
+            assertEquals("a side-mounted notch must never reserve the bottom edge", 0, insets.bottom());
+            var content = new SafeAreaGeometry.Edges(insets.left(), insets.top(), insets.right(), insets.bottom()).frame(width, height);
+            assertEquals("the app hub background must reach the bottom after a 90-degree turn", height, content.bottom());
+        }
+    }
+    @Test public void automaticDockFollowsThePhysicalCutoutEdgeInEveryRotation() {
+        for (int rotation = 0; rotation < 4; rotation++) {
+            int w = rotation % 2 == 0 ? 748 : 720, h = rotation % 2 == 0 ? 720 : 748;
+            DockGeometry.Box cut = switch (rotation) {
+                case 0 -> new DockGeometry.Box(379, 654, 369, 66);
+                case 1 -> new DockGeometry.Box(654, 0, 66, 369);
+                case 2 -> new DockGeometry.Box(0, 0, 369, 66);
+                default -> new DockGeometry.Box(0, 379, 66, 369);
+            };
+            DockGeometry.Placement dock = DockGeometry.edgeTouch(
+                DockGeometry.resolve(w, h, List.of(cut), 2.125f, (rotation + 3) % 4, .46f, .088f, true, rotation, false), w, h);
+            int expected = switch (rotation) {
+                case 0 -> DockGeometry.BOTTOM;
+                case 1 -> DockGeometry.RIGHT;
+                case 2 -> DockGeometry.TOP;
+                default -> DockGeometry.LEFT;
+            };
+            assertEquals("automatic dock follows cutout edge in rotation " + rotation, expected, dock.edge());
+            assertTrue(dock.touch().width() > 0 && dock.touch().height() > 0);
+            assertFalse(SafeAreaGeometry.overlaps(dock.touch(), cut));
+            DockGeometry.Box page = DockGeometry.physicalContent(w, h, List.of(cut));
+            DockGeometry.Placement placed = SafeAreaGeometry.outside(dock, page, w, h, List.of(cut), 2.125f);
+            assertEquals("safe-area fitting must not move the measured dock to another edge in rotation " + rotation, expected, placed.edge());
+            assertEquals(dock.touch(), placed.touch());
+        }
+    }
+    @Test public void staleMaximumWindowOrientationIsRejectedDuringQuarterTurn() {
+        assertFalse(CoverWindowInsets.matchesDisplayOrientation(748, 720, 720, 748));
+        assertFalse(CoverWindowInsets.matchesDisplayOrientation(720, 748, 748, 720));
+        assertTrue(CoverWindowInsets.matchesDisplayOrientation(720, 748, 720, 748));
+        assertTrue(CoverWindowInsets.matchesDisplayOrientation(748, 720, 748, 720));
+        assertTrue("scaled compatibility bounds with matching orientation remain valid",
+            CoverWindowInsets.matchesDisplayOrientation(854, 822, 748, 720));
+        assertTrue("scaled portrait compatibility bounds remain valid",
+            CoverWindowInsets.matchesDisplayOrientation(822, 854, 720, 748));
+        assertFalse(CoverWindowInsets.matchesDisplayOrientation(0, 854, 720, 748));
+    }
     @Test public void reportedLandscapeBottomInsetCannotPushDockIntoContent() {
         for (int rotation : new int[]{1, 3}) {
             var cut = rotation == 1 ? new DockGeometry.Box(654, 0, 66, 369) : new DockGeometry.Box(0, 379, 66, 369);

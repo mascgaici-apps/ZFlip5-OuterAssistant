@@ -177,7 +177,7 @@ final class WindowStabilityChecks {
     private Object geometry(String method) {
         try {
             var target = CoverService.class.getDeclaredMethod(method, android.view.Display.class, Point.class, int.class, Insets.class, Insets.class, Insets.class, Insets.class); target.setAccessible(true);
-            return target.invoke(owner, owner.display, SafeAreaManager.rawDisplaySize(owner.display), owner.display.getRotation(), insets.getInsets(WindowInsets.Type.mandatorySystemGestures()), insets.getInsets(WindowInsets.Type.navigationBars()), insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()), CoverService.contentInsets(insets, owner.display.getCutout()));
+            return target.invoke(owner, owner.display, SafeAreaManager.rawDisplaySize(owner.display), owner.display.getRotation(), insets.getInsets(WindowInsets.Type.mandatorySystemGestures()), insets.getInsets(WindowInsets.Type.navigationBars()), insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()), CoverService.contentInsets(insets, owner.display.getCutout(), SafeAreaManager.rawDisplaySize(owner.display).x, SafeAreaManager.rawDisplaySize(owner.display).y));
         } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
     }
     private void reconcile() { try { var method = CoverService.class.getDeclaredMethod("reconcile", boolean.class); method.setAccessible(true); method.invoke(owner, false); } catch (ReflectiveOperationException error) { throw new AssertionError(error); } }
