@@ -117,6 +117,15 @@ final class RuntimeSafeAreaChecks {
             try {
                 if (task) { var changed = CoverService.class.getDeclaredMethod("taskPageChanged", RecentTasksView.class); changed.setAccessible(true); changed.invoke(owner, hub.taskPage()); }
                 measure(host, w, h);
+                if (!task) {
+                    View catalog = hub.findViewWithTag("hub-catalog");
+                    View grid = (View) field(hub, "grid");
+                    SafeAreaGeometry.Edges cutoutEdges = SafeAreaManager.cutoutEdges(snapshot.cutouts(), w, h);
+                    require(catalog.getPaddingLeft() == cutoutEdges.left() && catalog.getPaddingRight() == cutoutEdges.right(),
+                        "expanded app catalog reserves only the active left/right cutout edge (rotation=" + rotation + ", padding=" + catalog.getPaddingLeft() + "/" + catalog.getPaddingRight() + ", expected=" + cutoutEdges.left() + "/" + cutoutEdges.right() + ")");
+                    require(grid.getLeft() >= cutoutEdges.left() && catalog.getWidth() - grid.getRight() >= cutoutEdges.right(),
+                        "app icon drawing and hit-test view stay outside the cutout/shortcut strip (rotation=" + rotation + ", grid=" + grid.getLeft() + ".." + grid.getRight() + ", catalogWidth=" + catalog.getWidth() + ")");
+                }
                 View content = task ? hub.findViewWithTag("tasks-stage") : hub;
                 Rect bounds = new Rect(); content.getDrawingRect(bounds); card.offsetDescendantRectToMyCoords(content, bounds);
                 DockGeometry.Box measuredContent = new DockGeometry.Box(bounds.left, bounds.top, bounds.width(), bounds.height());
