@@ -25,6 +25,7 @@ final class RecentTasksGlassChecks {
     private Activity activity;
     private FrameLayout root;
     private AppHubView hub;
+    private Prefs prefs;
     private RecentTasksView page;
     private PanelGlassSession session;
     private final List<Bitmap> snapshots = new ArrayList<>();
@@ -41,7 +42,7 @@ final class RecentTasksGlassChecks {
         activity = test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         main(() -> { activity.getWindow().setDecorFitsSystemWindows(false); activity.getWindow().getInsetsController().hide(WindowInsets.Type.systemBars()); }); idle();
         require(rotation < 0 || activity.getDisplay().getRotation() == rotation, "actual display rotation matches requested orientation");
-        Prefs prefs = new Prefs(activity); main(() -> prefs.data.edit().clear().commit());
+        prefs = new Prefs(activity); main(() -> prefs.data.edit().clear().commit());
         List<AppCatalogCache.Entry> apps = CoverApp.catalog(activity).entriesBlocking(); require(apps.size() >= 3, "installed label and icon fixtures");
         List<RecentTasks.Task> tasks = new ArrayList<>();
         for (int i = 0; i < 6; i++) { AppCatalogCache.Entry app = apps.get(i % apps.size()); tasks.add(new RecentTasks.Task(200 + i, 2, 0, app.id().substring(4), app.packageName(), false)); }
