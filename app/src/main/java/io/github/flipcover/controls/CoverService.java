@@ -903,8 +903,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
      * restore its prior visibility as soon as the launcher expands, changes page, rotates, or closes. */
     private void syncCollapsedLauncherDockOcclusion() {
         if (dock == null) return;
-        boolean overlaps = hub != null && safeArea != null && dockPlacement != null
-            && DockGeometry.collapsedLauncherDockOverlapsChrome(safeArea.rotation(), dockPlacement.edge(), hub.expanded(), hub.showingTasks());
+        boolean overlaps = hub != null && safeArea != null && placement != null
+            && DockGeometry.collapsedLauncherDockOverlapsChrome(safeArea.rotation(), placement.edge(), hub.expanded(), hub.showingTasks());
         if (overlaps) {
             if (hubDockVisibilityBeforeOcclusion < 0 && dock.getVisibility() == View.VISIBLE) {
                 hubDockVisibilityBeforeOcclusion = dock.getVisibility();
