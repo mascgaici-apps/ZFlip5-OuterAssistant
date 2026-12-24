@@ -770,7 +770,10 @@ final class AppHubView extends PanelSurface {
             AppLauncherStyle.HubGeometry geometry = AppLauncherStyle.appDrawerGeometry(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec), getResources().getDisplayMetrics().density, rightRail, centeringSpace);
             LayoutParams body = (LayoutParams) appContent.getLayoutParams(); body.height = geometry.bodyHeight(); body.weight = 0;
             body.topMargin = geometry.bodyTop() - inset; body.bottomMargin = Math.max(0, MeasureSpec.getSize(heightSpec) - 2 * inset - geometry.dockHeight() - geometry.bodyHeight() - body.topMargin);
-            LayoutParams workspace = (LayoutParams) grid.getLayoutParams(); workspace.height = geometry.gridHeight() + geometry.pagerHeight(); workspace.weight = 0;
+            LayoutParams workspace = (LayoutParams) grid.getLayoutParams();
+            // The catalog's physical cutout padding reduces its content viewport, but
+            // this fixed-height workspace would otherwise overflow that padded area.
+            workspace.height = Math.max(0, geometry.gridHeight() + geometry.pagerHeight() - topCutout - bottomCutout); workspace.weight = 0;
         }
         super.onMeasure(widthSpec, heightSpec);
     }
