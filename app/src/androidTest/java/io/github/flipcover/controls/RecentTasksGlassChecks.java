@@ -239,7 +239,7 @@ final class RecentTasksGlassChecks {
     private void insetPage() { page.safeArea(new DockGeometry.Box(0, 36, root.getWidth(), Math.max(1, root.getHeight() - 110)), new DockGeometry.Box(0, 0, root.getWidth(), root.getHeight())); }
     private void checkRevealRequests(List<RecentTasks.Task> tasks) {
         int before = requests;
-        main(() -> { root.setVisibility(View.INVISIBLE); deferSnapshots = true; managedEntrance = true; hub.showTasks(true); }); idle();
+        main(() -> { hub.recentResult(tasks, null); root.setVisibility(View.INVISIBLE); deferSnapshots = true; managedEntrance = true; hub.showTasks(true); }); idle();
         require(hub.getTranslationY() >= hub.getHeight(), "prepared task entrance stays below the display until capture completion");
         require(requests == before, "hidden capture preparation does not start snapshot requests");
         long revealed = SystemClock.uptimeMillis();
