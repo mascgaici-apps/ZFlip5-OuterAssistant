@@ -255,6 +255,9 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (key == null || key.equals("enabled") || key.equals("display")) appLaunchGeneration++;
         if (key == null || key.equals("enabled") || key.equals("display")) locationGeneration++;
         if ("system_controls_disabled".equals(key) || "launcher_page".equals(key) || "launcher_page_boot".equals(key)) return;
+        // Wallpaper is owned by AppHubView and is applied when that surface is opened.
+        // Its visual-only preferences must not remount the external windows or retire a live task-glass session.
+        if (key != null && (key.equals("launcher_wallpaper_uri") || key.startsWith("launcher_wallpaper_"))) return;
         if ("status_hidden_apps".equals(key) || "dock_compact_apps".equals(key) || "dock_auto_hide".equals(key) || "dock_expandable".equals(key) || "dock_clock_follows_rules".equals(key) || "avoid_keyboard".equals(key)) { main.post(this::updateApplicationRules); return; }
         if ("enabled".equals(key) || "status_enabled".equals(key) || key == null) main.post(this::updateApplicationRules);
         if ("panel".equals(key) && panel != null && panelPage.equals("controls")) { if (controlEditor == null) { dismissDetails(); populatePanel("controls"); refreshStates(true); } return; }
