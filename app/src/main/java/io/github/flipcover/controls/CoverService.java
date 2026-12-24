@@ -158,6 +158,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private Consumer<Boolean> hubBlurListener;
     private WindowManager hubBlurWindows;
     private String panelPage = "", signature = "", displaySignature = "";
+    private int mountedRotation = -1;
     private boolean hubInsetsDeferred;
     private record BrightnessRequest(Panels target, int displayId, int value, long deadline, long sequence, Runnable finished) { }
     private BrightnessRequest pendingBrightness, activeBrightness;
@@ -631,6 +632,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             if (!force && nextDisplaySignature.equals(displaySignature) && updateWindowInsets(selected, size, rotation, mandatory, navigation, navigationBounds, systemInsets, currentCutout)) {
                 signature = nextSignature; resumeNativeCardUpdates(); return;
             }
+            boolean rotationChanged = mountedRotation >= 0 && mountedRotation != rotation;
             String reopen = homeClosing ? "" : panelPage; boolean reopenHub = !homeClosing && hub != null && !hub.closing() && hub != openingTaskHub, expandedHub = reopenHub && hub.expanded(), reopenTasks = reopenHub && hub.showingTasks();
             android.os.Bundle editorState = !homeClosing && controlEditor != null && display != null && display.getDisplayId() == selected.getDisplayId() ? controlEditor.snapshot() : null;
             RecentTasks.Task selectedTask = reopenHub ? hub.selectedTask() : null;
@@ -661,13 +663,13 @@ public final class CoverService extends AccessibilityService implements DisplayM
             entryGeometryInputs = computedEntryGeometryInputs;
             scheduleEntryGeometryCapture();
             CoverApp.widgets(this).safeArea(selected, size.x, size.y, widgetArea);
-            signature = nextSignature; displaySignature = nextDisplaySignature;
+            signature = nextSignature; displaySignature = nextDisplaySignature; mountedRotation = rotation;
             main.removeCallbacks(retryBadTokenMount); badTokenRetryCount = 0;
             lastMountStage = "挂载完成"; lastMountFailure = "";
             observeForeground(null);
             resumeNativeCardUpdates();
             setStatus("快捷栏运行中 · 屏幕 " + selected.getDisplayId() + (placement.measured() ? " · 按缺口定位" : " · 位置需校准"));
-            if (!reopen.isEmpty()) { showPanel(reopen); if (editorState != null) editControls(editorState); } else if (reopenHub) { showHub(expandedHub, reopenTasks); if (hub != null) { hub.restoreWorkspaceState(workspaceState); if (reopenTasks) { hub.showTasks(true); hub.selectTask(selectedTask); } } }
+            if (!reopen.isEmpty()) { showPanel(reopen); if (editorState != null) editControls(editorState); } else if (reopenHub) { showHub(expandedHub, reopenTasks); if (hub != null) { hub.restoreWorkspaceState(workspaceState, rotationChanged); if (reopenTasks) { hub.showTasks(true); hub.selectTask(selectedTask); } } }
         } catch (RuntimeException e) {
             String stack = android.util.Log.getStackTraceString(e);
             lastMountFailure = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()) + "\n" + stack;
