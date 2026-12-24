@@ -16,7 +16,7 @@ public class AppDockPlacementTest {
     @Test public void tenPinnedAppsReorderWithoutDuplicates() {
         List<String> pins = List.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "j");
         assertEquals(List.of("j", "a", "b", "c", "d", "e", "f", "g", "h", "i"), AppDockPlacement.insert(pins, "j", 0));
-        assertEquals(List.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "j"), AppDockPlacement.insert(pins, "a", 9));
+        assertEquals(List.of("b", "c", "d", "e", "f", "g", "h", "i", "j", "a"), AppDockPlacement.insert(pins, "a", 9));
         assertEquals(pins, AppDockPlacement.insert(pins, "e", 4));
     }
     @Test public void tenPinnedAppsNeverEvictAnUnrelatedApp() {
