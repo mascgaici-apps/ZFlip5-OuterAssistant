@@ -37,11 +37,16 @@ public class SafeAreaGeometryTest {
             assertEquals("the app hub background must reach the bottom after a 90-degree turn", height, content.bottom());
         }
     }
-    @Test public void staleMaximumWindowBoundsAreRejectedDuringQuarterTurn() {
-        assertFalse(CoverWindowInsets.matchesDisplayBounds(748, 720, 720, 748));
-        assertFalse(CoverWindowInsets.matchesDisplayBounds(720, 748, 748, 720));
-        assertTrue(CoverWindowInsets.matchesDisplayBounds(720, 748, 720, 748));
-        assertTrue(CoverWindowInsets.matchesDisplayBounds(748, 720, 748, 720));
+    @Test public void staleMaximumWindowOrientationIsRejectedDuringQuarterTurn() {
+        assertFalse(CoverWindowInsets.matchesDisplayOrientation(748, 720, 720, 748));
+        assertFalse(CoverWindowInsets.matchesDisplayOrientation(720, 748, 748, 720));
+        assertTrue(CoverWindowInsets.matchesDisplayOrientation(720, 748, 720, 748));
+        assertTrue(CoverWindowInsets.matchesDisplayOrientation(748, 720, 748, 720));
+        assertTrue("scaled compatibility bounds with matching orientation remain valid",
+            CoverWindowInsets.matchesDisplayOrientation(854, 822, 748, 720));
+        assertTrue("scaled portrait compatibility bounds remain valid",
+            CoverWindowInsets.matchesDisplayOrientation(822, 854, 720, 748));
+        assertFalse(CoverWindowInsets.matchesDisplayOrientation(0, 854, 720, 748));
     }
     @Test public void reportedLandscapeBottomInsetCannotPushDockIntoContent() {
         for (int rotation : new int[]{1, 3}) {
