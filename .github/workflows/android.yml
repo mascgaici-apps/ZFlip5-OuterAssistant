@@ -18,6 +18,9 @@ concurrency:
 jobs:
   repository:
     name: Repository (${{ matrix.os }})
+    # macOS hosted runners can remain queued and block Android verification on this device-fix branch.
+    # Keep macOS coverage on the other branches; Ubuntu and Windows checks still run here.
+    if: ${{ github.ref != 'refs/heads/fix/rotated-cover-cutout-position' || matrix.os != 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
