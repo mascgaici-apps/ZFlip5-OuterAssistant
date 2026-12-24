@@ -27,6 +27,9 @@ final class CoverWindowInsets {
         }
         return actual != null ? actual : deferred || maximum == null ? this.maximum : maximum;
     }
+    static boolean matchesDisplayBounds(int boundsWidth, int boundsHeight, int displayWidth, int displayHeight) {
+        return boundsWidth == displayWidth && boundsHeight == displayHeight;
+    }
     long sampleRevision() { return deferred ? -1 : revision; }
     boolean deferred() { return deferred; }
     boolean observe(Geometry mounted, Geometry current, int viewDisplayId, float viewDensity, DockGeometry.Box frame, WindowInsets insets, long eventRevision) {
