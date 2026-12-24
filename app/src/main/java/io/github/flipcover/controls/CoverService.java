@@ -1575,6 +1575,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (hubCard != null) {
             taskSurface = page; if (page != null) { hubCard.contentSafeBounds(area); page.safeArea(hubCard.localArea(hubCard.contentArea(area)), hubCard.localFrame()); }
             taskGlass = page == null ? null : hubCard.glass();
+            // The launcher is hosted inside InterfaceCard in the production path. Reuse
+            // that card's glass session for the task page and bind its preview lenses;
+            // otherwise RecentTasksView keeps its default black floor and plain cards.
+            if (page != null) page.glass(taskGlass, false);
             if (page != null && hubCard.ready()) page.previewsVisible();
             return;
         }
