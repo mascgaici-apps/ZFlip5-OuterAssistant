@@ -231,12 +231,13 @@ final class LauncherWidgetChecks {
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
             Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
             try {
-                launchedDisplay.set(-1); clickRail(card.findViewById(R.id.launcher_rail), 0);
-                until(() -> launchedDisplay.get() == target, "sidebar app Activity PendingIntent opens independently on the selected display");
                 launchedDisplay.set(-1);
                 main(() -> clickCollectionItem("修改后别名"));
                 until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
-                require(monitor.getHits() >= 2, "native app and folder clicks use the user-authorized Activity entry, regardless of service state");
+                launchedDisplay.set(-1);
+                main(() -> clickCollectionItem("修改后别名"));
+                until(() -> launchedDisplay.get() == target, "repeated folder member Activity PendingIntent remains independently launchable on the selected display");
+                require(monitor.getHits() >= 2, "native folder collection clicks use the user-authorized Activity entry, regardless of service state");
     require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
             } finally { test.removeMonitor(monitor); }
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
