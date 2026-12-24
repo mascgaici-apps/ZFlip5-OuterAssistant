@@ -396,9 +396,9 @@ final class AppHubView extends PanelSurface {
         if (action == MotionEvent.ACTION_DOWN) {
             drawerSwipeTriggered = false;
             drawerSwipeTracking = !expanded && !showingTasks() && !closing && forceHit(dismissBackdrop, event) && !forceHit(dockHost, event);
-            drawerSwipeDownX = event.getRawX(); drawerSwipeDownY = event.getRawY();
+            drawerSwipeDownX = event.getX(); drawerSwipeDownY = event.getY();
         } else if (drawerSwipeTracking && action == MotionEvent.ACTION_MOVE) {
-            float dx = event.getRawX() - drawerSwipeDownX, dy = event.getRawY() - drawerSwipeDownY;
+            float dx = event.getX() - drawerSwipeDownX, dy = event.getY() - drawerSwipeDownY;
             float slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
             if (AppDrawerSwipe.shouldExpand(dx, dy, slop)) {
                 MotionEvent cancel = MotionEvent.obtain(event); cancel.setAction(MotionEvent.ACTION_CANCEL); super.dispatchTouchEvent(cancel); cancel.recycle();
