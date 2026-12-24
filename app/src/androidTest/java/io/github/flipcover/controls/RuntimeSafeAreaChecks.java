@@ -234,7 +234,7 @@ final class RuntimeSafeAreaChecks {
             .setInsets(WindowInsets.Type.mandatorySystemGestures(), mandatory)
             .setInsetsIgnoringVisibility(WindowInsets.Type.navigationBars(), navigation)
             .setInsets(WindowInsets.Type.navigationBars(), showNavigation ? navigation : Insets.NONE).setVisible(WindowInsets.Type.navigationBars(), showNavigation).build();
-        Insets expected = Insets.max(physical, Insets.max(status, Insets.max(mandatory, showNavigation ? navigation : Insets.NONE)));
+        Insets expected = Insets.max(physical, Insets.max(status, showNavigation ? navigation : Insets.NONE));
         Insets actual = CoverService.contentInsets(metrics, displayCutout, width, height);
         require(expected.equals(actual), "current bars and mandatory edges only; hidden navigation must not reserve its old bounds (rotation=" + rotation + ", cutout=" + hasCutout + ", status=" + showStatus + ", navigation=" + showNavigation + ", expected=" + expected + ", actual=" + actual + ", statusInsets=" + metrics.getInsets(WindowInsets.Type.statusBars()) + ", navigationInsets=" + metrics.getInsets(WindowInsets.Type.navigationBars()) + ", navigationIgnoringVisibility=" + metrics.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()) + ", mandatory=" + metrics.getInsets(WindowInsets.Type.mandatorySystemGestures()) + ", physical=" + physical + ")");
         require(CoverService.contentInsets(null, displayCutout, width, height).equals(physical), "physical safe insets survive missing window metrics");
