@@ -29,6 +29,16 @@ final class SafeAreaManager {
     static int modePhysicalWidth(Display.Mode mode) { return mode.getPhysicalWidth(); }
     static int modePhysicalHeight(Display.Mode mode) { return mode.getPhysicalHeight(); }
     static DisplayCutout cutout(Display display) { return display.getCutout(); }
+    /** Prefer a Display bound to the selected display context: Android rotates its cutout for that context's local orientation. */
+    static DisplayCutout cutout(Context context, Display display) {
+        if (context != null && display != null) {
+            try {
+                Display local = context.getDisplay();
+                if (local != null && local.getDisplayId() == display.getDisplayId()) return local.getCutout();
+            } catch (RuntimeException ignored) { }
+        }
+        return display == null ? null : display.getCutout();
+    }
     static WindowMetrics maximumWindowMetrics(WindowManager windows) { return windows.getMaximumWindowMetrics(); }
     private static WindowMetrics currentWindowMetrics(Context context) { return context.getSystemService(WindowManager.class).getCurrentWindowMetrics(); }
     /** Actual host coordinates for diagnostics, raw MotionEvent coordinates and View-to-View deltas.
@@ -232,7 +242,7 @@ final class SafeAreaManager {
      * without it, use physical cutout plus saved manual bounds, then map into the actual host once. */
     static DockGeometry.Box nativeContent(Context context, Prefs prefs, Display display, Point size, DockGeometry.Box runtime) {
         if (runtime != null) return runtime;
-        Snapshot area = resolve(context, prefs, display, size, cutoutInsets(cutout(display), size.x, size.y), null);
+        Snapshot area = resolve(context, prefs, display, size, cutoutInsets(cutout(context, display), size.x, size.y), null);
         return area.contentFrame();
     }
     static WidgetSafeArea.Frame nativeFrame(float width, float height, Point display, float density, DockGeometry.Box safe, DockGeometry.Box host) {
@@ -253,7 +263,7 @@ final class SafeAreaManager {
             && area.identity().equals(identity(selected)) && area.width() == size.x && area.height() == size.y) return area;
         Context source = CoverDisplayContext.forDisplay(application, selected);
         WindowInsets insets = maximumWindowMetrics(source.getSystemService(WindowManager.class)).getWindowInsets();
-        return resolve(source, prefs, selected, size, automaticInsets(insets, cutout(selected), size.x, size.y), null);
+        return resolve(source, prefs, selected, size, automaticInsets(insets, cutout(source, selected), size.x, size.y), null);
     }
     private static DockGeometry.Box localContent(Context context, Rect window, WindowInsets insets) {
         Insets fallback = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
