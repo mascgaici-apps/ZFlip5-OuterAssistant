@@ -1711,18 +1711,6 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     private void prepareHubCard(InterfaceCard card, AppHubView content) {
         if (card == null || hub != content) return;
-        // The collapsed launcher is only the compact Dock: its plate is transparent
-        // and it has no task previews. Do not make this entry wait for an optional
-        // screenshot of the display behind it. While that capture is pending,
-        // motionFactor(card) is zero and the entire Dock remains translated offscreen,
-        // leaving only the full-screen touch overlay visible.
-        if (!content.expanded() && !content.showingTasks()) {
-            card.dropGlass("compact-dock-no-capture");
-            startSceneBootstrap(card);
-            content.revealSidebar();
-            if (hubSceneMotion) { setHubSceneProgress(hubSceneProgress); if (hubSceneProgress < 1 && panelAnimation == null) settleHubScene(true); }
-            return;
-        }
         card.prepareGlass(this, display, prefs, () -> hub == content && !content.closing() && hubCard == card && display != null && card.glass() != null && card.glass().matches(display) && glassTargetSelected(card.glass()) && display.getState() == Display.STATE_ON && !getSystemService(KeyguardManager.class).isKeyguardLocked(), () -> {
             if (hub != content || content.closing() || hubCard != card) return;
             startSceneBootstrap(card);
