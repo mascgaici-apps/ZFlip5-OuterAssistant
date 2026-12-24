@@ -222,8 +222,7 @@ final class LauncherWidgetChecks {
             main(() -> {
                 CoverService.instance = null; launchedDisplay.set(-1);
                 String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
-                View tile = described(card.findViewById(R.id.launcher_grid), label);
-                require(tile != null && tile.performClick(), "scrollable card tile remains clickable with AccessibilityService absent");
+                clickCollectionItem(label);
             });
             until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
             require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
