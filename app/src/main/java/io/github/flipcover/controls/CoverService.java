@@ -1273,7 +1273,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     private record PanelInsetsSample(android.view.WindowInsets insets, long revision) { }
     private void observePanelInsets(View host) {
-        CoverWindowInsets.Geometry mounted = windowGeometry(display, SafeAreaManager.rawDisplaySize(display), screenContext.getResources().getDisplayMetrics().density, SafeAreaManager.cutout(display));
+        CoverWindowInsets.Geometry mounted = windowGeometry(display, SafeAreaManager.rawDisplaySize(display), screenContext.getResources().getDisplayMetrics().density, SafeAreaManager.cutout(screenContext, display));
         PanelInsetsSample[] pending = {null};
         host.setOnApplyWindowInsetsListener((view, insets) -> {
             Display selected = prefs == null ? null : Displays.selected(this, prefs);
