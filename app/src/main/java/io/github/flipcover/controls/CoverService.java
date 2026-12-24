@@ -608,7 +608,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             Context context = CoverDisplayContext.forDisplay(this, selected);
             float density = context.getResources().getDisplayMetrics().density;
             WindowManager metrics = windows != null && display != null && display.getDisplayId() == selected.getDisplayId() ? windows : context.getSystemService(WindowManager.class);
-            android.view.WindowInsets displayInsets = readMaximumInsets(metrics);
+            android.view.WindowInsets displayInsets = readMaximumInsets(metrics, size);
             android.view.DisplayCutout maximumCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
             if (maximumCutout == null) maximumCutout = SafeAreaManager.cutout(selected);
             displayInsets = coverWindowInsets.resolve(windowGeometry(selected, size, density, maximumCutout), displayInsets, controlEditor != null || Boolean.TRUE.equals(keyboardVisible));
@@ -1240,11 +1240,18 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private static CoverWindowInsets.Geometry windowGeometry(Display target, Point size, float density, android.view.DisplayCutout currentCutout) {
         return new CoverWindowInsets.Geometry(target.getDisplayId(), SafeAreaManager.rotation(target), size.x, size.y, density, String.valueOf(currentCutout));
     }
-    private android.view.WindowInsets readMaximumInsets(WindowManager metrics) {
+    private android.view.WindowInsets readMaximumInsets(WindowManager metrics, Point expectedSize) {
         long now = android.os.SystemClock.elapsedRealtime();
         try {
-            android.view.WindowMetrics maximum = SafeAreaManager.maximumWindowMetrics(metrics); android.view.WindowInsets insets = maximum.getWindowInsets();
-            entryWindowMetrics = now + "ms（开机后）, bounds=" + maximum.getBounds() + ", navigationVisible=" + insets.isVisible(android.view.WindowInsets.Type.navigationBars())
+            android.view.WindowMetrics maximum = SafeAreaManager.maximumWindowMetrics(metrics);
+            android.graphics.Rect bounds = maximum.getBounds();
+            if (!CoverWindowInsets.matchesDisplayBounds(bounds.width(), bounds.height(), expectedSize.x, expectedSize.y)) {
+                entryWindowMetrics = now + "ms（开机后）, bounds=" + bounds + ", expected=" + expectedSize.x + "×" + expectedSize.y
+                    + "，方向切换期间丢弃旧窗口边衬";
+                return null;
+            }
+            android.view.WindowInsets insets = maximum.getWindowInsets();
+            entryWindowMetrics = now + "ms（开机后）, bounds=" + bounds + ", navigationVisible=" + insets.isVisible(android.view.WindowInsets.Type.navigationBars())
                 + ", cutout=" + insets.getDisplayCutout() + ", 原始边衬=mandatory=" + insets.getInsets(android.view.WindowInsets.Type.mandatorySystemGestures()) + ", navigation=" + insets.getInsets(android.view.WindowInsets.Type.navigationBars());
             return insets;
         } catch (RuntimeException error) { entryWindowMetrics = now + "ms（开机后）, 读取失败：" + error.getClass().getSimpleName(); return null; }
@@ -1259,7 +1266,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 // A fresh dispatch is evidence; getRootWindowInsets() on a layout-only
                 // callback may still be the old value from an invisible host.
                 long before = coverWindowInsets.sampleRevision();
-                coverWindowInsets.resolve(mounted, readMaximumInsets(windows), controlEditor != null || insets.isVisible(android.view.WindowInsets.Type.ime()));
+                coverWindowInsets.resolve(mounted, readMaximumInsets(windows, SafeAreaManager.rawDisplaySize(selected)), controlEditor != null || insets.isVisible(android.view.WindowInsets.Type.ime()));
                 pending[0] = new PanelInsetsSample(new android.view.WindowInsets(insets), coverWindowInsets.sampleRevision());
                 if (acceptPanelInsets(view, mounted, pending[0])) pending[0] = null;
                 if (before != coverWindowInsets.sampleRevision()) scheduleDisplay();
