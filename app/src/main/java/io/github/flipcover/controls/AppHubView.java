@@ -760,7 +760,14 @@ final class AppHubView extends PanelSurface {
     void back() { if (dockHeld != null || grid.dragging()) { dockHeld = null; dockMoving = false; grid.cancelInteraction(); } else if (workspaceTools.back()) { } else if (grid.editing()) grid.editing(false); else if (expanded) setExpanded(false); else listener.close(); }
     record WorkspaceState(String query, AppWorkspaceView.State position, String folder) { WorkspaceState(String query, AppWorkspaceView.State position) { this(query, position, null); } }
     WorkspaceState workspaceState() { return new WorkspaceState(search.getText().toString(), grid.state(), workspaceTools.opened()); }
-    void restoreWorkspaceState(WorkspaceState state) { if (state != null) { search.setText(state.query()); grid.restore(state.position()); if (state.folder() != null) post(() -> { if (!disposed && isAttachedToWindow() && expanded) workspaceTools.folder(state.folder()); }); } }
+    void restoreWorkspaceState(WorkspaceState state) { restoreWorkspaceState(state, false); }
+    void restoreWorkspaceState(WorkspaceState state, boolean resetPage) {
+        if (state != null) {
+            search.setText(state.query());
+            if (resetPage) grid.startAtFirstPage(); else grid.restore(state.position());
+            if (state.folder() != null) post(() -> { if (!disposed && isAttachedToWindow() && expanded) workspaceTools.folder(state.folder()); });
+        }
+    }
     void workspacePreferencesChanged() { grid.preferencesChanged(); }
     boolean expanded() { return expanded; }
     private int centeringSpace;
