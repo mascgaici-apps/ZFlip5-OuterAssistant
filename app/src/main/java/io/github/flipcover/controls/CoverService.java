@@ -1659,7 +1659,12 @@ public final class CoverService extends AccessibilityService implements DisplayM
             hubCard.frameBounds(panelFrame, cardSafeBounds());
             if (!content.showingTasks()) {
                 DockGeometry.Box available = hubAvailableFrame == null ? hubFrame : hubAvailableFrame;
-                content.centeringSpace(hubFrame.y() - available.y()); hubCard.contentBounds(available, panelFrame);
+                content.centeringSpace(hubFrame.y() - available.y());
+                if (safeArea != null) {
+                    SafeAreaGeometry.Edges cutout = SafeAreaManager.cutoutEdges(safeArea.cutouts(), safeArea.width(), safeArea.height());
+                    content.horizontalCutoutInsets(cutout.left(), cutout.right());
+                }
+                hubCard.contentBounds(available, panelFrame);
             }
         }
         hubCard.statusBounds(controlStatusBox);
