@@ -46,6 +46,7 @@ final class RuntimeSafeAreaChecks {
                 }
                 for (int rotation = 0; rotation < 4; rotation++) try { checkManual(context, prefs, rotation); } catch (Exception failure) { throw new AssertionError(failure); }
                 try { checkCurrentCutoutSource(context, prefs, activity.getDisplay()); } catch (Exception failure) { throw new AssertionError(failure); }
+                try { checkStatusDisabledTopCutout(context, prefs); } catch (Exception failure) { throw new AssertionError(failure); }
             });
             return "PASS: runtime-safe-area; " + assertions + " assertions; " + cases + " cases; raw renders in files/runtime-safe-area; no Samsung window-routing proof";
         } finally {
@@ -55,6 +56,35 @@ final class RuntimeSafeAreaChecks {
                 restore.commit(); activity.finish();
             });
         }
+    }
+    private void checkStatusDisabledTopCutout(Context context, Prefs prefs) throws Exception {
+        prefs.data.edit().putBoolean("status_enabled", false).putBoolean("auto_placement", true).commit();
+        int width = 748, height = 720, rotation = android.view.Surface.ROTATION_180;
+        DockGeometry.Box cutout = new DockGeometry.Box(0, 0, 369, 66);
+        Insets safe = Insets.of(0, 66, 0, 0);
+        SafeAreaManager.Snapshot snapshot = new SafeAreaManager.Snapshot(1, "status-disabled-top-cutout", rotation,
+            width, height, context.getResources().getDisplayMetrics().density, false, false, safe, safe, List.of(cutout));
+        SafeAreaManager.Chrome chrome = SafeAreaManager.chrome(context, prefs, snapshot, Insets.NONE, Insets.NONE, Insets.NONE);
+        CoverService owner = new CoverService(); owner.screenContext = context; owner.prefs = prefs; owner.placement = chrome.dock();
+        Field area = CoverService.class.getDeclaredField("safeArea"); area.setAccessible(true); area.set(owner, snapshot);
+        owner.resolveContentGeometry(new Point(width, height), rotation, List.of(cutout), chrome.anchor(), safe, chrome.homeInset());
+        AppHubView.Listener listener = new AppHubView.Listener() {
+            public void action(String id) { } public void editFavorites() { } public void editPinned() { }
+            public void expand(boolean value) { } public void close() { }
+        };
+        AppHubView hub = new AppHubView(context, prefs, listener);
+        FrameLayout host = owner.attachHubContent(hub); InterfaceCard card = (InterfaceCard) host.getChildAt(0);
+        try {
+            measure(host, width, height);
+            View catalog = hub.findViewWithTag("hub-catalog");
+            View grid = (View) field(hub, "grid");
+            require(box(owner, "hubFrame").y() == 0, "with status disabled, App Hub background still starts at the physical top");
+            require(catalog.getPaddingTop() == 66 && grid.getTop() >= 66,
+                "180-degree App Hub icon drawing and hit targets start below the top cutout when status is disabled (padding="
+                    + catalog.getPaddingTop() + ", gridTop=" + grid.getTop() + ")");
+            require(chrome.dock().edge() == DockGeometry.TOP, "180-degree automatic shortcut bar remains at the top cutout edge");
+            cases++;
+        } finally { card.release(); host.removeAllViews(); }
     }
     private void checkCurrentCutoutSource(Context context, Prefs prefs, android.view.Display display) {
         Point size = SafeAreaManager.rawDisplaySize(display);
