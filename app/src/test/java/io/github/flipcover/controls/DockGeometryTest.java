@@ -5,13 +5,11 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class DockGeometryTest {
-    @Test public void collapsedLauncherDockOverlapsChromeOnlyAtNaturalPortraitBottom() {
-        assertTrue(DockGeometry.collapsedLauncherDockOverlapsChrome(0, DockGeometry.BOTTOM, false, false));
-        for (int rotation : new int[]{1, 2, 3}) assertFalse(DockGeometry.collapsedLauncherDockOverlapsChrome(rotation, DockGeometry.BOTTOM, false, false));
-        assertFalse(DockGeometry.collapsedLauncherDockOverlapsChrome(0, DockGeometry.LEFT, false, false));
-        assertFalse(DockGeometry.collapsedLauncherDockOverlapsChrome(0, DockGeometry.RIGHT, false, false));
-        assertFalse(DockGeometry.collapsedLauncherDockOverlapsChrome(0, DockGeometry.BOTTOM, true, false));
-        assertFalse(DockGeometry.collapsedLauncherDockOverlapsChrome(0, DockGeometry.BOTTOM, false, true));
+    @Test public void launcherDockMovesAboveBottomChromeOnlyAtNaturalPortrait() {
+        assertEquals(104, DockGeometry.launcherDockBottomClearance(2640, 0, DockGeometry.BOTTOM, 2540, 4));
+        for (int rotation : new int[]{1, 2, 3}) assertEquals(0, DockGeometry.launcherDockBottomClearance(2640, rotation, DockGeometry.BOTTOM, 2540, 4));
+        assertEquals(0, DockGeometry.launcherDockBottomClearance(2640, 0, DockGeometry.LEFT, 2540, 4));
+        assertEquals(0, DockGeometry.launcherDockBottomClearance(2640, 0, DockGeometry.RIGHT, 2540, 4));
     }
     @Test public void disabledUsesNormalPhotoLayoutAndEnabledUsesModifiedPhotoLayout() {
         for (int rotation : new int[]{1, 3}) for (DockGeometry.Box cut : new DockGeometry.Box[]{new DockGeometry.Box(654, 0, 66, 369), new DockGeometry.Box(0, 379, 66, 369)}) {
