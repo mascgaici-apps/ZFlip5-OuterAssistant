@@ -617,7 +617,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             android.graphics.Insets navigation = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsets(android.view.WindowInsets.Type.navigationBars());
             android.graphics.Insets navigationBounds = displayInsets == null ? android.graphics.Insets.NONE : displayInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars());
             android.view.DisplayCutout currentCutout = displayInsets == null ? null : displayInsets.getDisplayCutout();
-            cutoutSource = currentCutout != null ? "WindowInsets / " + coverWindowInsets.source() : "Display.getCutout() 回退（当前 WindowInsets 缺口为空）";
+            cutoutSource = currentCutout != null ? "WindowInsets / " + coverWindowInsets.source() : "Display-context.getCutout() 回退（当前 WindowInsets 缺口为空）";
             if (currentCutout == null) currentCutout = SafeAreaManager.cutout(context, selected);
             android.graphics.Insets systemInsets = contentInsets(displayInsets, currentCutout, size.x, size.y);
             String nextDisplaySignature = selected.getDisplayId() + ":" + rotation + ":" + size + ":" + density + ":" + currentCutout;
