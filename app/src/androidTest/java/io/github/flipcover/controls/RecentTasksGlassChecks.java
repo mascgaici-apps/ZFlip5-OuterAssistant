@@ -245,9 +245,14 @@ final class RecentTasksGlassChecks {
         long revealed = SystemClock.uptimeMillis();
         test.runOnMainSync(() -> { root.setVisibility(View.VISIBLE); hub.revealTasks(page); require(hub.getTranslationY() >= hub.getHeight(), "task entrance begins fully below the screen instead of at a partial-height offset"); });
         long deadline = revealed + 500;
-        while (requests == before && SystemClock.uptimeMillis() < deadline) { SystemClock.sleep(10); test.waitForIdleSync(); }
+        int[] observedRequests = new int[1];
+        while (SystemClock.uptimeMillis() < deadline) {
+            test.runOnMainSync(() -> observedRequests[0] = requests);
+            if (observedRequests[0] > before) break;
+            SystemClock.sleep(10);
+        }
         revealRequestMillis = SystemClock.uptimeMillis() - revealed;
-        require(requests == before + 1 && revealRequestMillis < 500, "visible page requests immediately without waiting for the 3-second task refresh");
+        require(observedRequests[0] == before + 1 && revealRequestMillis < 500, "visible page requests immediately without waiting for the 3-second task refresh");
         SystemClock.sleep(140);
         float[] entrance = new float[2];
         test.runOnMainSync(() -> { entrance[0] = hub.getTranslationY(); entrance[1] = hub.getAlpha(); });
