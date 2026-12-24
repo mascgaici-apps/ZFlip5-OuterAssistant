@@ -136,7 +136,8 @@ final class RecentTasksView extends LinearLayout implements ComponentCallbacks2 
             session.bind(this, GlassSurface.Role.CLEAR);
             session.bind(clear, GlassSurface.Role.TASK_ACTION);
         }
-        glassReady(session != null ? session.taskOptics() : !backplate && PanelGlassSession.allowed(getContext(), prefs)); if (changed) carousel.bindCards();
+        // Task previews refract their own snapshots; they do not depend on the panel backdrop capture succeeding.
+        glassReady(PanelGlassSession.allowed(getContext(), prefs)); if (changed) carousel.bindCards();
     }
     void glassReady(boolean ready) {
         if (glassReady == ready) return; glassReady = ready;
