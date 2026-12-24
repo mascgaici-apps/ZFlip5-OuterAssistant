@@ -36,6 +36,14 @@ final class LauncherWidgetChecks {
     private void until(BooleanSupplier value, String why) { long deadline = SystemClock.uptimeMillis() + 8000; boolean[] found = {false}; do { main(() -> found[0] = value.getAsBoolean()); if (!found[0]) SystemClock.sleep(80); } while (!found[0] && SystemClock.uptimeMillis() < deadline); require(found[0], why); }
     private TextView text(View view, String value) { if (view instanceof TextView label && value.contentEquals(label.getText())) return label; if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) { TextView found = text(group.getChildAt(i), value); if (found != null) return found; } return null; }
     private View described(View view, String value) { if (view.getContentDescription() != null && view.getContentDescription().toString().startsWith(value)) return view; if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) { View found = described(group.getChildAt(i), value); if (found != null) return found; } return null; }
+    private void clickCollectionItem(String description) {
+        android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+        View item = described(grid, description);
+        require(item != null, "collection item exists before click: " + description);
+        int position = grid.getPositionForView(item);
+        require(position >= 0 && grid.getAdapter() != null, "collection item belongs to the active GridView adapter: " + description);
+        require(grid.performItemClick(item, position, grid.getAdapter().getItemId(position)), "GridView dispatches the collection PendingIntent for " + description);
+    }
     private int describedCount(View view, String value) { int count = view.getContentDescription() != null && view.getContentDescription().toString().startsWith(value) ? 1 : 0; if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) count += describedCount(group.getChildAt(i), value); return count; }
     private boolean transparent(View view) {
         android.graphics.drawable.Drawable drawable = view == null ? null : view.getBackground();
@@ -115,7 +123,7 @@ final class LauncherWidgetChecks {
             }, "folder fixture is present in the vertically scrollable catalog");
             main(() -> ((android.widget.GridView) card.findViewById(R.id.launcher_grid)).smoothScrollToPosition(45));
             until(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹") != null, "vertical scrolling reveals the folder beyond the first five rows");
-            main(() -> described(card.findViewById(R.id.launcher_grid), "同步改名，文件夹").performClick());
+            main(() -> clickCollectionItem("同步改名，文件夹"));
             until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE, "folder opens from a scrolled collection item");
             main(() -> {
                 View back = card.findViewById(R.id.launcher_back), header = card.findViewById(R.id.launcher_header);
@@ -532,8 +540,9 @@ final class LauncherWidgetChecks {
                     "vertical scrolling reveals the shared folder beyond the initial viewport");
             require(((android.widget.GridView) card.findViewById(R.id.launcher_grid)).getFirstVisiblePosition() > 0,
                     "folder navigation uses continuous scroll position rather than a page index");
-            main(() -> described(card, "共享文件夹，文件夹").performClick());
-            until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "folder opens inside the card with shared alias");
+            main(() -> clickCollectionItem("共享文件夹，文件夹"));
+            until(() -> bridge.inputFolder(ids[0]).equals(sharedFolderId), "folder click reaches the native-card bridge (folder=" + bridge.inputFolder(ids[0]) + ")");
+            until(() -> text(card.findViewById(R.id.launcher_grid), "共享别名") != null, "opened folder renders the shared member alias (folder=" + bridge.inputFolder(ids[0]) + ", render=" + bridge.lastRenderFailure() + ")");
             main(() -> { View back = card.findViewById(R.id.launcher_back); require(back.getWidth() == card.findViewById(R.id.launcher_header).getWidth() && back.getHeight() == Ui.dp(activity, AppLauncherStyle.FOLDER_RETURN_HEIGHT), "legacy native folder also has a full-width 44dp return bar"); });
             require(text(second, "共享文件夹") != null && text(second.findViewById(R.id.launcher_grid), "共享别名") == null, "separate card instances keep independent navigation");
             main(() -> prefs.workspaceAlias(all.get(0), "修改后别名"));
