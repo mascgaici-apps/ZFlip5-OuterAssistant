@@ -68,8 +68,12 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     // Samsung may briefly report no widget IDs while rebinding a RemoteViews collection.
     // Preserve per-card navigation state until an empty snapshot survives a grace period.
     private final Runnable emptyCardsCheck = () -> {
-        if (cards().length == 0) { stop(); reset("refresh_cards_still_empty"); }
-        else refresh();
+        if (cards().length == 0) {
+            // A transient empty AppWidgetManager snapshot must not erase folder navigation.
+            // onDeleted() is the authoritative per-widget removal callback; if it has not
+            // arrived, retain the state and stop polling until the provider is updated again.
+            stop();
+        } else refresh();
     };
     private final AppCatalogCache.Listener apps = new AppCatalogCache.Listener() {
         public void catalogChanged() { requestedIcons.clear(); visibleIcons.clear(); schedule(); }
