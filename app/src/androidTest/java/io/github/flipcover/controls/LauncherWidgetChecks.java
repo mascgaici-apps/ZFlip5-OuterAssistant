@@ -921,7 +921,7 @@ final class LauncherWidgetChecks {
                         View panel = card.findViewById(R.id.launcher_panel), dock = card.findViewById(R.id.launcher_pins);
                         WidgetSafeArea.Frame safe = CoverApp.widgets(context).launcherFrame(ids[0]);
                         require(Math.abs(panel.getLeft() - Ui.dp(activity, safe.left())) <= 1 && Math.abs(panel.getTop() - Ui.dp(activity, safe.top())) <= 1 && Math.abs(panel.getHeight() - Ui.dp(activity, safe.height())) <= 1, "landscape content uses the launcher safe frame");
-                        require(dock.getBottom() == panel.getHeight(), "landscape Dock reaches the shared safe bottom");
+                        require(dock.getVisibility() == View.GONE, "app-first catalog keeps the legacy Dock hidden");
                         filledBackground(); fixedGrid(prefs); sharedHubLayout(prefs);
                     });
                     cardFrame("hub-" + (rotation == Surface.ROTATION_90 ? "90" : "270") + "-" + hand);
