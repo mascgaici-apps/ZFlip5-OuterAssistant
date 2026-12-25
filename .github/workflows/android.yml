@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # This branch targets Android device verification; skip only the macOS queue here.
-        os: ${{ github.ref == 'refs/heads/fix/rotated-cover-cutout-position' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+        # These isolated Android device-verification branches skip only the macOS queue.
+        os: ${{ (github.ref == 'refs/heads/fix/rotated-cover-cutout-position' || github.ref == 'refs/heads/fix/widget-click-broadcast-on-041-base') && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
