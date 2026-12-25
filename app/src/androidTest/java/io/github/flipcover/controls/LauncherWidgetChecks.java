@@ -402,22 +402,31 @@ final class LauncherWidgetChecks {
                 android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
                 WidgetSafeArea.Frame normalFrame = widgets.launcherFrame(widget);
                 WidgetSafeArea.Frame availableFrame = widgets.launcherFrame(widget, true);
+                int reclaimed = Math.max(0, Ui.dp(activity, normalFrame.top()) - Ui.dp(activity, availableFrame.top()));
                 centeredGeometry[0] = "before=" + body[0] + ", after=" + moved
                         + ", normalFrame=" + normalFrame + ", availableFrame=" + availableFrame
-                        + ", topSpaceDp=" + (Ui.dp(activity, normalFrame.top()) - Ui.dp(activity, availableFrame.top()));
-                centeredReady[0] = moved.top < body[0].top
+                        + ", reclaimedPx=" + reclaimed;
+                // The RemoteViews catalog root fills the expanded available frame.
+                // Reclaiming the top entry therefore moves its top upward and grows
+                // its height by the same amount while preserving its bottom edge.
+                centeredReady[0] = reclaimed > 0
+                        && Math.abs(moved.top - (body[0].top - reclaimed)) <= 1
                         && moved.width() == body[0].width()
-                        && moved.height() == body[0].height();
+                        && Math.abs(moved.height() - (body[0].height() + reclaimed)) <= 1
+                        && Math.abs(moved.bottom - body[0].bottom) <= 1;
             });
             if (!centeredReady[0]) SystemClock.sleep(80);
         } while (!centeredReady[0] && SystemClock.uptimeMillis() < centeredDeadline);
-        require(centeredReady[0], "native body moves upward after reclaiming the entry tail while preserving its measured size: " + centeredGeometry[0]);
+        require(centeredReady[0], "native body reclaims the entry tail while preserving its bottom edge: " + centeredGeometry[0]);
         main(() -> {
             android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
-            require(moved.width() == body[0].width() && moved.height() == body[0].height(), "native body size stays unchanged after centering");
+            int space = Math.max(0, Ui.dp(activity, widgets.launcherFrame(widget).top()) - Ui.dp(activity, widgets.launcherFrame(widget, true).top()));
+            require(moved.width() == body[0].width()
+                    && Math.abs(moved.height() - (body[0].height() + space)) <= 1
+                    && Math.abs(moved.bottom - body[0].bottom) <= 1,
+                    "native RemoteViews body expands into the reclaimed top space without moving its bottom edge");
             noNativeSidebar();
             require(dock[0].equals(nativeBounds(R.id.launcher_pins)), "native Dock remains exactly fixed in host coordinates");
-            int space = Math.max(0, Ui.dp(activity, widgets.launcherFrame(widget).top()) - Ui.dp(activity, widgets.launcherFrame(widget, true).top()));
             sharedHubLayout(prefs, space); fixedGrid(prefs);
             int top = nativeBounds(R.id.launcher_panel).top + Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
             require(Math.abs((moved.top - top) - (dock[0].top - moved.bottom)) <= 2, "native body shares the reclaimed space above and below");
