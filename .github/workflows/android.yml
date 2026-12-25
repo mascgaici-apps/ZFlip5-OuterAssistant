@@ -2,7 +2,7 @@ name: Project checks, Pages and APK release
 
 on:
   push:
-    branches: [coveros-zflip5]
+    branches: [coveros-zflip5, fix/widget-click-dpi-on-coveros-base]
     tags: ['v*']
   workflow_dispatch:
 
@@ -36,7 +36,7 @@ jobs:
         if: runner.os == 'Linux'
         run: node tools/project/site.mjs assemble Cache/build-output.nosync/project/pages
       - name: Upload checked website
-        if: runner.os == 'Linux' && ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5') || github.ref == 'refs/heads/coveros-zflip5')
+        if: runner.os == 'Linux' && (github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/widget-click-dpi-on-coveros-base')
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: Cache/build-output.nosync/project/pages
