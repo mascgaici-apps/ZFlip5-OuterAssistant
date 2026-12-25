@@ -963,7 +963,6 @@ final class LauncherWidgetChecks {
                 prefs.data.edit().putInt("display", 99999).commit(); bridge.refresh();
             });
             until(() -> text(card, "请先选择目标外屏") != null, "missing external display cannot fall back to primary");
-            main(this::filledBackground);
             main(() -> { prefs.data.edit().putInt("display", target).commit(); bridge.refresh(); });
             until(() -> text(card, "同步改名") != null, "display recovery reads saved shared workspace");
             main(() -> { host.deleteHost(); bridge.refresh(); }); require(bridge.cards().length == 0, "last card deletion removes provider instances");
