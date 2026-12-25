@@ -964,7 +964,31 @@ final class LauncherWidgetChecks {
             });
             until(() -> text(card, "请先选择目标外屏") != null, "missing external display cannot fall back to primary");
             main(() -> { prefs.data.edit().putInt("display", target).commit(); bridge.refresh(); });
-            until(() -> text(card, "同步改名") != null, "display recovery reads saved shared workspace");
+            try {
+                until(() -> text(card, "同步改名") != null, "display recovery reads saved shared workspace");
+            } catch (AssertionError failure) {
+                String[] diagnostics = {""};
+                main(() -> {
+                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                    StringBuilder visible = new StringBuilder();
+                    if (grid != null) for (int i = 0; i < grid.getChildCount(); i++) {
+                        View child = grid.getChildAt(i);
+                        TextView label = child.findViewById(R.id.launcher_label);
+                        if (label != null) visible.append('[').append(grid.getFirstVisiblePosition() + i).append(':').append(label.getText()).append(']');
+                    }
+                    diagnostics[0] = "display=" + bridge.lastResetDiagnostic()
+                            + ", stateMutation=" + bridge.lastStateMutationDiagnostic()
+                            + ", renderFailure=" + bridge.lastRenderFailure()
+                            + ", cards=" + java.util.Arrays.toString(bridge.cards())
+                            + ", selectedDisplay=" + (Displays.selected(context, prefs) == null ? -1 : Displays.selected(context, prefs).getDisplayId())
+                            + ", workspaceFolder=" + prefs.workspace().folder(prefs.workspace().parent(all.get(0)))
+                            + ", folderPosition=" + prefs.workspace().ordered().indexOf(prefs.workspace().parent(all.get(0)))
+                            + ", adapterCount=" + (grid == null || grid.getAdapter() == null ? -1 : grid.getAdapter().getCount())
+                            + ", first=" + (grid == null ? -1 : grid.getFirstVisiblePosition())
+                            + ", visible=" + visible;
+                });
+                throw new AssertionError("display recovery saved-workspace diagnostics: " + diagnostics[0], failure);
+            }
             main(() -> { host.deleteHost(); bridge.refresh(); }); require(bridge.cards().length == 0, "last card deletion removes provider instances");
             return "PASS: " + assertions + " launcher widget checks; Android host verified, Samsung firmware pending";
         } finally {
