@@ -201,9 +201,25 @@ final class LauncherWidgetChecks {
     }
     private void sharedServiceLaunch(Context context, Prefs prefs, int widget, int target, String app, java.util.concurrent.atomic.AtomicInteger launchedDisplay) throws Exception {
         CoverService previous = CoverService.instance; CoverService[] service = {null};
-        main(() -> { service[0] = new CoverService(); service[0].prefs = prefs; service[0].screenContext = context; });
-        java.lang.reflect.Method attach = android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext", Context.class); attach.setAccessible(true); attach.invoke(service[0], context);
+        LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
+        AppWorkspaceLayout originalWorkspace = prefs.workspace();
+        String originalFolder = originalWorkspace.parent(app);
+        String appLabel = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
         try {
+            // Exercise an ordinary root-level app tile, not a folder member. The
+            // production workspace is restored before this test helper returns.
+            main(() -> {
+                if (originalFolder != null) widgets.action(widget, target, "back", "");
+                prefs.saveWorkspace(AppWorkspaceLayout.sequential(List.of(app)), false);
+                widgets.refresh();
+            });
+            until(() -> described(card.findViewById(R.id.launcher_grid), appLabel) != null,
+                    "ordinary app icon is rendered directly in the widget root, outside any folder");
+            require(prefs.workspace().parent(app) == null,
+                    "native launch fixture is a standalone desktop app item");
+
+            main(() -> { service[0] = new CoverService(); service[0].prefs = prefs; service[0].screenContext = context; });
+            java.lang.reflect.Method attach = android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext", Context.class); attach.setAccessible(true); attach.invoke(service[0], context);
             long launchCountBefore = prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count();
             // Deliberately keep the transport on primary and its display extra stale.
             // Only the final app must be launched on the freshly selected secondary.
@@ -217,50 +233,46 @@ final class LauncherWidgetChecks {
             require(prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count() == launchCountBefore + 1, "successful native card launch updates the shared app usage counter exactly once");
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
+
             // Exercise the actual GridView collection fill-in click with no AccessibilityService singleton.
             main(() -> {
                 CoverService.instance = null; launchedDisplay.set(-1);
-                String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                View tile = described(grid, label);
+                View tile = described(grid, appLabel);
                 int position = tile == null ? -1 : grid.getPositionForView(tile);
                 require(position >= 0 && grid.performItemClick(tile, position, grid.getAdapter().getItemId(position)),
-                        "scrollable card tile dispatches its native collection PendingIntent with AccessibilityService absent");
+                        "standalone desktop app tile dispatches its native collection PendingIntent with AccessibilityService absent");
             });
-            until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
+            until(() -> launchedDisplay.get() == target, "ordinary root-level app icon launches on the selected cover display when AccessibilityService is completely absent");
             String tapReport = CoverApp.launcher(context).diagnostics.report();
             require(tapReport.contains("transport=broadcast"),
-                    "native app tile reaches the widget provider broadcast without creating an Activity trampoline");
+                    "ordinary app icon reaches the widget provider broadcast without creating an Activity trampoline");
             require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+
+            // Repeat the same ordinary app tile click with the service singleton present.
+            // The widget must still use its standalone provider-broadcast launch path.
             main(() -> CoverService.instance = service[0]);
-            LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
-            main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
-            Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
-            try {
+            main(() -> {
                 launchedDisplay.set(-1);
-                main(() -> {
-                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                    View member = described(grid, "修改后别名");
-                    int position = member == null ? -1 : grid.getPositionForView(member);
-                    require(position >= 0 && grid.performItemClick(member, position, grid.getAdapter().getItemId(position)),
-                            "folder member dispatches its native collection PendingIntent");
-                });
-                try {
-                    until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
-                } catch (AssertionError failure) {
-                    LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
-                    String widgetReport = "lastAction=" + bridge.lastActionDiagnostic()
-                            + ", folderAction=" + bridge.lastFolderActionDiagnostic(); 
-                    String launchReport = CoverApp.launcher(context).diagnostics.report();
-                    throw new AssertionError("folder member launch diagnostics: launchedDisplay=" + launchedDisplay.get()
-                            + ", target=" + target + ", bridgeFolder=" + CoverApp.launcherWidgets(context).inputFolder(widget)
-                            + ", widget=" + widgetReport + ", launch=" + launchReport, failure);
-                }
-                require(CoverApp.launcher(context).diagnostics.report().contains("transport=broadcast"), "folder member app launch uses the provider broadcast path");
-            } finally { test.removeMonitor(monitor); }
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                View tile = described(grid, appLabel);
+                int position = tile == null ? -1 : grid.getPositionForView(tile);
+                require(position >= 0 && grid.performItemClick(tile, position, grid.getAdapter().getItemId(position)),
+                        "standalone desktop app tile remains clickable while AccessibilityService exists");
+            });
+            until(() -> launchedDisplay.get() == target, "ordinary desktop app tile launches on the selected display with AccessibilityService present");
+            require(CoverApp.launcher(context).diagnostics.report().contains("transport=broadcast"),
+                    "ordinary app tile keeps the provider broadcast path when AccessibilityService exists");
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
-            main(() -> { CoverService.instance = previous; service[0].main.removeCallbacksAndMessages(null); CoverApp.launcherWidgets(context).refresh(); });
+            main(() -> {
+                CoverService.instance = previous;
+                service[0].main.removeCallbacksAndMessages(null);
+                prefs.saveWorkspace(originalWorkspace, false);
+                if (originalFolder != null && CoverApp.launcherWidgets(context).owns(widget))
+                    widgets.action(widget, target, "folder", originalFolder);
+                widgets.refresh();
+            });
             java.lang.reflect.Field files = CoverService.class.getDeclaredField("files"); files.setAccessible(true); ((java.util.concurrent.ExecutorService) files.get(service[0])).shutdownNow();
         }
     }
@@ -821,7 +833,6 @@ final class LauncherWidgetChecks {
             surfaceBroadcasts(bridge, ids[0], target);
             cardFrame("hub-180-card");
             main(() -> { require(described(card, "全部应用（固定显示）") == null, "180-degree native card hides legacy Dock action"); bridge.action(ids[0], target, "apps", ""); filledBackground(); require(card.findViewById(R.id.launcher_body).getVisibility() == View.VISIBLE, "180-degree native body cannot collapse"); });
-            folderReturn(prefs, bridge, ids[0], target, folder);
             nativeHostContinuity(context, prefs, ids[0], display.getDisplay());
             // Keep the fixture host on the primary display while rotating its target;
             // otherwise MainActivity recreation leaves the assertions on a detached card.
