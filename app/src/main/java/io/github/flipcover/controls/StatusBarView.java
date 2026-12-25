@@ -172,7 +172,7 @@ final class StatusBarView extends View {
         if (!prefs.statusItem("notifications")) { invalidate(); return; }
         HashSet<String> packages = new HashSet<>();
         for (android.service.notification.StatusBarNotification item : CoverNotifications.snapshot()) {
-            if (!packages.add(item.getPackageName()) || notificationIcons.size() >= 4) continue;
+            if (!packages.add(item.getPackageName())) continue;
             try {
                 android.graphics.drawable.Icon small = item.getNotification().getSmallIcon();
                 Drawable icon = small == null ? getContext().getPackageManager().getApplicationIcon(item.getPackageName()) : small.loadDrawable(getContext());
@@ -225,7 +225,7 @@ final class StatusBarView extends View {
         float baseline = height / 2f - (paint.ascent() + paint.descent()) / 2, right = width - Ui.dp(getContext(), 6), x = Ui.dp(getContext(), 6);
         int icon = Ui.dp(getContext(), 13), gap = Ui.dp(getContext(), 5), middle = Math.round(height / 2);
         if (panelMode || prefs.statusItem("battery")) { right -= batteryWidth(); drawBattery(canvas, right, baseline, middle, showsPercentage()); right -= gap; }
-        if (wifi && prefs.statusItem("wifi") && right - icon >= x) { right -= icon; drawIcon(canvas, wifiIcon, right, middle, icon); right -= gap; }
+        if (wifi && prefs.statusItem("wifi") && right - icon >= x) { right -= icon; drawIcon(canvas, wifiIcon, right, middle, icon); right -= prefs.statusItem("cellular") && !cells.isEmpty() ? Ui.dp(getContext(), 2) : gap; }
         if (prefs.statusItem("cellular") && Build.VERSION.SDK_INT >= 31) for (Cell cell : cells) {
             if (cell.level < 0 || right - Ui.dp(getContext(), 25) < x) continue;
             right -= Ui.dp(getContext(), 20); float unit = Ui.dp(getContext(), 3);
