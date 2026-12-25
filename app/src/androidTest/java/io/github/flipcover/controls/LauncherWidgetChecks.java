@@ -815,12 +815,21 @@ final class LauncherWidgetChecks {
                 // The settings Activity may have paused the fixture host while the provider
                 // update was queued. Recreate its host view so it binds the provider's latest
                 // persisted RemoteViews instead of retaining an old applied layout.
+                // Settings navigation can leave the prior fixture Activity paused or detached.
+                // Recreate a foreground host on the target display before measuring the rebound card.
+                Activity previousHost = activity;
+                Activity resumedHost = test.startActivitySync(
+                        new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+                        android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
+                activity = resumedHost;
                 AppWidgetHostView refreshed = host.createView(activity, ids[0], manager.getAppWidgetInfo(ids[0]));
                 refreshed.setPadding(0, 0, 0, 0);
                 FrameLayout root = new FrameLayout(activity);
                 root.addView(refreshed, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280), android.view.Gravity.CENTER));
                 activity.setContentView(root);
                 card = refreshed;
+                if (previousHost != activity) previousHost.finish();
+                bridge.refresh();
             });
             long restoredGeometryDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] restoredGeometryReady = {false};
