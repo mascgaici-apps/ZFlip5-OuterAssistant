@@ -40,7 +40,12 @@ public final class LauncherWidgetActivity extends Activity {
         // requiring focus here can leave a valid tap permanently undispatched.
         if (!resumed || requested || isFinishing() || isDestroyed()) return;
         requested = true;
-        main.post(pendingLaunch);
+        // Dispatch while this PendingIntent-launched Activity is still in its
+        // resumed user-interaction window. Posting to the next main-loop turn
+        // allowed Samsung's translucent cover-host trampoline to pause us first;
+        // onPause then cancelled the queued launch and the tap was lost.
+        event("dispatch_immediate_from_resume");
+        launch();
     }
     private boolean ownerReady() {
         return !isFinishing() && !isDestroyed() && CoverApp.launcherWidgets(this).owns(widget);
