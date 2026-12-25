@@ -394,12 +394,24 @@ final class LauncherWidgetChecks {
         main(() -> { body[0] = nativeBounds(R.id.launcher_catalog); dock[0] = nativeBounds(R.id.launcher_pins); noNativeSidebar(); });
         cardFrame("hub-180-center-before");
         main(() -> { try { area.set(owner, centered[0]); } catch (Exception error) { throw new AssertionError(error); } bridge.refresh(); });
-        until(() -> {
-            android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
-            return moved.top < body[0].top
-                    && moved.width() == body[0].width()
-                    && moved.height() == body[0].height();
-        }, "native body moves upward after reclaiming the entry tail while preserving its measured size");
+        String[] centeredGeometry = {"not sampled"};
+        boolean[] centeredReady = {false};
+        long centeredDeadline = SystemClock.uptimeMillis() + 8000;
+        do {
+            main(() -> {
+                android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
+                WidgetSafeArea.Frame normalFrame = widgets.launcherFrame(widget);
+                WidgetSafeArea.Frame availableFrame = widgets.launcherFrame(widget, true);
+                centeredGeometry[0] = "before=" + body[0] + ", after=" + moved
+                        + ", normalFrame=" + normalFrame + ", availableFrame=" + availableFrame
+                        + ", topSpaceDp=" + (Ui.dp(activity, normalFrame.top()) - Ui.dp(activity, availableFrame.top()));
+                centeredReady[0] = moved.top < body[0].top
+                        && moved.width() == body[0].width()
+                        && moved.height() == body[0].height();
+            });
+            if (!centeredReady[0]) SystemClock.sleep(80);
+        } while (!centeredReady[0] && SystemClock.uptimeMillis() < centeredDeadline);
+        require(centeredReady[0], "native body moves upward after reclaiming the entry tail while preserving its measured size: " + centeredGeometry[0]);
         main(() -> {
             android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
             require(moved.width() == body[0].width() && moved.height() == body[0].height(), "native body size stays unchanged after centering");
