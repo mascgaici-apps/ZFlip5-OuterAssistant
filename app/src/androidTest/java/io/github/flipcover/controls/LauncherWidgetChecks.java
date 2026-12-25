@@ -493,6 +493,11 @@ final class LauncherWidgetChecks {
             require(before.equals(prefs.data.getAll()), "native sidebar removal leaves shared settings unchanged");
             frame("apps");
             main(() -> {
+                android.view.Display cardDisplay = activity.getDisplay();
+                int hostDensityDpi = activity.createDisplayContext(cardDisplay).getResources().getDisplayMetrics().densityDpi;
+                int widgetDensityDpi = CoverDisplayContext.forWidgetDisplay(context, cardDisplay).getResources().getDisplayMetrics().densityDpi;
+                require(widgetDensityDpi == hostDensityDpi && widgetDensityDpi > 0,
+                        "native card rendering follows the actual host display DPI instead of a fixed compatibility density");
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
                 require(Math.abs(((TextView) title).getTextSize() - Ui.dp(activity, AppLauncherStyle.HUB_SUMMARY_TEXT)) <= 1, "native title uses the shared fixed summary font size");
