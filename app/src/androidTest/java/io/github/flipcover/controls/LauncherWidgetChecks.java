@@ -160,8 +160,13 @@ final class LauncherWidgetChecks {
         require(grid.getAdapter() != null && grid.getAdapter().getCount() > 30, "native app collection includes entries beyond the five visible rows");
         require(grid.canScrollVertically(1), "native app catalog scrolls vertically beyond its initial five visible rows");
         require(grid.getChildCount() > 0 && grid.getChildCount() <= 48, "GridView only inflates the visible window and a small row buffer");
+        int columnWidth = grid.getColumnWidth();
+        require(columnWidth > 0 && Math.abs(columnWidth * grid.getNumColumns() - grid.getWidth()) <= grid.getNumColumns(),
+                "GridView distributes the measured card width evenly across its six physical-pixel columns");
         for (int index = 0; index < grid.getChildCount(); index++) {
             View cell = grid.getChildAt(index);
+            require(Math.abs(cell.getWidth() - columnWidth) <= 1,
+                    "each inflated collection cell matches the GridView's measured column width");
             View clickTarget = cell.findViewById(R.id.launcher_cell);
             require(clickTarget != null && clickTarget.isClickable(), "every native app or folder collection item exposes its clickable RemoteViews surface");
             View icon = cell.findViewById(R.id.launcher_icon);
