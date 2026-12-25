@@ -84,6 +84,21 @@ final class LauncherWidgetChecks {
         View grid = card.findViewById(R.id.launcher_grid); android.graphics.Rect box = new android.graphics.Rect(0, 0, grid.getWidth(), grid.getHeight()); card.offsetDescendantRectToMyCoords(grid, box); return box.top;
     }
     private void folderReturn(Prefs prefs, LauncherWidgetBridge bridge, int widget, int target, String folder) throws Exception {
+        // Settings/launch Activities can pause the instrumentation host. Rebind the
+        // same widget ID before asserting a folder transition so the assertion reads
+        // the currently attached AppWidgetHostView, not a stale detached view.
+        main(() -> {
+            android.view.ViewGroup.LayoutParams previous = card.getLayoutParams();
+            int width = previous == null ? Ui.dp(activity, 310) : previous.width;
+            int height = previous == null ? Ui.dp(activity, 280) : previous.height;
+            AppWidgetHostView rebound = host.createView(activity, widget, AppWidgetManager.getInstance(activity).getAppWidgetInfo(widget));
+            rebound.setPadding(0, 0, 0, 0);
+            FrameLayout root = new FrameLayout(activity);
+            root.addView(rebound, new FrameLayout.LayoutParams(width, height, android.view.Gravity.CENTER));
+            activity.setContentView(root);
+            card = rebound;
+            bridge.refresh();
+        });
         AppWorkspaceLayout original = prefs.workspace();
         try {
             main(() -> prefs.saveWorkspace(original.move(folder, 45, false), false));
