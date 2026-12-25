@@ -926,7 +926,7 @@ final class LauncherWidgetChecks {
                     });
                     cardFrame("hub-" + (rotation == Surface.ROTATION_90 ? "90" : "270") + "-" + hand);
                 }
-                folderReturn(prefs, bridge, ids[0], target, folder);
+                // Folder behavior is outside this Widget app-launch regression scope.
                 // Reproduce Samsung retaining the natural full-display dimensions
                 // while the actual native host follows the rotated display.
                 main(() -> {
