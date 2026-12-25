@@ -117,6 +117,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private PanelGlassSession taskGlass;
     private RecentTasksView taskSurface;
     private String lastTaskGlassDiagnostics = "多任务玻璃：未打开\n";
+    private String lastTaskSnapshotDiagnostics = "最近任务快照：尚未请求\n";
     private FrameLayout hubHost;
     private final FrameLayout[] hubHosts = new FrameLayout[2];
     private InterfaceCard hubCard;
@@ -1398,7 +1399,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     String blurDiagnostics() {
         String accelerated = panelHost == null || !panelHost.isAttachedToWindow() ? "未挂载" : String.valueOf(panelHost.isHardwareAccelerated());
-        return "外屏面板宿主硬件加速：" + accelerated + "\n详情本地模糊当前启用：" + detailBlurApplied + "\n" + (panelCard != null ? panelCard.glassDiagnostics() : panelGlass == null ? lastGlassDiagnostics + "当前会话已释放 · 纹理 0B\n" : panelGlass.diagnostics()) + "多任务：\n" + (taskGlass == null ? lastTaskGlassDiagnostics + "当前会话已释放 · 纹理 0B\n" : taskGlass.diagnostics());
+        return "外屏面板宿主硬件加速：" + accelerated + "\n详情本地模糊当前启用：" + detailBlurApplied + "\n" + (panelCard != null ? panelCard.glassDiagnostics() : panelGlass == null ? lastGlassDiagnostics + "当前会话已释放 · 纹理 0B\n" : panelGlass.diagnostics()) + "多任务：\n" + (taskGlass == null ? lastTaskGlassDiagnostics + "当前会话已释放 · 纹理 0B\n" : taskGlass.diagnostics()) + lastTaskSnapshotDiagnostics;
     }
     void showDetails(String id, View source) {
         if (panel == null || !(panel.getParent() instanceof FrameLayout host)) return;
@@ -2071,11 +2072,20 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     private void requestTaskSnapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) {
         AppHubView target = hub;
-        if (target == null || !target.showingTasks() || !currentTaskDisplay(task.displayId())) { callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return; }
+        if (target == null || !target.showingTasks() || !currentTaskDisplay(task.displayId())) {
+            lastTaskSnapshotDiagnostics = "最近任务快照：请求前外屏状态已改变\\n";
+            callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return;
+        }
         CoverApp.bridge(this).snapshot(task.displayId(), task, result -> {
             if (hub != target || !target.showingTasks() || !currentTaskDisplay(task.displayId())) {
-                if (result.bitmap() != null) result.bitmap().recycle(); callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return;
+                if (result.bitmap() != null) result.bitmap().recycle();
+                lastTaskSnapshotDiagnostics = "最近任务快照：返回时外屏状态已改变\\n";
+                callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return;
             }
+            android.graphics.Bitmap bitmap = result.bitmap();
+            lastTaskSnapshotDiagnostics = bitmap == null
+                ? "最近任务快照：失败 · " + result.message() + "\\n"
+                : "最近任务快照：成功 · " + bitmap.getWidth() + "×" + bitmap.getHeight() + " · " + result.message() + "\\n";
             callback.accept(result);
         });
     }
