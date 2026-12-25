@@ -947,7 +947,7 @@ final class LauncherWidgetChecks {
                 until(() -> card.findViewById(R.id.launcher_panel).getHeight() == Ui.dp(activity, 280), "resized cards retain their own bounds after full-screen rotation");
             }
             rotateDisplay(target, android.view.Surface.ROTATION_0);
-            until(() -> card.findViewById(R.id.launcher_catalog) == null, "returning to zero degrees restores the existing card presentation");
+            until(() -> card.findViewById(R.id.launcher_catalog) != null, "returning to zero degrees restores the app-first catalog presentation");
             until(() -> widgetCache.pendingIconCount() == 0, "icon queue drains"); int decodes = widgetCache.decodeCount(); SystemClock.sleep(400); require(widgetCache.decodeCount() == decodes, "idle card updates do not restart icon decoding");
             main(() -> { widgetCache.trimMemory(); bridge.refresh(); }); SystemClock.sleep(200);
             require(widgetCache.decodeCount() == decodes, "shared-cache eviction preserves current card bitmaps without decode loops");
