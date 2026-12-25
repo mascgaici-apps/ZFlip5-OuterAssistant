@@ -68,7 +68,16 @@ public final class ShellService extends IShellService.Stub {
     @Override public synchronized android.os.Bundle taskSnapshot(int displayId, String task) {
         checkCaller();
         try { return new SystemRecentTasks(ownerContext, ownerUid).snapshot(displayId, task); }
-        catch (Exception error) { android.os.Bundle result = new android.os.Bundle(); result.putString("message", "预览不可用"); return result; }
+        catch (Exception error) {
+            Throwable cause = error instanceof java.lang.reflect.InvocationTargetException && error.getCause() != null ? error.getCause() : error;
+            String detail = cause.getMessage();
+            if (detail == null || detail.isBlank()) detail = "无详细信息";
+            if (detail.length() > 120) detail = detail.substring(0, 120);
+            android.os.Bundle result = new android.os.Bundle();
+            result.putString("message", "快照失败：" + cause.getClass().getSimpleName() + " · " + detail);
+            result.putBoolean("retryable", false);
+            return result;
+        }
     }
     private String recentTasks(int display, String request, boolean clear, boolean explicit, boolean page) throws Exception {
         JSONObject result = new SystemRecentTasks(ownerContext, ownerUid).execute(display, request, clear, explicit, page);
