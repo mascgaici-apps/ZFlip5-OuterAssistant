@@ -26,7 +26,8 @@ final class CoverDisplayContext {
     static Context forWidgetDisplay(Context base, Display display) {
         return base.createDisplayContext(display);
     }
-\n    static Context forDisplay(Context base, Display display) {
+
+    static Context forDisplay(Context base, Display display) {
         Context displayContext = base.createDisplayContext(display);
         if (base.getSharedPreferences("cover", Context.MODE_PRIVATE).getBoolean("cover_density_system_override_active", false)) return displayContext;
         int densityDpi = displayContext.getResources().getDisplayMetrics().densityDpi;
