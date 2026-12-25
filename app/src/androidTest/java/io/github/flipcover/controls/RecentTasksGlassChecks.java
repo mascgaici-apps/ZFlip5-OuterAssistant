@@ -64,6 +64,14 @@ final class RecentTasksGlassChecks {
                 "synthetic cover display is available for task routing");
         prefs.data.edit().putInt("display", fixtureDisplay.getDisplay().getDisplayId()).commit();
         int fixtureDisplayId = fixtureDisplay.getDisplay().getDisplayId();
+        android.view.Display routedDisplay = activity.getSystemService(DisplayManager.class).getDisplay(fixtureDisplayId);
+        android.view.Display selectedDisplay = Displays.selected(activity, prefs);
+        require(routedDisplay != null && routedDisplay.isValid(),
+                "synthetic cover display is addressable by DisplayManager; id=" + fixtureDisplayId);
+        require(selectedDisplay != null && selectedDisplay.getDisplayId() == fixtureDisplayId,
+                "synthetic cover display is selected for task routing; id=" + fixtureDisplayId
+                        + "; prefs=" + prefs.displayId() + "; selection="
+                        + Displays.selectionDiagnostics(activity, prefs));
         List<AppCatalogCache.Entry> apps = CoverApp.catalog(activity).entriesBlocking(); require(apps.size() >= 3, "installed label and icon fixtures");
         List<RecentTasks.Task> tasks = new ArrayList<>();
         for (int i = 0; i < 6; i++) { AppCatalogCache.Entry app = apps.get(i % apps.size()); tasks.add(new RecentTasks.Task(200 + i, fixtureDisplayId, 0, app.id().substring(4), app.packageName(), false)); }
