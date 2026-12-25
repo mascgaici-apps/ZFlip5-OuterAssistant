@@ -851,7 +851,27 @@ final class LauncherWidgetChecks {
                 throw new AssertionError("restored content geometry matches the current launcher frame before idle-cache check; "
                         + restoredGeometryDiagnostics[0]);
             }
-            until(() -> card.findViewById(R.id.launcher_panel).getHeight() == Ui.dp(activity, 280), "normal orientation restores full content height");
+            long normalHeightDeadline = SystemClock.uptimeMillis() + 8000;
+            boolean[] normalHeightReady = {false};
+            String[] normalHeightDiagnostics = {""};
+            while (SystemClock.uptimeMillis() < normalHeightDeadline) {
+                main(() -> {
+                    View panel = card.findViewById(R.id.launcher_panel);
+                    WidgetSafeArea.Frame frame = CoverApp.widgets(context).launcherFrame(ids[0]);
+                    normalHeightReady[0] = panel != null && panel.getHeight() == Ui.dp(activity, 280);
+                    normalHeightDiagnostics[0] = "panelHeightPx=" + (panel == null ? -1 : panel.getHeight())
+                            + ", expectedHeightPx=" + Ui.dp(activity, 280)
+                            + ", frameHeightDp=" + frame.height()
+                            + ", frameTopDp=" + frame.top()
+                            + ", cardHeightPx=" + (card == null ? -1 : card.getHeight())
+                            + ", rotation=" + SafeAreaManager.rotation(display.getDisplay());
+                });
+                if (normalHeightReady[0]) break;
+                SystemClock.sleep(80);
+            }
+            if (!normalHeightReady[0]) {
+                throw new AssertionError("normal orientation restores full content height; " + normalHeightDiagnostics[0]);
+            }
             rotateDisplay(target, android.view.Surface.ROTATION_180);
             until(() -> card.findViewById(R.id.launcher_catalog) != null, "180-degree native card uses the shared hub regions");
             main(() -> {
