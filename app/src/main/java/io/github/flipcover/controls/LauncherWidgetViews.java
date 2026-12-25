@@ -107,6 +107,10 @@ final class LauncherWidgetViews {
             headerHeight = AppLauncherStyle.FOLDER_RETURN_HEIGHT;
         }
         float gridHeight = height;
+        // GridView collection geometry is expressed in physical pixels. Samsung's
+        // widget host can use a different density from the app's display context;
+        // sending these calculated dimensions as DIP makes the host scale them again.
+        float widthPx = width * density, heightPx = height * density;
         List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
         AppWorkspaceLayout layout;
         if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
@@ -114,7 +118,7 @@ final class LauncherWidgetViews {
         else layout = AppWorkspaceLayout.sorted(selected.stream().map(AppCatalogCache.Entry::id).collect(java.util.stream.Collectors.toList()), saved, columns, rows);
         int capacity = columns * rows; state.pages = 1; state.page = 0;
         RemoteViews view = base(context, hubLayout);
-        geometry(view, R.id.launcher_panel, frame.left(), frame.top(), frame.width(), frame.height());
+        geometryPx(view, R.id.launcher_panel, frame.left() * density, frame.top() * density, frame.width() * density, frame.height() * density);
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
         view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
@@ -126,16 +130,17 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_rail_panel, View.GONE);
         view.setViewVisibility(R.id.launcher_rail_tools, View.GONE);
         view.setViewVisibility(R.id.launcher_back, opened == null ? View.GONE : View.VISIBLE);
-        geometry(view, R.id.launcher_catalog, 0, 0, frame.width(), frame.height());
+        geometryPx(view, R.id.launcher_catalog, 0, 0, frame.width() * density, frame.height() * density);
         // Keep the card's left and right safety margins symmetric. Previously the
         // width reserved two insets but the origin stayed at zero, making the right
         // gutter twice as wide as the left on the cover-screen card.
         float contentLeft = AppLauncherStyle.SURFACE_INSET;
-        geometry(view, R.id.launcher_scroll, contentLeft, 0, width, gridHeight);
-        geometry(view, R.id.launcher_empty, contentLeft, 0, width, height);
+        float contentLeftPx = contentLeft * density, gridHeightPx = gridHeight * density;
+        geometryPx(view, R.id.launcher_scroll, contentLeftPx, 0, widthPx, gridHeightPx);
+        geometryPx(view, R.id.launcher_empty, contentLeftPx, 0, widthPx, heightPx);
         if (hubLayout) {
             android.graphics.Rect search = AppLauncherStyle.searchBounds(hubGeometry.gridWidth(), density);
-            geometry(view, R.id.launcher_search_field, search.left / density, 0, search.width() / density, search.height() / density);
+            geometryPx(view, R.id.launcher_search_field, search.left, 0, search.width(), search.height());
             view.setViewLayoutHeight(R.id.launcher_rail_tools, 0, TypedValue.COMPLEX_UNIT_DIP);
             view.setViewLayoutMargin(R.id.launcher_rail_tools, RemoteViews.MARGIN_TOP, AppLauncherStyle.RAIL_GAP, TypedValue.COMPLEX_UNIT_DIP);
             view.setViewLayoutWidth(R.id.launcher_edit, 0, TypedValue.COMPLEX_UNIT_DIP);
@@ -185,21 +190,22 @@ final class LauncherWidgetViews {
         view.setContentDescription(R.id.launcher_grid, opened == null ? "应用列表，六列，向上或向下滑动查看更多" : "文件夹，六列，向上或向下滑动查看更多");
         view.setOnClickPendingIntent(R.id.launcher_pager, opened == null ? null : action("back", ""));
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
-        float cellHeight = Math.max(44f, gridHeight / 5f);
-        float cellWidth = width / columns;
+        float cellHeightPx = Math.max(44f * density, gridHeightPx / 5f);
+        float cellWidthPx = widthPx / columns;
+        float cellWidth = width / columns, cellHeight = cellHeightPx / density;
         view.setInt(R.id.launcher_grid, "setNumColumns", columns);
         view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
         view.setInt(R.id.launcher_grid, "setVerticalSpacing", 0);
         view.setInt(R.id.launcher_grid, "setHorizontalSpacing", 0);
         view.setViewPadding(R.id.launcher_grid, 0, 0, 0, 0);
-        view.setViewLayoutWidth(R.id.launcher_grid, width, TypedValue.COMPLEX_UNIT_DIP);
-        view.setViewLayoutHeight(R.id.launcher_grid, gridHeight, TypedValue.COMPLEX_UNIT_DIP);
+        view.setViewLayoutWidth(R.id.launcher_grid, widthPx, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutHeight(R.id.launcher_grid, gridHeightPx, TypedValue.COMPLEX_UNIT_PX);
         RemoteViews.RemoteCollectionItems.Builder gridItems = new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2);
         for (String id : layout.ordered()) {
             AppWorkspaceLayout.Folder folder = layout.folder(id);
-            RemoteViews item = cell(id, folder, cellWidth, cellHeight, false, true);
-            item.setViewLayoutWidth(R.id.launcher_cell, cellWidth, TypedValue.COMPLEX_UNIT_DIP);
-            item.setViewLayoutHeight(R.id.launcher_cell, cellHeight, TypedValue.COMPLEX_UNIT_DIP);
+            RemoteViews item = gridCell(id, folder, cellWidthPx, cellHeightPx, density);
+            item.setViewLayoutWidth(R.id.launcher_cell, cellWidthPx, TypedValue.COMPLEX_UNIT_PX);
+            item.setViewLayoutHeight(R.id.launcher_cell, cellHeightPx, TypedValue.COMPLEX_UNIT_PX);
             item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
@@ -323,6 +329,36 @@ final class LauncherWidgetViews {
         }
         if (!collection) view.setOnClickPendingIntent(R.id.launcher_cell, folder == null ? activity("launch", id) : action("folder", id)); return view;
     }
+    /** Builds only the app-grid collection cells in physical pixels. */
+    @androidx.annotation.RequiresApi(31)
+    private RemoteViews gridCell(String id, AppWorkspaceLayout.Folder folder, float widthPx, float heightPx, float density) {
+        float widthDp = widthPx / density, heightDp = heightPx / density;
+        RemoteViews view = cell(id, folder, widthDp, heightDp, false, true);
+        float baselineDensity = CoverDisplayContext.ADAPTED_DENSITY_DPI / 160f;
+        view.setTextViewTextSize(R.id.launcher_label, TypedValue.COMPLEX_UNIT_PX,
+                Math.min(8, AppLauncherStyle.LABEL_SP) * baselineDensity);
+        if (folder == null) {
+            int padding = Math.round(AppLauncherStyle.APP_PADDING * density);
+            int widthLimit = Math.max(1, Math.round(widthPx) - 2 * padding);
+            int heightLimit = Math.max(1, Math.round(heightPx) - Math.round(18f * baselineDensity));
+            int desired = Math.round(AppLauncherStyle.iconSize(prefs.workspaceDensity()) * baselineDensity);
+            int iconSize = Math.max(Math.round(AppLauncherStyle.APP_MIN_ICON * baselineDensity),
+                    Math.min(Math.round(56f * baselineDensity), Math.min(desired, Math.min(widthLimit, heightLimit))));
+            view.setViewLayoutWidth(R.id.launcher_icon, iconSize, TypedValue.COMPLEX_UNIT_PX);
+            view.setViewLayoutHeight(R.id.launcher_icon, iconSize, TypedValue.COMPLEX_UNIT_PX);
+        } else {
+            android.widget.TextView label = Ui.text(context, folder.name(), AppLauncherStyle.LABEL_SP, Ui.TEXT);
+            label.setSingleLine(); label.measure(0, 0);
+            AppLauncherStyle.FolderGeometry layout = AppLauncherStyle.folderGeometry(context,
+                    Math.round(widthPx), Math.round(heightPx), label.getMeasuredHeight());
+            android.graphics.Rect surface = layout.surface(), preview = layout.preview(), text = layout.label();
+            geometryPx(view, R.id.launcher_folder_surface, surface.left, surface.top, surface.width(), surface.height());
+            geometryPx(view, R.id.launcher_icon, preview.left - surface.left, preview.top - surface.top, preview.width(), preview.height());
+            geometryPx(view, R.id.launcher_label, text.left - surface.left, text.top - surface.top, text.width(), text.height());
+        }
+        return view;
+    }
+
     private boolean setPackageIcon(RemoteViews view, String id) {
         android.content.ComponentName component = ActionCatalog.component(id);
         if (component == null) return false;
@@ -391,6 +427,13 @@ final class LauncherWidgetViews {
         // standalone item PendingIntent on the same policy as the former template.
         if (Build.VERSION.SDK_INT >= 34) options.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
         return PendingIntent.getActivity(context, 0, target, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE, options.toBundle());
+    }
+    @androidx.annotation.RequiresApi(31)
+    private static void geometryPx(RemoteViews view, int id, float x, float y, float width, float height) {
+        view.setViewLayoutWidth(id, width, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutHeight(id, height, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(id, RemoteViews.MARGIN_LEFT, x, TypedValue.COMPLEX_UNIT_PX);
+        view.setViewLayoutMargin(id, RemoteViews.MARGIN_TOP, y, TypedValue.COMPLEX_UNIT_PX);
     }
     @androidx.annotation.RequiresApi(31)
     private static void geometry(RemoteViews view, int id, float x, float y, float width, float height) {
