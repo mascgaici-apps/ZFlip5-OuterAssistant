@@ -20,7 +20,13 @@ final class CoverDisplayContext {
         return ADAPTED_DENSITY_DPI;
     }
 
-    /** Native RemoteViews use dp values that the widget host resolves against the target display.\n     * Keep the widget rendering context on that display’s real density; do not apply the\n     * app overlay’s legacy 340-dpi compatibility override to native card geometry. */\n    static Context forWidgetDisplay(Context base, Display display) {\n        return base.createDisplayContext(display);\n    }\n\n    static Context forDisplay(Context base, Display display) {
+    /** Native RemoteViews use dp values that the widget host resolves against the target display.
+     * Keep the widget rendering context on that display’s real density; do not apply the
+     * app overlay’s legacy 340-dpi compatibility override to native card geometry. */
+    static Context forWidgetDisplay(Context base, Display display) {
+        return base.createDisplayContext(display);
+    }
+\n    static Context forDisplay(Context base, Display display) {
         Context displayContext = base.createDisplayContext(display);
         if (base.getSharedPreferences("cover", Context.MODE_PRIVATE).getBoolean("cover_density_system_override_active", false)) return displayContext;
         int densityDpi = displayContext.getResources().getDisplayMetrics().densityDpi;
