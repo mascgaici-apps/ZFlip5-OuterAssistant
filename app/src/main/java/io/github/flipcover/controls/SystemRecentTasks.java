@@ -147,15 +147,26 @@ final class SystemRecentTasks {
         boolean canTake = available("android.permission.READ_FRAME_BUFFER", "takeTaskSnapshot", int.class, boolean.class);
         boolean canGet = available("android.permission.READ_FRAME_BUFFER", "getTaskSnapshot", int.class, boolean.class)
             || available("android.permission.READ_FRAME_BUFFER", "getTaskSnapshot", int.class, boolean.class, boolean.class);
-        if (current.visible() && canTake) snapshot = contract.getMethod("takeTaskSnapshot", int.class, boolean.class).invoke(service, expected.id(), true);
-        if (snapshot == null && canGet) snapshot = cachedSnapshot(expected.id(), true);
-        if (snapshot == null && canGet) snapshot = cachedSnapshot(expected.id(), false);
+        String acquisitionFailure = null;
+        if (current.visible() && canTake) {
+            try { snapshot = contract.getMethod("takeTaskSnapshot", int.class, boolean.class).invoke(service, expected.id(), true); }
+            catch (Exception error) { acquisitionFailure = snapshotError(error); }
+        }
+        if (snapshot == null && canGet) {
+            try { snapshot = cachedSnapshot(expected.id(), true); }
+            catch (Exception error) { if (acquisitionFailure == null) acquisitionFailure = snapshotError(error); }
+        }
+        if (snapshot == null && canGet) {
+            try { snapshot = cachedSnapshot(expected.id(), false); }
+            catch (Exception error) { if (acquisitionFailure == null) acquisitionFailure = snapshotError(error); }
+        }
         Bundle result = new Bundle(); result.putBoolean("retryable", snapshot == null);
         if (snapshot == null) {
             String reason = context.checkPermission("android.permission.READ_FRAME_BUFFER", Process.myPid(), Process.myUid()) != PackageManager.PERMISSION_GRANTED
                 ? "缺少 READ_FRAME_BUFFER 权限"
                 : !current.visible() && !canGet ? "任务不在前台且系统无缓存快照接口"
                 : !canTake && !canGet ? "系统未提供任务快照接口"
+                : acquisitionFailure != null ? "快照接口调用失败：" + acquisitionFailure
                 : "系统未返回任务快照";
             result.putString("message", reason);
             return result;
@@ -185,6 +196,13 @@ final class SystemRecentTasks {
             if (wrapped != null) wrapped.recycle();
             if (buffer != null) buffer.close();
         }
+    }
+    private static String snapshotError(Exception error) {
+        Throwable cause = error instanceof java.lang.reflect.InvocationTargetException && error.getCause() != null ? error.getCause() : error;
+        String detail = cause.getMessage();
+        if (detail == null || detail.isBlank()) detail = "无详细信息";
+        if (detail.length() > 100) detail = detail.substring(0, 100);
+        return cause.getClass().getSimpleName() + " · " + detail;
     }
     private Object cachedSnapshot(int taskId, boolean lowResolution) throws Exception {
         Method method;
