@@ -17,6 +17,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Disposable-emulator UI check; deliberately never operates Shizuku or a real overlay. */
@@ -364,14 +365,15 @@ public final class UiSmokeInstrumentation extends Instrumentation {
         renderPanel("controls", prefs); screenshot("controls-status-fixed");
         StatusBarView panelStatus = activity.findViewById(android.R.id.content).findViewWithTag("panel-status");
         java.lang.reflect.Field iconsField = StatusBarView.class.getDeclaredField("notificationIcons"); iconsField.setAccessible(true);
-        android.service.notification.StatusBarNotification item = sampleNotification(900, "状态栏更新样例", 1000);
+        List<android.service.notification.StatusBarNotification> items = new ArrayList<>();
+        for (int i = 0; i < 6; i++) items.add(sampleNotification(getTargetContext().getPackageName() + ".fixture" + i, 900 + i, "状态栏更新样例 " + i, 1000 + i));
         CoverNotifications listener = new CoverNotifications();
         try {
-            runOnMainSync(() -> { listener.onNotificationPosted(item); previewOwner.notificationsChanged(); }); SystemClock.sleep(300); waitForIdleSync();
-            require(((List<?>) iconsField.get(panelStatus)).size() == 1, "open control panel receives new notification icon");
+            runOnMainSync(() -> { for (android.service.notification.StatusBarNotification item : items) listener.onNotificationPosted(item); previewOwner.notificationsChanged(); }); SystemClock.sleep(300); waitForIdleSync();
+            require(((List<?>) iconsField.get(panelStatus)).size() == 6, "status bar keeps more than four distinct-app notification icons");
             require(activity.findViewById(android.R.id.content).findViewWithTag("panel-status") == panelStatus, "notification update keeps existing panel status view");
-        } finally { runOnMainSync(() -> { listener.onNotificationRemoved(item); previewOwner.notificationsChanged(); }); }
-        SystemClock.sleep(300); waitForIdleSync(); require(((List<?>) iconsField.get(panelStatus)).isEmpty(), "notification removal updates control panel icon in place");
+        } finally { runOnMainSync(() -> { for (android.service.notification.StatusBarNotification item : items) listener.onNotificationRemoved(item); previewOwner.notificationsChanged(); }); }
+        SystemClock.sleep(300); waitForIdleSync(); require(((List<?>) iconsField.get(panelStatus)).isEmpty(), "notification removal updates control panel icons in place");
     }
 
     private void checkMediaCard() throws Exception {
@@ -1008,8 +1010,11 @@ public final class UiSmokeInstrumentation extends Instrumentation {
         prefs.data.edit().remove("display").putBoolean("haptics", true).commit();
     }
     private android.service.notification.StatusBarNotification sampleNotification(int id, String title, long time) {
+        return sampleNotification(getTargetContext().getPackageName(), id, title, time);
+    }
+    private android.service.notification.StatusBarNotification sampleNotification(String packageName, int id, String title, long time) {
         android.app.Notification notification = new android.app.Notification.Builder(getTargetContext(), "ui-fixture").setSmallIcon(R.drawable.ic_ms_notifications).setGroup("fixture-" + id).setContentTitle(title).setContentText("本地检查示例，不会发布到系统").build();
-        return new android.service.notification.StatusBarNotification(getTargetContext().getPackageName(), getTargetContext().getPackageName(), id, "fixture", android.os.Process.myUid(), android.os.Process.myPid(), 0, notification, android.os.Process.myUserHandle(), time);
+        return new android.service.notification.StatusBarNotification(packageName, packageName, id, "fixture", android.os.Process.myUid(), android.os.Process.myPid(), 0, notification, android.os.Process.myUserHandle(), time);
     }
     private void checkPhysicalEdgePull(Prefs prefs) throws Exception {
         for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++) {

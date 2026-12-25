@@ -214,7 +214,15 @@ final class LauncherWidgetViews {
             item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
-        view.setPendingIntentTemplate(R.id.launcher_grid, collectionActivityTemplate());
+        // The collection template carries only card identity. Android fills in
+        // operation/item from each row, and the provider handles the tap without
+        // starting a trampoline Activity (which can lose the original tap context).
+        Intent collection = new Intent().setData(new Uri.Builder().scheme("flipcover").authority("launcher-widget")
+                .appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId()))
+                .appendPath("collection").build())
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+                .putExtra("display", display.getDisplayId());
+        view.setPendingIntentTemplate(R.id.launcher_grid, broadcastTemplate(collection));
         view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
@@ -411,21 +419,11 @@ final class LauncherWidgetViews {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display.getDisplayId()).putExtra("operation", operation);
         if (item != null) intent.putExtra("item", item); return intent;
     }
-    private PendingIntent collectionActivityTemplate() {
-        // Keep only per-card identity in the mutable template. Each collection row
-        // supplies its own operation and item through the fill-in Intent, so a folder
-        // click cannot inherit the desktop app-launch default from the template.
-        Intent target = new Intent(context, LauncherWidgetActivity.class)
-                .setData(new Uri.Builder().scheme("flipcover").authority("launcher-widget")
-                        .appendPath(Integer.toString(widget))
-                        .appendPath(Integer.toString(display.getDisplayId()))
-                        .appendPath("collection").build())
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
-                .putExtra("display", display.getDisplayId())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        ActivityOptions options = ActivityOptions.makeBasic().setLaunchDisplayId(display.getDisplayId());
-        if (Build.VERSION.SDK_INT >= 34) options.setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-        return PendingIntent.getActivity(context, 0, target, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE, options.toBundle());
+    private PendingIntent broadcastTemplate(Intent intent) {
+        intent.setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION);
+        // Each collection row supplies its own operation and item through the fill-in Intent.
+        return PendingIntent.getBroadcast(context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
     }
     private PendingIntent activityTemplate(Intent intent) {
         intent.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
