@@ -317,13 +317,14 @@ final class RecentTasksGlassChecks {
         android.view.MotionEvent event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0); page.dispatchTouchEvent(event); event.recycle();
     }
     private void insetPage() { page.safeArea(new DockGeometry.Box(0, 36, root.getWidth(), Math.max(1, root.getHeight() - 110)), new DockGeometry.Box(0, 0, root.getWidth(), root.getHeight())); }
+    private float entranceTranslationY() { return hub.getTranslationY() + (hub.getParent() instanceof InterfaceCard card ? card.getTranslationY() : 0); }
     private void checkRevealRequests(List<RecentTasks.Task> tasks) {
         int before = requests;
         main(() -> { hub.recentResult(tasks, null); root.setVisibility(View.INVISIBLE); deferSnapshots = true; managedEntrance = true; hub.showTasks(true); }); idle();
-        if (android.animation.ValueAnimator.areAnimatorsEnabled()) require(hub.getTranslationY() >= hub.getHeight(), "prepared task entrance stays below the display until capture completion");
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) require(entranceTranslationY() >= hub.getHeight(), "prepared task entrance stays below the display until capture completion");
         require(requests == before, "hidden capture preparation does not start snapshot requests");
         long revealed = SystemClock.uptimeMillis();
-        test.runOnMainSync(() -> { root.setVisibility(View.VISIBLE); hub.revealTasks(page); if (android.animation.ValueAnimator.areAnimatorsEnabled()) require(hub.getTranslationY() >= hub.getHeight(), "task entrance begins fully below the screen instead of at a partial-height offset"); });
+        test.runOnMainSync(() -> { root.setVisibility(View.VISIBLE); hub.revealTasks(page); if (android.animation.ValueAnimator.areAnimatorsEnabled()) require(entranceTranslationY() >= hub.getHeight(), "task entrance begins fully below the screen instead of at a partial-height offset"); });
         long deadline = revealed + 500;
         int[] observedRequests = new int[1];
         while (SystemClock.uptimeMillis() < deadline) {
@@ -335,7 +336,7 @@ final class RecentTasksGlassChecks {
         require(observedRequests[0] == before + 1 && revealRequestMillis < 500, "visible page requests immediately without waiting for the 3-second task refresh");
         SystemClock.sleep(140);
         float[] entrance = new float[2];
-        test.runOnMainSync(() -> { entrance[0] = hub.getTranslationY(); entrance[1] = hub.getAlpha(); });
+        test.runOnMainSync(() -> { entrance[0] = entranceTranslationY(); entrance[1] = hub.getAlpha(); });
         require(entrance[0] > 0 && entrance[1] == 1, "thumbnail loading begins while the 500ms task entrance is still sliding upward");
         Bitmap early = screen(0); snapshots.add(early);
         main(() -> { root.setVisibility(View.INVISIBLE); waiting.remove(0).accept(new ShizukuBridge.Snapshot(early, "arrived while preparing")); }); idle();
@@ -343,7 +344,7 @@ final class RecentTasksGlassChecks {
         main(() -> { deferSnapshots = false; root.setVisibility(View.VISIBLE); page.previewsVisible(); }); idle();
         require(requests == before + 3, "hidden callback clears pending state and remaining two previews start on reveal");
         SystemClock.sleep(300); test.waitForIdleSync();
-        require(hub.getTranslationY() == 0 && hub.getAlpha() == 1, "task entrance settles at its original geometry");
+        require(entranceTranslationY() == 0 && hub.getAlpha() == 1, "task entrance settles at its original geometry");
         main(() -> { deferSnapshots = true; page.select(tasks.get(5)); }); idle();
         require(requests == before + 4 && waiting.size() == 1, "new uncached tasks still read snapshots serially");
         Bitmap offscreen = screen(3); snapshots.add(offscreen);
