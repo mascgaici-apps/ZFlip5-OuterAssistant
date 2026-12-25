@@ -42,6 +42,8 @@ final class StatusBarView extends View {
     static final float CLOCK_SIZE_DP = BuildConfig.APPEARANCE_STATUS_CLOCK_DP;
     private static final int BATTERY_TRACK = 0xFFC3C3C7;
     private static final int BATTERY_CHARGE = 0xFFFFFFFF;
+    // One shared spacing rule for peer status icons on both sides of the clock.
+    private static final float STATUS_ICON_GAP_DP = 5f;
     private final Prefs prefs;
     private final boolean panelMode;
     private int previewScale;
@@ -223,28 +225,28 @@ final class StatusBarView extends View {
         paint.setStyle(Paint.Style.FILL); paint.setColor(foreground()); paint.setTextSize(Ui.dp(getContext(), 10));
         ChromeShadowDrawable.applyShadow(paint, !panelMode && prefs.chromeStyle().equals("contrast") ? getResources().getDisplayMetrics().density : 0);
         float baseline = height / 2f - (paint.ascent() + paint.descent()) / 2, right = width - Ui.dp(getContext(), 6), x = Ui.dp(getContext(), 6);
-        int icon = Ui.dp(getContext(), 13), gap = Ui.dp(getContext(), 5), middle = Math.round(height / 2);
-        if (panelMode || prefs.statusItem("battery")) { right -= batteryWidth(); drawBattery(canvas, right, baseline, middle, showsPercentage()); right -= gap; }
-        if (wifi && prefs.statusItem("wifi") && right - icon >= x) { right -= icon; drawIcon(canvas, wifiIcon, right, middle, icon); right -= gap; }
+        int icon = Ui.dp(getContext(), 13), itemGap = Ui.dp(getContext(), STATUS_ICON_GAP_DP), middle = Math.round(height / 2);
+        if (panelMode || prefs.statusItem("battery")) { right -= batteryWidth(); drawBattery(canvas, right, baseline, middle, showsPercentage()); right -= itemGap; }
+        if (wifi && prefs.statusItem("wifi") && right - icon >= x) { right -= icon; drawIcon(canvas, wifiIcon, right, middle, icon); right -= itemGap; }
         if (prefs.statusItem("cellular") && Build.VERSION.SDK_INT >= 31) for (Cell cell : cells) {
             if (cell.level < 0 || right - Ui.dp(getContext(), 25) < x) continue;
             right -= Ui.dp(getContext(), 20); float unit = Ui.dp(getContext(), 3);
             for (int i = 0; i < 4; i++) { paint.setColor(i < cell.level ? foreground() : Ui.MUTED); canvas.drawRect(right + i * unit, middle + Ui.dp(getContext(), 6) - (i + 1) * unit, right + i * unit + unit * .65f, middle + Ui.dp(getContext(), 6), paint); }
-            paint.setColor(foreground()); paint.setTextSize(Ui.dp(getContext(), 6)); text(canvas, cell.type, right, middle - Ui.dp(getContext(), 6)); paint.setTextSize(Ui.dp(getContext(), 10)); right -= gap;
+            paint.setColor(foreground()); paint.setTextSize(Ui.dp(getContext(), 6)); text(canvas, cell.type, right, middle - Ui.dp(getContext(), 6)); paint.setTextSize(Ui.dp(getContext(), 10)); right -= itemGap;
         }
-        if (alarm && prefs.statusItem("alarm") && right - icon > x) { right -= icon; drawIcon(canvas, alarmIcon, right, middle, icon); right -= gap; }
+        if (alarm && prefs.statusItem("alarm") && right - icon > x) { right -= icon; drawIcon(canvas, alarmIcon, right, middle, icon); right -= itemGap; }
         int vpnSize = Ui.dp(getContext(), 16);
-        if (vpn && right - vpnSize >= x) { right -= vpnSize; drawIcon(canvas, vpnIcon, right, middle, vpnSize); right -= gap; }
-        if (prefs.statusItem("speed") && !speed.isEmpty()) { paint.setTextSize(Ui.dp(getContext(), 8)); float length = paint.measureText(speed); if (right - length > x) { right -= length; text(canvas, speed, right, baseline); right -= gap; } paint.setTextSize(Ui.dp(getContext(), 10)); }
+        if (vpn && right - vpnSize >= x) { right -= vpnSize; drawIcon(canvas, vpnIcon, right, middle, vpnSize); right -= itemGap; }
+        if (prefs.statusItem("speed") && !speed.isEmpty()) { paint.setTextSize(Ui.dp(getContext(), 8)); float length = paint.measureText(speed); if (right - length > x) { right -= length; text(canvas, speed, right, baseline); right -= itemGap; } paint.setTextSize(Ui.dp(getContext(), 10)); }
         paint.setTypeface(CLOCK_TYPEFACE); paint.setTextSize(getResources().getDisplayMetrics().density * CLOCK_SIZE_DP);
         float clockAdvance = paint.measureText(clock), clockBaseline = height / 2f - (paint.ascent() + paint.descent()) / 2;
         if (prefs.statusItem("time") && x + clockAdvance <= right) {
             if (clockForeground.update(clock, paint.getTextSize(), foreground(), clockBaseline) && clockDrawable instanceof ChromeShadowDrawable shadow) shadow.invalidateShadow();
-            clockDrawable.setBounds(Math.round(x), 0, Math.round(x) + (int) Math.ceil(clockAdvance), (int) Math.ceil(height)); clockDrawable.draw(canvas); x += clockAdvance + gap * 2;
+            clockDrawable.setBounds(Math.round(x), 0, Math.round(x) + (int) Math.ceil(clockAdvance), (int) Math.ceil(height)); clockDrawable.draw(canvas); x += clockAdvance + itemGap * 2;
         }
         paint.setTypeface(Typeface.DEFAULT); paint.setTextSize(Ui.dp(getContext(), 10));
         ChromeShadowDrawable.applyShadow(paint, !panelMode && prefs.chromeStyle().equals("contrast") ? getResources().getDisplayMetrics().density : 0);
-        for (Drawable drawable : notificationIcons) { if (x + icon > right) break; drawIcon(canvas, drawable, x, middle, icon); x += icon + gap; }
+        for (Drawable drawable : notificationIcons) { if (x + icon > right) break; drawIcon(canvas, drawable, x, middle, icon); x += icon + itemGap; }
         canvas.restoreToCount(save);
     }
     private void text(Canvas canvas, String value, float x, float y) {
