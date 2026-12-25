@@ -58,7 +58,8 @@ final class RecentTasksGlassChecks {
         fixtureDisplay = activity.getSystemService(DisplayManager.class).createVirtualDisplay(
                 "CoverOS task-glass fixture", 720, 748, metrics.densityDpi,
                 fixtureSurface.getSurface(), DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
-                        | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION);
+                        | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
+                        | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
         require(fixtureDisplay != null && fixtureDisplay.getDisplay().isValid(),
                 "synthetic cover display is available for task routing");
         prefs.data.edit().putInt("display", fixtureDisplay.getDisplay().getDisplayId()).commit();
