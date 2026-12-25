@@ -1604,7 +1604,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 return;
             }
             taskSurface = page;
-            if (hubFrame != null) {
+            if (area != null) {
                 hubCard.contentSafeBounds(area);
                 page.safeArea(hubCard.localArea(hubCard.contentArea(area)), hubCard.localFrame());
             }
@@ -1653,8 +1653,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
                                 && display.getState() == Display.STATE_ON
                                 && PanelGlassSession.allowedForTasks(screenContext, prefs),
                         () -> {
-                            if (hub == owner && hubHost == host && taskSurface == page) {
-                                host.setVisibility(View.VISIBLE);
+                            if (hub == owner && hubHost == host) host.setVisibility(View.VISIBLE);
+                            if (taskGlass == opening && taskSurface == page && hub == owner && !owner.closing()) {
                                 owner.revealTasks(page);
                                 page.previewsVisible();
                             }
