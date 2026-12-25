@@ -107,10 +107,11 @@ final class LauncherWidgetViews {
             headerHeight = AppLauncherStyle.FOLDER_RETURN_HEIGHT;
         }
         float gridHeight = height;
+        float heightPx = height * density;
         // GridView collection geometry is expressed in physical pixels. Samsung's
         // widget host can use a different density from the app's display context;
         // sending these calculated dimensions as DIP makes the host scale them again.
-        float widthPx = width * density, heightPx = height * density;
+        float widthPx = width * density;
         List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
         AppWorkspaceLayout layout;
         if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
