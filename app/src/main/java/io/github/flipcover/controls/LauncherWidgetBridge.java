@@ -171,7 +171,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     }
     void resize(int id) { cancelToast(); requestedIcons.clear(); schedule(); }
     void remove(int id) { cancelToast(); Set<Integer> before = new HashSet<>(states.keySet()); int[] cardSnapshot = cards(); State removed = states.remove(id); if (removed != null) recordStateMutation("provider_onDeleted remove widget=" + id + ", folder=" + removed.folder + ", cards=" + ids(cardSnapshot) + ", before=" + ids(before) + ", after=" + ids(states.keySet())); if (visibleCards.remove(id)) notifyVisibility(); if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; } schedule(); }
-    boolean inputBack(int id, int target) { State current = states.get(id); if (current == null || current.folder == null) return false; action(id, target, "back", null); return true; }
+    boolean inputBack(int id, int target) { State current = states.get(id); if (current == null || current.folder == null) return false; recordStateMutation("native_input_back widget=" + id + ", target=" + target + ", folder=" + current.folder + ", display=" + displayId); action(id, target, "back", null); return true; }
     void action(int id, int target, String operation, String item) {
         boolean ownedAtEntry = owns(id);
         if (!ownedAtEntry || operation == null) {
