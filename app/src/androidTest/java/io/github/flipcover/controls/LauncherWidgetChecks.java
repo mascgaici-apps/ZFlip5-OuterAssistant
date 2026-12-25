@@ -476,6 +476,10 @@ final class LauncherWidgetChecks {
                 require(settings.getDisplay() != null && settings.getDisplay().getDisplayId() == target, "native card settings open on the selected cover display");
                 require("hub".equals(settings.getIntent().getStringExtra("section")), "native card settings button opens the launcher settings section");
                 main(settings::finish);
+                // The host Activity may have been paused while the settings Activity
+                // occupied the secondary display. Re-enter the documented host listening
+                // lifecycle before checking that its RemoteViews collection is still live.
+                main(() -> { host.startListening(); bridge.refresh(); });
             } finally { test.removeMonitor(settingsMonitor); }
             require(before.equals(prefs.data.getAll()), "opening native card settings does not mutate shared content"); frame("edit-settings");
             frame("apps");
