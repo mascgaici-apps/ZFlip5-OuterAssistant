@@ -35,8 +35,12 @@ public final class LauncherWidgetActivity extends Activity {
         requestLaunch();
     }
     private void requestLaunch() {
-        if (!resumed || !hasWindowFocus() || requested || isFinishing() || isDestroyed()) return;
-        requested = true; main.post(pendingLaunch);
+        // A widget tap is already a user-authorized PendingIntent launch. On Samsung's
+        // cover host the entry Activity can be resumed before it reports window focus;
+        // requiring focus here can leave a valid tap permanently undispatched.
+        if (!resumed || requested || isFinishing() || isDestroyed()) return;
+        requested = true;
+        main.post(pendingLaunch);
     }
     private boolean ownerReady() {
         return !isFinishing() && !isDestroyed() && CoverApp.launcherWidgets(this).owns(widget);
@@ -70,7 +74,10 @@ public final class LauncherWidgetActivity extends Activity {
             // as a missing service for this path.
             diagnostics.event(request, "dispatch via=standalone transport=activity");
             android.view.Display selected = Displays.selected(getApplicationContext(), prefs); target = selected == null ? -1 : selected.getDisplayId();
-            CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> { if (accepted) prefs.recordHubLaunch(item); finish(); });
+            CoverApp.launcher(this).launch(this, prefs, item, target, request, this::ownerReady, this::toast, accepted -> {
+                if (accepted) prefs.recordHubLaunch(item);
+                finish();
+            });
             return;
         }
         AppLauncher.Check check = AppLauncher.check(this, prefs, target);
@@ -98,7 +105,14 @@ public final class LauncherWidgetActivity extends Activity {
                 accepted -> { if (accepted && CoverService.instance != null) CoverService.instance.launcherAccepted(); finish(); });
     }
     @Override public void finish() { main.removeCallbacks(pendingLaunch); super.finish(); }
-    @Override protected void onPause() { resumed = false; event("pause"); if (requested && application) finish(); super.onPause(); }
+    @Override protected void onPause() {
+        resumed = false;
+        event("pause");
+        // Do not cancel a queued user click merely because the cover host briefly
+        // changes focus while presenting the trampoline Activity. The launch callback
+        // owns completion and closes this Activity on either success or failure.
+        super.onPause();
+    }
     @Override protected void onStop() { super.onStop(); event("stop"); if (launching) finish(); }
     @Override protected void onDestroy() { main.removeCallbacks(pendingLaunch); if (observing) unregisterReceiver(screenOff); event("destroy"); super.onDestroy(); }
     private void toast(String text) { if (!isFinishing()) Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
