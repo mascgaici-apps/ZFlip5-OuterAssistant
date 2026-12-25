@@ -49,7 +49,10 @@ final class LauncherWidgetChecks {
     }
     private void filledBackground() {
         View background = card.findViewById(R.id.launcher_background), panel = card.findViewById(R.id.launcher_panel);
-        require(background.getLeft() == 0 && background.getTop() == 0 && background.getWidth() == card.getWidth() && background.getHeight() == card.getHeight(), "transparent root fills the native host independently of content insets");
+        View root = (View) background.getParent();
+        require(background.getLeft() == 0 && background.getTop() == 0
+                && background.getWidth() == root.getWidth() && background.getHeight() == root.getHeight(),
+                "transparent root fills the RemoteViews content root independently of host-owned outer insets");
         require(panel.getBackground() == null, "safe content has no second inset rounded background");
         require(transparent(background), "native card root background is fully transparent");
         require(transparent(card.findViewById(R.id.launcher_catalog)), "application catalog does not paint a solid card panel");
