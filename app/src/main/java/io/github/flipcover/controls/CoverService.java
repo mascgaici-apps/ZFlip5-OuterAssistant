@@ -1647,22 +1647,17 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 opening.captureArea(new android.graphics.Rect(area.x(), area.y(), area.right(), area.bottom()));
                 taskGlass = opening;
                 page.glass(opening, false);
-                host.setVisibility(View.INVISIBLE);
                 refreshBlurState();
+                // The task page and its snapshot lenses must remain visible even if
+                // system screenshot enumeration or backdrop preparation is slow/fails.
+                owner.revealTasks(page);
                 opening.capture(this,
                         () -> taskGlass == opening && taskSurface == page && hub == owner && hubCard == card
                                 && hubHost == host && owner != null && owner.isAttachedToWindow() && !owner.closing()
                                 && display != null && opening.matches(display) && glassTargetSelected(opening)
                                 && display.getState() == Display.STATE_ON
                                 && PanelGlassSession.allowedForTasks(screenContext, prefs),
-                        () -> {
-                            if (hub == owner && hubHost == host) host.setVisibility(View.VISIBLE);
-                            if (taskGlass == opening && taskSurface == page && hub == owner && !owner.closing()) {
-                                owner.revealTasks(page);
-                                page.previewsVisible();
-                            }
-                            lastTaskGlassDiagnostics = opening.diagnostics();
-                        });
+                        () -> lastTaskGlassDiagnostics = opening.diagnostics());
             } else {
                 page.glass(null, false);
                 if (host != null) host.setVisibility(View.VISIBLE);
@@ -1679,11 +1674,11 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (selected != null && display != null && selected.getDisplayId() == display.getDisplayId() && display.getDisplayId() != Display.DEFAULT_DISPLAY && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext, prefs)) {
             PanelGlassSession opening = new PanelGlassSession(screenContext, display); opening.captureArea(new android.graphics.Rect(area.x(), area.y(), area.right(), area.bottom())); taskGlass = opening;
             AppHubView owner = hub; FrameLayout host = hubHost;
-            host.setVisibility(View.INVISIBLE); refreshBlurState();
+            refreshBlurState();
             opening.attach(page, true);
-            opening.capture(this, () -> taskGlass == opening && taskSurface == page && hub == owner && hubHost == host && owner.isAttachedToWindow() && !owner.closing() && display != null && opening.matches(display) && glassTargetSelected(opening) && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext, prefs), () -> {
-                host.setVisibility(View.VISIBLE); owner.revealTasks(page); lastTaskGlassDiagnostics = opening.diagnostics();
-            });
+            // Showing Recents is independent of the optional backdrop capture.
+            owner.revealTasks(page);
+            opening.capture(this, () -> taskGlass == opening && taskSurface == page && hub == owner && hubHost == host && owner.isAttachedToWindow() && !owner.closing() && display != null && opening.matches(display) && glassTargetSelected(opening) && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext, prefs), () -> lastTaskGlassDiagnostics = opening.diagnostics());
         } else { refreshBlurState(); hub.revealTasks(page); }
     }
     private void closeTaskGlass() {
