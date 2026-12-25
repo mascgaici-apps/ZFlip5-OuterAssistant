@@ -212,6 +212,9 @@ final class LauncherWidgetChecks {
                         "scrollable card tile dispatches its native collection PendingIntent with AccessibilityService absent");
             });
             until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
+            String tapReport = CoverApp.launcher(context).diagnostics.report();
+            require(tapReport.contains("dispatch_immediate_from_resume"),
+                    "native app tile dispatches from the resumed PendingIntent Activity without waiting for window focus");
             require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
             main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
