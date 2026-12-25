@@ -227,13 +227,16 @@ final class StatusBarView extends View {
         if (panelMode || prefs.statusItem("battery")) { right -= batteryWidth(); drawBattery(canvas, right, baseline, middle, showsPercentage()); right -= gap; }
         if (wifi && prefs.statusItem("wifi") && right - icon >= x) { right -= icon; drawIcon(canvas, wifiIcon, right, middle, icon); right -= gap; }
         if (prefs.statusItem("cellular") && Build.VERSION.SDK_INT >= 31) for (Cell cell : cells) {
-            if (cell.level < 0 || right - Ui.dp(getContext(), 25) < x) continue;
-            int cellSlotWidth = Ui.dp(getContext(), 20);
-            right -= cellSlotWidth;
+            if (cell.level < 0) continue;
             float unit = Ui.dp(getContext(), 3);
             paint.setTextSize(Ui.dp(getContext(), 6));
+            // Lay out each cellular indicator by its actual painted bounds, not a fixed slot.
+            // This keeps the visible edge-to-edge gap identical on both sides and with any
+            // following icon, regardless of whether the label is 5G, 4G, or empty.
             float cellContentWidth = Math.max(unit * 3.65f, paint.measureText(cell.type));
-            float cellX = right + cellSlotWidth - cellContentWidth;
+            if (right - cellContentWidth < x) { paint.setTextSize(Ui.dp(getContext(), 10)); continue; }
+            right -= cellContentWidth;
+            float cellX = right;
             for (int i = 0; i < 4; i++) { paint.setColor(i < cell.level ? foreground() : Ui.MUTED); canvas.drawRect(cellX + i * unit, middle + Ui.dp(getContext(), 6) - (i + 1) * unit, cellX + i * unit + unit * .65f, middle + Ui.dp(getContext(), 6), paint); }
             paint.setColor(foreground()); text(canvas, cell.type, cellX, middle - Ui.dp(getContext(), 6)); paint.setTextSize(Ui.dp(getContext(), 10)); right -= gap;
         }
