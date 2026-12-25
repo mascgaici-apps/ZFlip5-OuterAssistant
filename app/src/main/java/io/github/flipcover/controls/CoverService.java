@@ -2073,19 +2073,19 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void requestTaskSnapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) {
         AppHubView target = hub;
         if (target == null || !target.showingTasks() || !currentTaskDisplay(task.displayId())) {
-            lastTaskSnapshotDiagnostics = "最近任务快照：请求前外屏状态已改变\\n";
+            lastTaskSnapshotDiagnostics = "最近任务快照：请求前外屏状态已改变\n";
             callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return;
         }
         CoverApp.bridge(this).snapshot(task.displayId(), task, result -> {
             if (hub != target || !target.showingTasks() || !currentTaskDisplay(task.displayId())) {
                 if (result.bitmap() != null) result.bitmap().recycle();
-                lastTaskSnapshotDiagnostics = "最近任务快照：返回时外屏状态已改变\\n";
+                lastTaskSnapshotDiagnostics = "最近任务快照：返回时外屏状态已改变\n";
                 callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return;
             }
             android.graphics.Bitmap bitmap = result.bitmap();
             lastTaskSnapshotDiagnostics = bitmap == null
-                ? "最近任务快照：失败 · " + result.message() + "\\n"
-                : "最近任务快照：成功 · " + bitmap.getWidth() + "×" + bitmap.getHeight() + " · " + result.message() + "\\n";
+                ? "最近任务快照：失败 · " + result.message() + "\n"
+                : "最近任务快照：成功 · " + bitmap.getWidth() + "×" + bitmap.getHeight() + " · " + result.message() + "\n";
             callback.accept(result);
         });
     }
