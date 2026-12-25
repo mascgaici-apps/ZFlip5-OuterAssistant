@@ -213,8 +213,8 @@ final class LauncherWidgetChecks {
             });
             until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
             String tapReport = CoverApp.launcher(context).diagnostics.report();
-            require(tapReport.contains("dispatch_immediate_from_resume"),
-                    "native app tile dispatches from the resumed PendingIntent Activity without waiting for window focus");
+            require(tapReport.contains("transport=broadcast"),
+                    "native app tile reaches the widget provider broadcast without creating an Activity trampoline");
             require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
             main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
@@ -240,8 +240,7 @@ final class LauncherWidgetChecks {
                             + ", target=" + target + ", bridgeFolder=" + CoverApp.launcherWidgets(context).inputFolder(widget)
                             + ", widget=" + widgetReport + ", launch=" + launchReport, failure);
                 }
-                require(CoverApp.launcher(context).diagnostics.report().contains("dispatch folder via=activity"), "folder navigation is dispatched through the native Activity entry");
-    require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
+                require(CoverApp.launcher(context).diagnostics.report().contains("transport=broadcast"), "folder member app launch uses the provider broadcast path");
             } finally { test.removeMonitor(monitor); }
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
@@ -568,17 +567,12 @@ final class LauncherWidgetChecks {
                     require(grid.performItemClick(folderCell, position, grid.getAdapter().getItemId(position)),
                             "native collection host dispatches the folder item's PendingIntent on item click");
                 });
-                Activity folderActivity = folderMonitor.waitForActivityWithTimeout(5000);
-                require(folderActivity != null, "native folder collection click starts the card-owned PendingIntent Activity");
-                require("folder".equals(folderActivity.getIntent().getStringExtra("operation"))
-                                && sharedFolderId.equals(folderActivity.getIntent().getStringExtra("item")),
-                        "native folder PendingIntent preserves folder operation and stable item id: operation="
-                                + folderActivity.getIntent().getStringExtra("operation")
-                                + ", item=" + folderActivity.getIntent().getStringExtra("item"));
+                require(folderMonitor.getHits() == 0, "native folder collection click does not create an Activity trampoline");
                 String[] folderDispatchDiagnostics = {""};
                 try {
-                    until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
-                            "native folder Activity dispatch opens the in-card folder and exposes its return row");
+                    until(() -> bridge.inputFolder(ids[0]).equals(sharedFolderId)
+                                    && card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
+                            "native folder provider broadcast opens the in-card folder and exposes its return row");
                 } catch (AssertionError failure) {
                     main(() -> {
                         View back = card.findViewById(R.id.launcher_back);
