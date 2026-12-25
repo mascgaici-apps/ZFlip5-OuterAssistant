@@ -108,9 +108,13 @@ public final class LauncherWidgetActivity extends Activity {
     @Override protected void onPause() {
         resumed = false;
         event("pause");
-        // Do not cancel a queued user click merely because the cover host briefly
-        // changes focus while presenting the trampoline Activity. The launch callback
-        // owns completion and closes this Activity on either success or failure.
+        // If the host pauses us before dispatch starts, defer the click until the
+        // Activity is resumed again instead of launching from a background state.
+        if (application && requested && !launching && !isFinishing()) {
+            main.removeCallbacks(pendingLaunch);
+            requested = false;
+            event("defer_pending_until_resume");
+        }
         super.onPause();
     }
     @Override protected void onStop() { super.onStop(); event("stop"); if (launching) finish(); }
