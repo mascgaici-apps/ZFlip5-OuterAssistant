@@ -204,6 +204,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         lastActionDiagnostic = "accepted widget=" + id + ", display=" + target + ", operation=" + operation + ", item=" + item;
         if ("folder".equals(operation)) lastFolderActionDiagnostic = lastActionDiagnostic;
         State state = state(id);
+        boolean navigationChanged = false;
         switch (operation) {
             case "surface" -> {
                 if (item == null || !Set.of("search", "sort", "tasks").contains(item)) return;
@@ -239,15 +240,20 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             case "folder" -> {
                 if (prefs.workspace().folder(item) == null) { lastFolderActionDiagnostic = "rejected folder_missing widget=" + id + ", item=" + item; return; }
                 state.openFolder(item);
+                navigationChanged = true;
                 recordStateMutation("folder_open widget=" + id + ", item=" + item + ", display=" + target + ", states=" + ids(states.keySet()));
                 lastFolderActionDiagnostic = "opened widget=" + id + ", item=" + item + ", display=" + target;
             }
-            case "back" -> { if (state.closeFolder()) recordStateMutation("folder_back widget=" + id + ", states=" + ids(states.keySet())); }
+            case "back" -> { if (state.closeFolder()) { navigationChanged = true; recordStateMutation("folder_back widget=" + id + ", states=" + ids(states.keySet())); } }
             default -> { return; }
         }
         if (state.folder == null && state.pendingPage < 0 && (operation.equals("next") || operation.equals("previous"))) prefs.launcherPage(state.page);
         requestedIcons.clear();
-        schedule();
+        // Folder navigation changes the widget's root RemoteViews (header, title and
+        // grid contents), not only its collection data. Apply that state transition
+        // immediately from the provider callback instead of relying on the observer's
+        // delayed refresh, which may not be armed after a host rebind/restart.
+        if (navigationChanged) refresh(); else schedule();
     }
     static String standaloneSection(String id) {
         return switch (id == null ? "" : id) {
