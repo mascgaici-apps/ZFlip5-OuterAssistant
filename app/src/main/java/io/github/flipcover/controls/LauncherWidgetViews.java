@@ -89,29 +89,34 @@ final class LauncherWidgetViews {
         }
         AppLauncherStyle.HubGeometry hubGeometry = AppLauncherStyle.hubGeometry(Ui.dp(context, frame.width()), Ui.dp(context, frame.height()), density, right, true, topSpace);
         List<String> pins = prefs.hubPins();
+        float baselineDensity = CoverDisplayContext.ADAPTED_DENSITY_DPI / 160f;
         float headerHeight = state.folder == null ? 0 : AppLauncherStyle.FOLDER_RETURN_HEIGHT;
         float pageHeight = 0;
         float dockWidth = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
-        float width = frame.width() - 2 * AppLauncherStyle.SURFACE_INSET;
-        float height = frame.height() - 2 * AppLauncherStyle.SURFACE_INSET - pageHeight;
+        // Keep the card's physical content insets and grid geometry independent of
+        // the host's current logical DPI. The frame itself is still measured from the
+        // active display and converted back to physical pixels exactly once.
+        float widthPx = frame.width() * density - 2 * AppLauncherStyle.SURFACE_INSET * baselineDensity;
+        float heightPx = frame.height() * density - 2 * AppLauncherStyle.SURFACE_INSET * baselineDensity - pageHeight * baselineDensity;
+        float width = widthPx / density;
+        float height = heightPx / density;
         // Samsung's native widget host supports a RemoteViews GridView collection.
         // Keep five rows visible while the collection itself scrolls vertically.
         int columns = AppLauncherStyle.GRID_COLUMNS, rows = 5;
-        if (width < 80 || height < 60) return message(context, "卡片空间不足，请调整尺寸");
+        if (widthPx < 80f * baselineDensity || heightPx < 60f * baselineDensity) return message(context, "卡片空间不足，请调整尺寸");
         AppWorkspaceLayout saved = prefs.workspace();
         if (cache.ready() && !cache.failed()) saved = AppLauncherModel.reconcile(saved, cache.snapshot(), pins, prefs.workspaceCompact());
         AppWorkspaceLayout.Folder opened = saved.folder(state.folder);
         if (opened == null) state.closeFolder();
         if (opened != null) {
             height = Math.max(0, height - AppLauncherStyle.FOLDER_RETURN_HEIGHT);
+            heightPx = Math.max(0, heightPx - AppLauncherStyle.FOLDER_RETURN_HEIGHT * baselineDensity);
             headerHeight = AppLauncherStyle.FOLDER_RETURN_HEIGHT;
         }
         float gridHeight = height;
-        float heightPx = height * density;
         // GridView collection geometry is expressed in physical pixels. Samsung's
         // widget host can use a different density from the app's display context;
         // sending these calculated dimensions as DIP makes the host scale them again.
-        float widthPx = width * density;
         List<AppCatalogCache.Entry> selected = AppLauncherModel.select(cache.snapshot(), pins, aliases, "", prefs.hubSort(), recents.tasks(), new AppSearchIndex(), prefs.hubUsage());
         AppWorkspaceLayout layout;
         if (opened != null) { columns = AppLauncherStyle.FOLDER_COLUMNS; layout = AppWorkspaceLayout.sequential(opened.members()).project(columns, rows); }
@@ -136,7 +141,7 @@ final class LauncherWidgetViews {
         // width reserved two insets but the origin stayed at zero, making the right
         // gutter twice as wide as the left on the cover-screen card.
         float contentLeft = AppLauncherStyle.SURFACE_INSET;
-        float contentLeftPx = contentLeft * density, gridHeightPx = gridHeight * density;
+        float contentLeftPx = contentLeft * baselineDensity, gridHeightPx = heightPx;
         geometryPx(view, R.id.launcher_scroll, contentLeftPx, 0, widthPx, gridHeightPx);
         geometryPx(view, R.id.launcher_empty, contentLeftPx, 0, widthPx, heightPx);
         if (hubLayout) {
@@ -191,7 +196,7 @@ final class LauncherWidgetViews {
         view.setContentDescription(R.id.launcher_grid, opened == null ? "应用列表，六列，向上或向下滑动查看更多" : "文件夹，六列，向上或向下滑动查看更多");
         view.setOnClickPendingIntent(R.id.launcher_pager, opened == null ? null : action("back", ""));
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
-        float cellHeightPx = Math.max(44f * density, gridHeightPx / 5f);
+        float cellHeightPx = Math.max(44f * baselineDensity, gridHeightPx / 5f);
         float cellWidthPx = widthPx / columns;
         view.setInt(R.id.launcher_grid, "setNumColumns", columns);
         view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
