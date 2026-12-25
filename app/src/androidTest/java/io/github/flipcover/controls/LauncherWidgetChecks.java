@@ -103,6 +103,7 @@ final class LauncherWidgetChecks {
                         + ", folderAction=" + bridge.lastFolderActionDiagnostic()
                         + ", lastReset=" + bridge.lastResetDiagnostic()
                         + ", folderRender=" + bridge.lastFolderRenderDiagnostic()
+                        + ", stateMutation=" + bridge.lastStateMutationDiagnostic()
                         + ", backVisibility=" + (back == null ? -1 : back.getVisibility())
                         + ", title=" + (title instanceof TextView text ? text.getContentDescription() : "missing")
                         + ", selectedDisplay=" + (Displays.selected(activity, prefs) == null ? -1 : Displays.selected(activity, prefs).getDisplayId())
