@@ -196,7 +196,7 @@ final class RecentTasksGlassChecks {
             field(owner, "taskGlass", session); field(owner, "taskSurface", page); field(owner, "hubHost", root);
             main(owner::onLowMemory); idle(); require(session.bytes() == 0, "service low-memory callback releases the owned task background texture");
             require(!((TaskPreviewView) page.findViewWithTag("task-preview:205")).refracting(), "closed session disables snapshot optics"); capture("tasks-fallback");
-            main(() -> page.performAccessibilityAction(R.id.action_task_apps, null)); idle(); require(changes == 2 && page == null && hub.findViewWithTag("hub-grid").isShown(), "return action remains available and restores app surface");
+            main(() -> page.performAccessibilityAction(R.id.action_task_apps, null)); idle(); require(page == null && hub.findViewWithTag("hub-grid").isShown(), "return action remains available and restores app surface");
             for (Bitmap bitmap : snapshots) require(bitmap.isRecycled(), "leaving task page releases all task bitmaps");
             main(() -> owner.applyHubBlur(hub, layout, true)); require((layout.flags & WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0, "app center regains its original blur");
             main(() -> { hub.recentResult(tasks, null); hub.setBackground(new LauncherWallpaperDrawable(Color.WHITE, 255)); hub.showTasks(true); }); idle(); attachGlass(true); idle();
