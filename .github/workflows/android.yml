@@ -3,7 +3,7 @@ name: Project checks, Pages and APK release
 on:
   # Isolated device-geometry fixes run the same APK and emulator gates as release candidates.
   push:
-    branches: [main, coveros-zflip5, zflip5-dedicated, fix/dock-icon-slider, fix/dock-icon-slider-restore-original, feature/apphub-icon-visual-refine, fix/apphub-wallpaper-preserve-card-background, fix/rotated-cover-cutout-position, fix/task-glass-wallpaper-isolation, fix/statusbar-notification-density-wifi-spacing-glass-base]
+    branches: [main, coveros-zflip5, zflip5-dedicated, fix/dock-icon-slider, fix/dock-icon-slider-restore-original, feature/apphub-icon-visual-refine, fix/apphub-wallpaper-preserve-card-background, fix/rotated-cover-cutout-position, fix/task-glass-wallpaper-isolation, fix/statusbar-notification-density-wifi-spacing-glass-base, fix/statusbar-equal-visible-icon-gaps]
     tags: ['v*']
   workflow_dispatch:
 
@@ -124,7 +124,7 @@ jobs:
           ACTUAL_CERT="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})$/\1/p' <<< "$SIGNATURE_OUTPUT")"
           test -n "$EXPECTED_CERT" && test "$ACTUAL_CERT" = "$EXPECTED_CERT" || { echo "::error::Update-compatible APK does not use the official organization signing certificate"; exit 1; }
       - name: Upload update-compatible debug APK for device testing
-        if: ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider' || github.ref == 'refs/heads/fix/dock-icon-slider-restore-original' || github.ref == 'refs/heads/feature/apphub-icon-visual-refine' || github.ref == 'refs/heads/fix/apphub-wallpaper-preserve-card-background' || github.ref == 'refs/heads/fix/rotated-cover-cutout-position' || github.ref == 'refs/heads/fix/task-glass-wallpaper-isolation' || github.ref == 'refs/heads/fix/statusbar-notification-density-wifi-spacing-glass-base') && steps.signing.outputs.ready == 'true')
+        if: ((github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider' || github.ref == 'refs/heads/fix/dock-icon-slider-restore-original' || github.ref == 'refs/heads/feature/apphub-icon-visual-refine' || github.ref == 'refs/heads/fix/apphub-wallpaper-preserve-card-background' || github.ref == 'refs/heads/fix/rotated-cover-cutout-position' || github.ref == 'refs/heads/fix/task-glass-wallpaper-isolation' || github.ref == 'refs/heads/fix/statusbar-notification-density-wifi-spacing-glass-base' || github.ref == 'refs/heads/fix/statusbar-equal-visible-icon-gaps') && steps.signing.outputs.ready == 'true')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CoverOS-debug-${{ github.run_id }}
@@ -135,7 +135,7 @@ jobs:
         if: success()
         run: ./gradlew --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugKotlin :app:compileDebugAndroidTestJavaWithJavac :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:testReleaseUnitTest :app:lintRelease
       - name: Upload APKs for emulator regression
-        if: always() && steps.signing.outputs.ready == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider' || github.ref == 'refs/heads/fix/dock-icon-slider-restore-original' || github.ref == 'refs/heads/feature/apphub-icon-visual-refine' || github.ref == 'refs/heads/fix/apphub-wallpaper-preserve-card-background' || github.ref == 'refs/heads/fix/rotated-cover-cutout-position' || github.ref == 'refs/heads/fix/task-glass-wallpaper-isolation' || github.ref == 'refs/heads/fix/statusbar-notification-density-wifi-spacing-glass-base')
+        if: always() && steps.signing.outputs.ready == 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider' || github.ref == 'refs/heads/fix/dock-icon-slider-restore-original' || github.ref == 'refs/heads/feature/apphub-icon-visual-refine' || github.ref == 'refs/heads/fix/apphub-wallpaper-preserve-card-background' || github.ref == 'refs/heads/fix/rotated-cover-cutout-position' || github.ref == 'refs/heads/fix/task-glass-wallpaper-isolation' || github.ref == 'refs/heads/fix/statusbar-notification-density-wifi-spacing-glass-base' || github.ref == 'refs/heads/fix/statusbar-equal-visible-icon-gaps')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coveros-test-apks-${{ github.run_id }}
@@ -159,7 +159,7 @@ jobs:
   android-emulator:
     name: Android emulator regression
     needs: [android]
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider' || github.ref == 'refs/heads/feature/apphub-icon-visual-refine' || github.ref == 'refs/heads/fix/apphub-wallpaper-preserve-card-background' || github.ref == 'refs/heads/fix/rotated-cover-cutout-position' || github.ref == 'refs/heads/fix/task-glass-wallpaper-isolation' || github.ref == 'refs/heads/fix/statusbar-notification-density-wifi-spacing-glass-base')
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/coveros-zflip5' || github.ref == 'refs/heads/fix/dock-icon-slider' || github.ref == 'refs/heads/feature/apphub-icon-visual-refine' || github.ref == 'refs/heads/fix/apphub-wallpaper-preserve-card-background' || github.ref == 'refs/heads/fix/rotated-cover-cutout-position' || github.ref == 'refs/heads/fix/task-glass-wallpaper-isolation' || github.ref == 'refs/heads/fix/statusbar-notification-density-wifi-spacing-glass-base' || github.ref == 'refs/heads/fix/statusbar-equal-visible-icon-gaps')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
