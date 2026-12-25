@@ -55,9 +55,13 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     private volatile String lastActionDiagnostic = "";
     private volatile String lastFolderActionDiagnostic = "not_dispatched";
     private volatile String lastResetDiagnostic = "not_reset";
+    private volatile String lastStateMutationDiagnostic = "not_mutated";
     String lastActionDiagnostic() { return lastActionDiagnostic; }
     String lastFolderActionDiagnostic() { return lastFolderActionDiagnostic; }
     String lastResetDiagnostic() { return lastResetDiagnostic; }
+    String lastStateMutationDiagnostic() { return lastStateMutationDiagnostic; }
+    private static String ids(Set<Integer> values) { return values.toString(); }
+    private static String ids(int[] values) { return java.util.Arrays.toString(values); }
     private volatile String lastFolderRenderDiagnostic = "not_rendered";
     String lastFolderRenderDiagnostic() { return lastFolderRenderDiagnostic; }
     String lastRenderFailure() { return lastRenderFailure; }
@@ -98,7 +102,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
     void recent(List<RecentTasks.Task> value, boolean open, boolean clear) { tasks = List.copyOf(value); recentKnown = true; canOpen = open; canClear = clear; recentError = ""; schedule(); }
     void recentFailure(String reason) { recentKnown = false; recentError = reason == null ? "最近任务不可用" : reason; schedule(); }
     void trim() { recentGeneration++; pendingWidget = -1; tasks = List.of(); recentKnown = false; recentBusy = false; recentError = ""; shownIcons.clear(); requestedIcons.clear(); visibleIcons.clear(); inputViews = null; inputViewsId = -1; if (CoverService.instance != null) CoverService.instance.nativeInputChanged(); }
-    private void reset(String reason) { Display selected = Displays.selected(context, prefs); lastResetDiagnostic = reason + " display=" + displayId + ", selected=" + (selected == null ? -1 : selected.getDisplayId()) + ", cards=" + states.keySet(); boolean preserveFolderNavigation = "refresh_display_changed".equals(reason) || "action_display_changed".equals(reason); Map<Integer, State> folderStates = new HashMap<>(); if (preserveFolderNavigation) for (Map.Entry<Integer, State> entry : states.entrySet()) if (entry.getValue().folder != null) folderStates.put(entry.getKey(), entry.getValue()); cancelToast(); states.clear(); states.putAll(folderStates); trim(); displayId = -1; visibleCards.clear(); notifyVisibility(); }
+    private void reset(String reason) { Display selected = Displays.selected(context, prefs); Set<Integer> before = new HashSet<>(states.keySet()); int[] cardSnapshot = cards(); lastResetDiagnostic = reason + " display=" + displayId + ", selected=" + (selected == null ? -1 : selected.getDisplayId()) + ", cards=" + before; boolean preserveFolderNavigation = "refresh_display_changed".equals(reason) || "action_display_changed".equals(reason); Map<Integer, State> folderStates = new HashMap<>(); if (preserveFolderNavigation) for (Map.Entry<Integer, State> entry : states.entrySet()) if (entry.getValue().folder != null) folderStates.put(entry.getKey(), entry.getValue()); cancelToast(); states.clear(); states.putAll(folderStates); lastStateMutationDiagnostic = "reset reason=" + reason + ", cardIds=" + ids(cardSnapshot) + ", before=" + ids(before) + ", preservedFolders=" + ids(folderStates.keySet()) + ", after=" + ids(states.keySet()); trim(); displayId = -1; visibleCards.clear(); notifyVisibility(); }
     boolean visible(int target) { return target != Display.DEFAULT_DISPLAY && target == displayId && !visibleCards.isEmpty(); }
     private void notifyVisibility() { inputEpoch++; if (inputViewsId != inputCard()) { inputViews = null; inputViewsId = -1; } if (CoverService.instance != null) CoverService.instance.launcherVisibilityChanged(); }
     void optionsChanged(int id, android.os.Bundle options) {
@@ -138,7 +142,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
             return;
         }
         main.removeCallbacks(emptyCardsCheck); observe(true);
-        Set<Integer> retained = new HashSet<>(); for (int id : cards) retained.add(id); states.keySet().retainAll(retained);
+        Set<Integer> retained = new HashSet<>(); for (int id : cards) retained.add(id); Set<Integer> stateIdsBeforeSync = new HashSet<>(states.keySet()); Set<Integer> removedByCardSync = new HashSet<>(stateIdsBeforeSync); removedByCardSync.removeAll(retained); states.keySet().retainAll(retained); if (!removedByCardSync.isEmpty()) lastStateMutationDiagnostic = "refresh_card_sync cards=" + ids(cards) + ", before=" + ids(stateIdsBeforeSync) + ", removed=" + ids(removedByCardSync) + ", after=" + ids(states.keySet());
         if (visibleCards.retainAll(retained)) notifyVisibility();
         if (cards.length == 0) { stop(); reset("refresh_unavailable_or_screen_off"); return; }
         Display selected = Displays.selected(context, prefs);
@@ -164,7 +168,7 @@ final class LauncherWidgetBridge implements DisplayManager.DisplayListener {
         requestedIcons.retainAll(shownIcons);
     }
     void resize(int id) { cancelToast(); requestedIcons.clear(); schedule(); }
-    void remove(int id) { cancelToast(); states.remove(id); if (visibleCards.remove(id)) notifyVisibility(); if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; } schedule(); }
+    void remove(int id) { cancelToast(); Set<Integer> before = new HashSet<>(states.keySet()); int[] cardSnapshot = cards(); State removed = states.remove(id); if (removed != null) lastStateMutationDiagnostic = "provider_onDeleted remove widget=" + id + ", folder=" + removed.folder + ", cards=" + ids(cardSnapshot) + ", before=" + ids(before) + ", after=" + ids(states.keySet()); if (visibleCards.remove(id)) notifyVisibility(); if (pendingWidget == id) { recentGeneration++; pendingWidget = -1; recentBusy = false; } schedule(); }
     boolean inputBack(int id, int target) { State current = states.get(id); if (current == null || current.folder == null) return false; action(id, target, "back", null); return true; }
     void action(int id, int target, String operation, String item) {
         boolean ownedAtEntry = owns(id);
