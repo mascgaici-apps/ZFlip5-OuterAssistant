@@ -223,14 +223,20 @@ final class LauncherWidgetChecks {
             require(prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count() == launchCountBefore + 1, "successful native card launch updates the shared app usage counter exactly once");
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
-            // Exercise the actual GridView collection fill-in click with no AccessibilityService singleton.
-            main(() -> {
-                CoverService.instance = null; launchedDisplay.set(-1);
-                String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
-                clickCollectionItem(label);
-            });
-            until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
-            require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+            // Exercise the actual root-level GridView item with no AccessibilityService singleton.
+            // A provider broadcast must launch the app without opening LauncherWidgetActivity.
+            Instrumentation.ActivityMonitor trampoline = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
+            try {
+                main(() -> {
+                    CoverService.instance = null; launchedDisplay.set(-1);
+                    String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
+                    clickCollectionItem(label);
+                });
+                until(() -> launchedDisplay.get() == target, "ordinary root-level widget app tile launches on the selected cover display when AccessibilityService is absent");
+                test.waitForIdleSync();
+                require(trampoline.getHits() == 0, "ordinary widget app click reaches the provider without launching the Activity trampoline");
+                require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+            } finally { test.removeMonitor(trampoline); }
             main(() -> CoverService.instance = service[0]);
             LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
             main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
@@ -241,7 +247,7 @@ final class LauncherWidgetChecks {
             main(() -> clickCollectionItem("修改后别名"));
             until(() -> launchedDisplay.get() == target, "repeated folder member Activity PendingIntent remains independently launchable on the selected display");
             String folderLaunchReport = CoverApp.launcher(context).diagnostics.report();
-            require(folderLaunchReport.contains("source=native_card") && folderLaunchReport.contains("transport=activity"), "repeated folder collection clicks use the user-authorized Activity entry, regardless of service state");
+            require(folderLaunchReport.contains("source=native_card") && folderLaunchReport.contains("transport=broadcast"), "collection app launch continues through the provider broadcast without an Activity trampoline");
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
             main(() -> { CoverService.instance = previous; service[0].main.removeCallbacksAndMessages(null); CoverApp.launcherWidgets(context).refresh(); });
