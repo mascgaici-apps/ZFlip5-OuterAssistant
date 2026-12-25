@@ -1631,7 +1631,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 taskGlass.close();
                 taskGlass = null;
             }
-            Display selected = Displays.selected(this, prefs);
+            Display selected = Displays.selected(screenContext, prefs);
             FrameLayout host = hubHost;
             AppHubView owner = hub;
             InterfaceCard card = hubCard;
@@ -1672,7 +1672,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (page != null) { hub.prepareTaskEntrance(); page.safeArea(area, panelFrame); }
         try { windows.updateViewLayout(hubHost, hubParameters(hub.expanded())); } catch (RuntimeException failure) { removeHubImmediately(); return; }
         if (page == null) return;
-        Display selected = Displays.selected(this, prefs);
+        Display selected = Displays.selected(screenContext, prefs);
         if (selected != null && display != null && selected.getDisplayId() == display.getDisplayId() && display.getDisplayId() != Display.DEFAULT_DISPLAY && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext, prefs)) {
             PanelGlassSession opening = new PanelGlassSession(screenContext, display); opening.captureArea(new android.graphics.Rect(area.x(), area.y(), area.right(), area.bottom())); taskGlass = opening;
             AppHubView owner = hub; FrameLayout host = hubHost;
