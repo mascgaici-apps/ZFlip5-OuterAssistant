@@ -126,7 +126,7 @@ final class LauncherWidgetViews {
         RemoteViews view = base(context, hubLayout);
         geometryPx(view, R.id.launcher_panel, frame.left() * density, frame.top() * density, frame.width() * density, frame.height() * density);
         view.setViewPadding(R.id.launcher_catalog, 0, 0, 0, 0);
-        view.setViewLayoutHeight(R.id.launcher_header, headerHeight, TypedValue.COMPLEX_UNIT_DIP);
+        view.setViewLayoutHeight(R.id.launcher_header, headerHeight * baselineDensity, TypedValue.COMPLEX_UNIT_PX);
         view.setViewVisibility(R.id.launcher_header, opened == null ? View.GONE : View.VISIBLE);
         view.setViewLayoutHeight(R.id.launcher_pager, pageHeight, TypedValue.COMPLEX_UNIT_DIP);
         view.setViewVisibility(R.id.launcher_pins, View.GONE);
@@ -167,7 +167,7 @@ final class LauncherWidgetViews {
             view.setViewVisibility(R.id.launcher_refresh, opened == null ? View.VISIBLE : View.GONE);
         }
         view.setViewLayoutWidth(R.id.launcher_back, -1, TypedValue.COMPLEX_UNIT_PX);
-        view.setTextViewTextSize(R.id.launcher_back, TypedValue.COMPLEX_UNIT_DIP, AppLauncherStyle.FOLDER_RETURN_TEXT);
+        view.setTextViewTextSize(R.id.launcher_back, TypedValue.COMPLEX_UNIT_PX, AppLauncherStyle.FOLDER_RETURN_TEXT * baselineDensity);
         view.setBoolean(R.id.launcher_back, "setSingleLine", true);
         view.setInt(R.id.launcher_back, "setGravity", android.view.Gravity.CENTER);
         int returnPadding = Ui.dp(context, AppLauncherStyle.HUB_SEARCH_PADDING); view.setViewPadding(R.id.launcher_back, returnPadding, 0, returnPadding, 0);
@@ -342,6 +342,8 @@ final class LauncherWidgetViews {
         float baselineDensity = CoverDisplayContext.ADAPTED_DENSITY_DPI / 160f;
         view.setTextViewTextSize(R.id.launcher_label, TypedValue.COMPLEX_UNIT_PX,
                 Math.min(8, AppLauncherStyle.LABEL_SP) * baselineDensity);
+        view.setViewPadding(R.id.launcher_label, 0,
+                Math.round(AppLauncherStyle.APP_LABEL_GAP * baselineDensity), 0, 0);
         if (folder == null) {
             int padding = Math.round(AppLauncherStyle.APP_PADDING * baselineDensity);
             int widthLimit = Math.max(1, Math.round(widthPx) - 2 * padding);
