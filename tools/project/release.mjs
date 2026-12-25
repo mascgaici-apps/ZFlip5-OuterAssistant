@@ -107,7 +107,7 @@ export async function prepareRelease() {
     if (manifest.provenance === 'github-actions') manifest.build = { repository: process.env.GITHUB_REPOSITORY, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT, sourceTag: process.env.GITHUB_REF_NAME };
     await fsp.writeFile(path.join(stage, 'catalog.json'), JSON.stringify(catalog, null, 2) + '\n');
     await fsp.writeFile(path.join(stage, 'release-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-    const acceptance = manifest.provenance === 'github-actions' ? 'Cloud build intended for prerelease distribution. Emulator and Samsung physical-device acceptance have not been performed. The existing in-app update server has not been changed.' : 'Device acceptance must be recorded before stable publication.';
+    const acceptance = manifest.provenance === 'github-actions' ? 'Stable-release candidate prepared by GitHub Actions. Emulator and Samsung physical-device acceptance have not been performed. Do not publish as stable until Samsung device acceptance is complete; the existing in-app update server has not been changed.' : 'Device acceptance must be recorded before stable publication.';
     await fsp.writeFile(path.join(stage, 'RELEASE.md'), `# ${identity.versionName}\n\n${catalog.changelog}\n\nSource: \`${manifest.sourceCommit}\`\n\nAPK signature, identity, size and SHA-256 verified. ${acceptance}\n`);
     if (git(['status', '--porcelain']) || git(['rev-parse', 'HEAD']) !== manifest.sourceCommit) throw new Error('Source changed during release preparation');
     await publishDirectory(stage, destination);
