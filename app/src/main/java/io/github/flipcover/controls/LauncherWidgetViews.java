@@ -346,6 +346,7 @@ final class LauncherWidgetViews {
                 Math.round(AppLauncherStyle.APP_LABEL_GAP * baselineDensity), 0, 0);
         if (folder == null) {
             int padding = Math.round(AppLauncherStyle.APP_PADDING * baselineDensity);
+            view.setViewPadding(R.id.launcher_cell, padding, padding, padding, padding);
             int widthLimit = Math.max(1, Math.round(widthPx) - 2 * padding);
             int heightLimit = Math.max(1, Math.round(heightPx) - Math.round(18f * baselineDensity));
             int desired = Math.round(AppLauncherStyle.iconSize(prefs.workspaceDensity()) * baselineDensity);
@@ -354,9 +355,17 @@ final class LauncherWidgetViews {
             view.setViewLayoutWidth(R.id.launcher_icon, iconSize, TypedValue.COMPLEX_UNIT_PX);
             view.setViewLayoutHeight(R.id.launcher_icon, iconSize, TypedValue.COMPLEX_UNIT_PX);
         } else {
-            android.widget.TextView label = Ui.text(context, folder.name(), AppLauncherStyle.LABEL_SP, Ui.TEXT);
+            // FolderGeometry uses Ui.dp() for its insets. Give it an explicit 340-dpi
+            // context so those physical-pixel insets do not drift with system DPI.
+            android.content.res.Configuration configuration =
+                    new android.content.res.Configuration(context.getResources().getConfiguration());
+            configuration.densityDpi = CoverDisplayContext.ADAPTED_DENSITY_DPI;
+            configuration.fontScale = 1f;
+            Context geometryContext = context.createConfigurationContext(configuration);
+            android.widget.TextView label = Ui.text(geometryContext, folder.name(), AppLauncherStyle.LABEL_SP, Ui.TEXT);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_PX, AppLauncherStyle.LABEL_SP * baselineDensity);
             label.setSingleLine(); label.measure(0, 0);
-            AppLauncherStyle.FolderGeometry layout = AppLauncherStyle.folderGeometry(context,
+            AppLauncherStyle.FolderGeometry layout = AppLauncherStyle.folderGeometry(geometryContext,
                     Math.round(widthPx), Math.round(heightPx), label.getMeasuredHeight());
             android.graphics.Rect surface = layout.surface(), preview = layout.preview(), text = layout.label();
             geometryPx(view, R.id.launcher_folder_surface, surface.left, surface.top, surface.width(), surface.height());
