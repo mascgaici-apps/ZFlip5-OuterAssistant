@@ -17,6 +17,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Disposable-emulator UI check; deliberately never operates Shizuku or a real overlay. */
