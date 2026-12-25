@@ -426,7 +426,8 @@ final class LauncherWidgetChecks {
                     && Math.abs(moved.bottom - body[0].bottom) <= 1,
                     "native RemoteViews body expands into the reclaimed top space without moving its bottom edge");
             noNativeSidebar();
-            require(dock[0].equals(nativeBounds(R.id.launcher_pins)), "native Dock remains exactly fixed in host coordinates");
+            android.graphics.Rect dockAfter = nativeBounds(R.id.launcher_pins);
+            require(dock[0].equals(dockAfter), "native Dock remains exactly fixed in host coordinates: before=" + dock[0] + ", after=" + dockAfter + ", body=" + moved + ", reclaimedPx=" + space);
             sharedHubLayout(prefs, space); fixedGrid(prefs);
             int top = nativeBounds(R.id.launcher_panel).top + Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
             require(Math.abs((moved.top - top) - (dock[0].top - moved.bottom)) <= 2, "native body shares the reclaimed space above and below");
