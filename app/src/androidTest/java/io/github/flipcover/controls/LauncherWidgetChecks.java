@@ -267,13 +267,16 @@ final class LauncherWidgetChecks {
         } finally {
             main(() -> {
                 CoverService.instance = previous;
-                service[0].main.removeCallbacksAndMessages(null);
+                if (service[0] != null) service[0].main.removeCallbacksAndMessages(null);
                 prefs.saveWorkspace(originalWorkspace, false);
                 if (originalFolder != null && CoverApp.launcherWidgets(context).owns(widget))
                     widgets.action(widget, target, "folder", originalFolder);
                 widgets.refresh();
             });
-            java.lang.reflect.Field files = CoverService.class.getDeclaredField("files"); files.setAccessible(true); ((java.util.concurrent.ExecutorService) files.get(service[0])).shutdownNow();
+            if (service[0] != null) {
+                java.lang.reflect.Field files = CoverService.class.getDeclaredField("files"); files.setAccessible(true);
+                ((java.util.concurrent.ExecutorService) files.get(service[0])).shutdownNow();
+            }
         }
     }
     private void nativeHostContinuity(Context context, Prefs prefs, int widget, android.view.Display target) throws Exception {
