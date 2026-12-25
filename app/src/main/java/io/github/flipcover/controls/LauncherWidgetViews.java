@@ -214,7 +214,7 @@ final class LauncherWidgetViews {
             item.setOnClickFillInIntent(R.id.launcher_cell, new Intent().putExtra("operation", folder == null ? "launch" : "folder").putExtra("item", id));
             gridItems.addItem(AppLauncherModel.itemId(id), item);
         }
-                // The collection template carries only card identity. Android fills in
+        // The collection template carries only card identity. Android fills in
         // operation/item from each row, and the provider handles the tap without
         // starting a trampoline Activity (which can lose the original tap context).
         Intent collection = new Intent().setData(new Uri.Builder().scheme("flipcover").authority("launcher-widget")
