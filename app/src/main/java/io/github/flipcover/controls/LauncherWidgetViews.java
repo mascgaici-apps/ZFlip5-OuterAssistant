@@ -343,7 +343,7 @@ final class LauncherWidgetViews {
         view.setTextViewTextSize(R.id.launcher_label, TypedValue.COMPLEX_UNIT_PX,
                 Math.min(8, AppLauncherStyle.LABEL_SP) * baselineDensity);
         if (folder == null) {
-            int padding = Math.round(AppLauncherStyle.APP_PADDING * density);
+            int padding = Math.round(AppLauncherStyle.APP_PADDING * baselineDensity);
             int widthLimit = Math.max(1, Math.round(widthPx) - 2 * padding);
             int heightLimit = Math.max(1, Math.round(heightPx) - Math.round(18f * baselineDensity));
             int desired = Math.round(AppLauncherStyle.iconSize(prefs.workspaceDensity()) * baselineDensity);
