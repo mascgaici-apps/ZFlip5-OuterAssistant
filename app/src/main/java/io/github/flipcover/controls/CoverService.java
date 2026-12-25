@@ -1615,7 +1615,9 @@ public final class CoverService extends AccessibilityService implements DisplayM
                 }
                 taskGlass = cardGlass;
                 page.glass(taskGlass, false);
-                if (hubCard.ready()) page.previewsVisible();
+                // Recents has its own wallpaper floor and task-snapshot lenses. Do not
+                // hold its entrance behind the launcher card's optional backdrop capture.
+                if (hub != null) hub.revealTasks(page);
                 return;
             }
             // The app-center card may have been prepared while panel blur was disabled,
@@ -1623,7 +1625,8 @@ public final class CoverService extends AccessibilityService implements DisplayM
             // instead of making task-card optics depend on the launcher blur preference.
             if (taskGlass != null && taskGlass.active() && display != null && taskGlass.matches(display)) {
                 page.glass(taskGlass, false);
-                if (taskGlass.ready()) page.previewsVisible();
+                // A pending backdrop texture must not delay the task page or its previews.
+                if (hub != null) hub.revealTasks(page);
                 return;
             }
             if (taskGlass != null) {
