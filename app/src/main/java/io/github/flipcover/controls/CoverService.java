@@ -117,6 +117,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private PanelGlassSession taskGlass;
     private RecentTasksView taskSurface;
     private String lastTaskGlassDiagnostics = "多任务玻璃：未打开\n";
+    private String lastTaskSnapshotDiagnostics = "最近任务快照：尚未请求\n";
     private FrameLayout hubHost;
     private final FrameLayout[] hubHosts = new FrameLayout[2];
     private InterfaceCard hubCard;
@@ -206,7 +207,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private final Runnable restoreFromLauncherCard = () -> {
         int target = pendingLauncherDisplay; pendingLauncherDisplay = -1;
         if (instance != this || prefs == null || !prefs.enabled() || target <= 0) return;
-        Display selected = Displays.selected(this, prefs);
+        Display selected = Displays.selected(screenContext, prefs);
         if (selected == null || selected.getDisplayId() != target || selected.getState() != Display.STATE_ON || getSystemService(KeyguardManager.class).isKeyguardLocked() || !CoverApp.launcherWidgets(this).visible(target)) return;
         lastLauncherRecovery = android.os.SystemClock.elapsedRealtime() / 1000 + "s · 应用中心卡片可见 · 屏幕 " + target;
         reconcile(false);
@@ -255,6 +256,12 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (key == null || key.equals("enabled") || key.equals("display")) appLaunchGeneration++;
         if (key == null || key.equals("enabled") || key.equals("display")) locationGeneration++;
         if ("system_controls_disabled".equals(key) || "launcher_page".equals(key) || "launcher_page_boot".equals(key)) return;
+        // Wallpaper is owned by AppHubView and is applied when that surface is opened.
+        // Its visual-only preferences must not remount the external windows or retire a live task-glass session.
+        if (key != null && (key.equals("launcher_wallpaper_uri") || key.startsWith("launcher_wallpaper_"))) {
+            main.post(() -> { if (hub != null) hub.wallpaperPreferencesChanged(); });
+            return;
+        }
         if ("status_hidden_apps".equals(key) || "dock_compact_apps".equals(key) || "dock_auto_hide".equals(key) || "dock_expandable".equals(key) || "dock_clock_follows_rules".equals(key) || "avoid_keyboard".equals(key)) { main.post(this::updateApplicationRules); return; }
         if ("enabled".equals(key) || "status_enabled".equals(key) || key == null) main.post(this::updateApplicationRules);
         if ("panel".equals(key) && panel != null && panelPage.equals("controls")) { if (controlEditor == null) { dismissDetails(); populatePanel("controls"); refreshStates(true); } return; }
@@ -534,7 +541,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             if (hub != null && hub.showingTasks() && taskGlass != null && taskGlass.displayId == target.getDisplayId() && (externalSceneChanged || taskGlass.observedSourceChanged(backgroundWindow, backgroundBounds, backgroundTitle))) {
                 PanelGlassSession session = taskGlass; AppHubView owner = hub; RecentTasksView page = owner.taskPage(); session.invalidateSource();
                 session.refreshSource(this, target, backgroundWindow, backgroundBounds, backgroundTitle,
-                    () -> hub == owner && taskGlass == session && !owner.closing() && owner.isAttachedToWindow() && currentTaskDisplay(target.getDisplayId()) && session.matches(target) && PanelGlassSession.allowed(screenContext, prefs), page::backgroundStable);
+                    () -> hub == owner && taskGlass == session && !owner.closing() && owner.isAttachedToWindow() && currentTaskDisplay(target.getDisplayId()) && session.matches(target) && PanelGlassSession.allowedForTasks(screenContext, prefs), page::backgroundStable);
             }
             // Keep a small cache so a temporarily covered app can regain focus without
             // a new state event. IDs and package names are never persisted or exported.
@@ -1361,7 +1368,22 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (screenContext == null || windows == null) return;
         String blocked = PanelGlassSession.blockedReason(screenContext, prefs);
         if (blocked != null) {
-            if (hubCard != null) { hubCard.dropGlass("blocked:" + blocked); taskGlass = null; if (taskSurface != null) taskSurface.previewsVisible(); } else closeTaskGlass();
+            boolean preserveTaskGlass = "effect-disabled".equals(blocked)
+                    && hub != null && hub.showingTasks()
+                    && PanelGlassSession.allowedForTasks(screenContext, prefs);
+            if (hubCard != null && !preserveTaskGlass) {
+                PanelGlassSession cardGlass = hubCard.glass();
+                if (taskGlass != null && taskGlass != cardGlass) {
+                    lastTaskGlassDiagnostics = taskGlass.diagnostics();
+                    taskGlass.close();
+                }
+                hubCard.dropGlass("blocked:" + blocked);
+                taskGlass = null;
+                if (taskSurface != null) {
+                    taskSurface.glass(null, false);
+                    taskSurface.previewsVisible();
+                }
+            } else if (hubCard == null) closeTaskGlass();
             if (panelCard != null) { panelCard.dropGlass("blocked:" + blocked); panelGlass = null; }
             else if (panelGlass != null) { lastGlassDiagnostics = panelGlass.diagnostics(); panelGlass.close(); panelGlass = null; if (panelHost != null) panelHost.setVisibility(View.VISIBLE); }
         }
@@ -1377,7 +1399,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     String blurDiagnostics() {
         String accelerated = panelHost == null || !panelHost.isAttachedToWindow() ? "未挂载" : String.valueOf(panelHost.isHardwareAccelerated());
-        return "外屏面板宿主硬件加速：" + accelerated + "\n详情本地模糊当前启用：" + detailBlurApplied + "\n" + (panelCard != null ? panelCard.glassDiagnostics() : panelGlass == null ? lastGlassDiagnostics + "当前会话已释放 · 纹理 0B\n" : panelGlass.diagnostics()) + "多任务：\n" + (taskGlass == null ? lastTaskGlassDiagnostics + "当前会话已释放 · 纹理 0B\n" : taskGlass.diagnostics());
+        return "外屏面板宿主硬件加速：" + accelerated + "\n详情本地模糊当前启用：" + detailBlurApplied + "\n" + (panelCard != null ? panelCard.glassDiagnostics() : panelGlass == null ? lastGlassDiagnostics + "当前会话已释放 · 纹理 0B\n" : panelGlass.diagnostics()) + "多任务：\n" + (taskGlass == null ? lastTaskGlassDiagnostics + "当前会话已释放 · 纹理 0B\n" : taskGlass.diagnostics()) + lastTaskSnapshotDiagnostics;
     }
     void showDetails(String id, View source) {
         if (panel == null || !(panel.getParent() instanceof FrameLayout host)) return;
@@ -1567,9 +1589,81 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void taskPageChanged(RecentTasksView page) {
         DockGeometry.Box area = taskFrame == null ? hubFrame : taskFrame;
         if (hubCard != null) {
-            taskSurface = page; if (page != null) { hubCard.contentSafeBounds(area); page.safeArea(hubCard.localArea(hubCard.contentArea(area)), hubCard.localFrame()); }
-            taskGlass = page == null ? null : hubCard.glass();
-            if (page != null && hubCard.ready()) page.previewsVisible();
+            PanelGlassSession cardGlass = hubCard.glass();
+            if (page == null) {
+                // A task-only capture must not leak into the launcher after leaving Recents.
+                if (taskGlass != null && taskGlass != cardGlass) {
+                    lastTaskGlassDiagnostics = taskGlass.diagnostics();
+                    taskGlass.close();
+                }
+                taskGlass = null;
+                taskSurface = null;
+                // A card capture borrowed by Recents may remain while the page is open,
+                // even after the optional panel blur switch is turned off. Release it
+                // only after returning to the launcher surface.
+                if (cardGlass != null && !prefs.panelBlur()) hubCard.dropGlass("effect-disabled");
+                return;
+            }
+            taskSurface = page;
+            if (area != null) {
+                hubCard.contentSafeBounds(area);
+                page.safeArea(hubCard.localArea(hubCard.contentArea(area)), hubCard.localFrame());
+            }
+            if (cardGlass != null) {
+                if (taskGlass != null && taskGlass != cardGlass) {
+                    lastTaskGlassDiagnostics = taskGlass.diagnostics();
+                    taskGlass.close();
+                }
+                taskGlass = cardGlass;
+                page.glass(taskGlass, false);
+                // Recents has its own wallpaper floor and task-snapshot lenses. Do not
+                // hold its entrance behind the launcher card's optional backdrop capture.
+                if (hub != null) hub.revealTasks(page);
+                return;
+            }
+            // The app-center card may have been prepared while panel blur was disabled,
+            // so it has no glass session to lend to Recents. Create a task-scoped session
+            // instead of making task-card optics depend on the launcher blur preference.
+            if (taskGlass != null && taskGlass.active() && display != null && taskGlass.matches(display)) {
+                page.glass(taskGlass, false);
+                // A pending backdrop texture must not delay the task page or its previews.
+                if (hub != null) hub.revealTasks(page);
+                return;
+            }
+            if (taskGlass != null) {
+                lastTaskGlassDiagnostics = taskGlass.diagnostics();
+                taskGlass.close();
+                taskGlass = null;
+            }
+            Display selected = Displays.selected(screenContext, prefs);
+            FrameLayout host = hubHost;
+            AppHubView owner = hub;
+            InterfaceCard card = hubCard;
+            if (selected != null && display != null && host != null && host.isAttachedToWindow()
+                    && selected.getDisplayId() == display.getDisplayId()
+                    && display.getDisplayId() != Display.DEFAULT_DISPLAY
+                    && display.getState() == Display.STATE_ON
+                    && PanelGlassSession.allowedForTasks(screenContext, prefs)) {
+                PanelGlassSession opening = new PanelGlassSession(screenContext, display);
+                opening.captureArea(new android.graphics.Rect(area.x(), area.y(), area.right(), area.bottom()));
+                taskGlass = opening;
+                page.glass(opening, false);
+                refreshBlurState();
+                // The task page and its snapshot lenses must remain visible even if
+                // system screenshot enumeration or backdrop preparation is slow/fails.
+                owner.revealTasks(page);
+                opening.capture(this,
+                        () -> taskGlass == opening && taskSurface == page && hub == owner && hubCard == card
+                                && hubHost == host && owner != null && owner.isAttachedToWindow() && !owner.closing()
+                                && display != null && opening.matches(display) && glassTargetSelected(opening)
+                                && display.getState() == Display.STATE_ON
+                                && PanelGlassSession.allowedForTasks(screenContext, prefs),
+                        () -> lastTaskGlassDiagnostics = opening.diagnostics());
+            } else {
+                page.glass(null, false);
+                if (host != null) host.setVisibility(View.VISIBLE);
+                if (owner != null) owner.revealTasks(page);
+            }
             return;
         }
         closeTaskGlass(); taskSurface = page;
@@ -1577,15 +1671,15 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (page != null) { hub.prepareTaskEntrance(); page.safeArea(area, panelFrame); }
         try { windows.updateViewLayout(hubHost, hubParameters(hub.expanded())); } catch (RuntimeException failure) { removeHubImmediately(); return; }
         if (page == null) return;
-        Display selected = Displays.selected(this, prefs);
-        if (selected != null && display != null && selected.getDisplayId() == display.getDisplayId() && display.getDisplayId() != Display.DEFAULT_DISPLAY && display.getState() == Display.STATE_ON && PanelGlassSession.allowed(screenContext, prefs)) {
+        Display selected = Displays.selected(screenContext, prefs);
+        if (selected != null && display != null && selected.getDisplayId() == display.getDisplayId() && display.getDisplayId() != Display.DEFAULT_DISPLAY && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext, prefs)) {
             PanelGlassSession opening = new PanelGlassSession(screenContext, display); opening.captureArea(new android.graphics.Rect(area.x(), area.y(), area.right(), area.bottom())); taskGlass = opening;
             AppHubView owner = hub; FrameLayout host = hubHost;
-            host.setVisibility(View.INVISIBLE); refreshBlurState();
+            refreshBlurState();
             opening.attach(page, true);
-            opening.capture(this, () -> taskGlass == opening && taskSurface == page && hub == owner && hubHost == host && owner.isAttachedToWindow() && !owner.closing() && display != null && opening.matches(display) && glassTargetSelected(opening) && display.getState() == Display.STATE_ON && PanelGlassSession.allowed(screenContext, prefs), () -> {
-                host.setVisibility(View.VISIBLE); owner.revealTasks(page); lastTaskGlassDiagnostics = opening.diagnostics();
-            });
+            // Showing Recents is independent of the optional backdrop capture.
+            owner.revealTasks(page);
+            opening.capture(this, () -> taskGlass == opening && taskSurface == page && hub == owner && hubHost == host && owner.isAttachedToWindow() && !owner.closing() && display != null && opening.matches(display) && glassTargetSelected(opening) && display.getState() == Display.STATE_ON && PanelGlassSession.allowedForTasks(screenContext, prefs), () -> lastTaskGlassDiagnostics = opening.diagnostics());
         } else { refreshBlurState(); hub.revealTasks(page); }
     }
     private void closeTaskGlass() {
@@ -1637,7 +1731,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
             @Override public void expand(boolean expanded) {
                 if (hub != owner[0] || hub == null || hubHost == null || !hubHost.isAttachedToWindow()) return;
                 syncHubDockBottomClearance();
-                if (hubCard != null) { hubCard.plateVisible(hub.showingTasks()); prepareHubCard(hubCard, hub); }
+                if (hubCard != null) { hubCard.plateVisible(InterfaceCard.plateVisibleForContent(hub)); prepareHubCard(hubCard, hub); }
                 WindowManager.LayoutParams layout = hubParameters(expanded);
                 if (!expanded) screenContext.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(hub.getWindowToken(), 0);
                 try { windows.updateViewLayout(hubHost, layout); } catch (RuntimeException e) { removeHubImmediately(); }
@@ -1677,7 +1771,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
         // physical bounds and input coordinate space stay fixed until completion.
         content.cardHosted();
         hubCard = new InterfaceCard(screenContext, prefs, content.showingTasks() ? InterfaceCard.TASKS : InterfaceCard.LAUNCHER, content, content::preparePanelPush, content::dispose);
-        hubCard.plateVisible(content.showingTasks());
+        hubCard.plateVisible(InterfaceCard.plateVisibleForContent(content));
         // The hub frame is already positioned below the optional status row.
         // Do not apply InterfaceCard's generic extra 10dp status-bar content padding.
         hubCard.contentOwnsInsets();
@@ -1726,10 +1820,10 @@ public final class CoverService extends AccessibilityService implements DisplayM
             if (hub != content || content.closing() || hubCard != card) return;
             startSceneBootstrap(card);
             taskGlass = content.showingTasks() ? card.glass() : null;
-            if (content.taskPage() != null) content.taskPage().previewsVisible();
+            if (content.taskPage() != null) { content.taskPage().glass(taskGlass, false); content.taskPage().previewsVisible(); }
             content.revealSidebar();
             if (hubSceneMotion) { setHubSceneProgress(hubSceneProgress); if (hubSceneProgress < 1 && panelAnimation == null) settleHubScene(true); }
-        }, hubPush != null || panelPush != null);
+        }, hubPush != null || panelPush != null, content.showingTasks());
         if (hub == content && content.showingTasks()) taskGlass = card.glass();
         if (card.ready()) { startSceneBootstrap(card); content.revealSidebar(); }
     }
@@ -1978,11 +2072,20 @@ public final class CoverService extends AccessibilityService implements DisplayM
     }
     private void requestTaskSnapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) {
         AppHubView target = hub;
-        if (target == null || !target.showingTasks() || !currentTaskDisplay(task.displayId())) { callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return; }
+        if (target == null || !target.showingTasks() || !currentTaskDisplay(task.displayId())) {
+            lastTaskSnapshotDiagnostics = "最近任务快照：请求前外屏状态已改变\n";
+            callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return;
+        }
         CoverApp.bridge(this).snapshot(task.displayId(), task, result -> {
             if (hub != target || !target.showingTasks() || !currentTaskDisplay(task.displayId())) {
-                if (result.bitmap() != null) result.bitmap().recycle(); callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return;
+                if (result.bitmap() != null) result.bitmap().recycle();
+                lastTaskSnapshotDiagnostics = "最近任务快照：返回时外屏状态已改变\n";
+                callback.accept(new ShizukuBridge.Snapshot(null, "外屏状态已改变")); return;
             }
+            android.graphics.Bitmap bitmap = result.bitmap();
+            lastTaskSnapshotDiagnostics = bitmap == null
+                ? "最近任务快照：失败 · " + result.message() + "\n"
+                : "最近任务快照：成功 · " + bitmap.getWidth() + "×" + bitmap.getHeight() + " · " + result.message() + "\n";
             callback.accept(result);
         });
     }

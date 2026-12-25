@@ -444,9 +444,25 @@ final class AppHubView extends PanelSurface {
         canvas.drawCircle(540, 760, 300, paint);
         return bitmap;
     }
+    void wallpaperPreferencesChanged() {
+        if (disposed) return;
+        loadLauncherWallpaper();
+        invalidate();
+        if (taskPage != null) taskPage.invalidate();
+    }
+    private void refreshWallpaperSurfaces() {
+        int surface = cardHosted ? 0xEB22272F : launcherWallpaper || Boolean.TRUE.equals(backdropBlur) ? 0xD916181C : Ui.SURFACE;
+        rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
+        catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+    }
     private void loadLauncherWallpaper() {
         String saved = prefs.launcherWallpaperUri();
-        if (saved == null || saved.isEmpty()) return;
+        if (saved == null || saved.isEmpty()) {
+            launcherWallpaper = false;
+            setBackground(null);
+            refreshWallpaperSurfaces();
+            return;
+        }
         try {
             int opacity = Math.max(0, Math.min(100, prefs.data.getInt("launcher_wallpaper_opacity", 100))) * 255 / 100;
             LauncherWallpaperDrawable wallpaper;
@@ -473,10 +489,13 @@ final class AppHubView extends PanelSurface {
                 wallpaper = new LauncherWallpaperDrawable(bitmap, zoom, horizontal, vertical, opacity);
             }
             setBackground(wallpaper); launcherWallpaper = true;
-            int surface = 0xD916181C;
-            rail.setBackground(Ui.background(getContext(), surface, AppLauncherStyle.panelRadius(getContext())));
-            catalog.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        } catch (Exception error) { prefs.launcherWallpaperUri(""); }
+            refreshWallpaperSurfaces();
+        } catch (Exception error) {
+            prefs.launcherWallpaperUri("");
+            launcherWallpaper = false;
+            setBackground(null);
+            refreshWallpaperSurfaces();
+        }
     }
     void setBackdropBlur(boolean enabled) {
         if (cardHosted) {

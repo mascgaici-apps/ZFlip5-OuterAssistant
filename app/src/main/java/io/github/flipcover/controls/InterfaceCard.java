@@ -25,6 +25,8 @@ final class InterfaceCard extends FrameLayout {
     static final Definition NOTIFICATIONS = new Definition("notifications", Material.TRANSPARENT, false, true, true);
     static final Definition TASKS = new Definition("tasks", Material.TRANSPARENT, false, true, true);
     static final Definition LAUNCHER = new Definition("launcher", Material.TRANSPARENT, false, true, false);
+    /** AppHubView paints its own wallpaper; the shell must never place an opaque plate behind it. */
+    static boolean plateVisibleForContent(View content) { return !(content instanceof AppHubView); }
     static Definition panel(String page) { return page.equals("controls") ? CONTROLS : page.equals("notifications") ? NOTIFICATIONS : new Definition(page, Material.FROSTED, false); }
     static android.animation.ValueAnimator motion(float from, float to) {
         android.animation.ValueAnimator animation = android.animation.ValueAnimator.ofFloat(from, to);
@@ -185,9 +187,12 @@ final class InterfaceCard extends FrameLayout {
     void dropGlass() { dropGlass("released"); }
     void dropGlass(String reason) { memoryFallback = true; glassState = reason; glass(null); setVisibility(VISIBLE); }
     void prepareGlass(AccessibilityService service, Display display, Prefs prefs, BooleanSupplier current, Runnable ready, boolean windowOnly) {
+        prepareGlass(service, display, prefs, current, ready, windowOnly, false);
+    }
+    void prepareGlass(AccessibilityService service, Display display, Prefs prefs, BooleanSupplier current, Runnable ready, boolean windowOnly, boolean independentTaskGlass) {
         if (closed || prepared) return;
         prepared = true;
-        String blocked = display == null ? "no-display" : display.getDisplayId() == Display.DEFAULT_DISPLAY ? "primary-display-rejected" : PanelGlassSession.blockedReason(getContext(), prefs);
+        String blocked = display == null ? "no-display" : display.getDisplayId() == Display.DEFAULT_DISPLAY ? "primary-display-rejected" : PanelGlassSession.blockedReason(getContext(), prefs, independentTaskGlass);
         if (blocked != null) { glassState = "blocked:" + blocked; ready.run(); return; }
         glassState = "preparing";
         glass = new PanelGlassSession(getContext(), display);

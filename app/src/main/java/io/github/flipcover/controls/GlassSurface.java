@@ -168,7 +168,7 @@ final class GlassSurface extends Drawable implements View.OnAttachStateChangeLis
         owner.addOnAttachStateChangeListener(this); refresh();
     }
     private void collectLetters(View view) { if (view instanceof TextView text) letters.add(new Letters(text)); if (view instanceof ViewGroup group) for (int i=0;i<group.getChildCount();i++) collectLetters(group.getChildAt(i)); }
-    void refresh() { for (Letters text : letters) text.apply(session.ready()); if (owner instanceof ControlSourceTabs tabs) tabs.glass(session); if (owner instanceof ControlRotationTabs tabs) tabs.glass(session); if (owner instanceof RecentTasksView tasks) tasks.glassReady(session.taskOptics()); owner.invalidate(); }
+    void refresh() { for (Letters text : letters) text.apply(session.ready()); if (owner instanceof ControlSourceTabs tabs) tabs.glass(session); if (owner instanceof ControlRotationTabs tabs) tabs.glass(session); owner.invalidate(); }
     void position() {
         if (closed || !owner.isShown() || !owner.getGlobalVisibleRect(visible)) return;
         matrix.reset(); owner.transformMatrixToGlobal(matrix); if (controlPaint) ControlFeedback.materialPosition(owner,matrix,controlBase,controlInverse,controlLocal,controlCombined); matrix.getValues(coordinates);

@@ -202,7 +202,12 @@ public final class ShizukuBridge {
                 android.graphics.Bitmap bitmap = bundle == null ? null : bundle.getParcelable("bitmap");
                 if (bitmap != null && (bitmap.getWidth() > 256 || bitmap.getHeight() > 256)) { bitmap.recycle(); bitmap = null; }
                 result = new Snapshot(bitmap, bundle == null ? "预览不可用" : bundle.getString("message", "预览不可用"), bundle != null && bundle.getBoolean("retryable"));
-            } catch (Exception error) { result = new Snapshot(null, "预览不可用"); }
+            } catch (Exception error) {
+                String detail = error.getMessage();
+                if (detail == null || detail.isBlank()) detail = "无详细信息";
+                if (detail.length() > 120) detail = detail.substring(0, 120);
+                result = new Snapshot(null, "快照调用失败：" + error.getClass().getSimpleName() + " · " + detail);
+            }
             Snapshot delivered = result; snapshotBusy.set(false); main.post(() -> callback.accept(delivered));
         });
     }

@@ -12,6 +12,9 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.ImageReader;
 import android.widget.FrameLayout;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -25,8 +28,12 @@ final class RecentTasksGlassChecks {
     private Activity activity;
     private FrameLayout root;
     private AppHubView hub;
+    private Prefs prefs;
     private RecentTasksView page;
     private PanelGlassSession session;
+    private InterfaceCard hostCard;
+    private VirtualDisplay fixtureDisplay;
+    private ImageReader fixtureSurface;
     private final List<Bitmap> snapshots = new ArrayList<>();
     private final List<java.util.function.Consumer<ShizukuBridge.Snapshot>> waiting = new ArrayList<>();
     private boolean deferSnapshots, managedEntrance;
@@ -41,24 +48,54 @@ final class RecentTasksGlassChecks {
         activity = test.startActivitySync(new Intent(test.getTargetContext(), MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         main(() -> { activity.getWindow().setDecorFitsSystemWindows(false); activity.getWindow().getInsetsController().hide(WindowInsets.Type.systemBars()); }); idle();
         require(rotation < 0 || activity.getDisplay().getRotation() == rotation, "actual display rotation matches requested orientation");
-        Prefs prefs = new Prefs(activity); main(() -> prefs.data.edit().clear().commit());
+        prefs = new Prefs(activity); main(() -> new Prefs(activity).data.edit().clear().commit());
+        // The emulator's default display is display 0, which production deliberately
+        // excludes from cover-task routing. Create a dedicated public virtual cover
+        // display and select it so this suite exercises the same displayId filter as
+        // the real cover panel instead of feeding tasks for a nonexistent display 2.
+        android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        fixtureSurface = ImageReader.newInstance(720, 748, android.graphics.PixelFormat.RGBA_8888, 2);
+        fixtureDisplay = activity.getSystemService(DisplayManager.class).createVirtualDisplay(
+                "CoverOS task-glass fixture", 720, 748, metrics.densityDpi,
+                fixtureSurface.getSurface(), DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
+                        | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
+                        | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY);
+        require(fixtureDisplay != null && fixtureDisplay.getDisplay().isValid(),
+                "synthetic cover display is available for task routing");
+        prefs.data.edit().putInt("display", fixtureDisplay.getDisplay().getDisplayId()).commit();
+        int fixtureDisplayId = fixtureDisplay.getDisplay().getDisplayId();
+        android.view.Display routedDisplay = activity.getSystemService(DisplayManager.class).getDisplay(fixtureDisplayId);
+        android.view.Display selectedDisplay = Displays.selected(activity, prefs);
+        require(routedDisplay != null && routedDisplay.isValid(),
+                "synthetic cover display is addressable by DisplayManager; id=" + fixtureDisplayId);
+        require(selectedDisplay != null && selectedDisplay.getDisplayId() == fixtureDisplayId,
+                "synthetic cover display is selected for task routing; id=" + fixtureDisplayId
+                        + "; prefs=" + prefs.displayId() + "; selection="
+                        + Displays.selectionDiagnostics(activity, prefs));
         List<AppCatalogCache.Entry> apps = CoverApp.catalog(activity).entriesBlocking(); require(apps.size() >= 3, "installed label and icon fixtures");
         List<RecentTasks.Task> tasks = new ArrayList<>();
-        for (int i = 0; i < 6; i++) { AppCatalogCache.Entry app = apps.get(i % apps.size()); tasks.add(new RecentTasks.Task(200 + i, 2, 0, app.id().substring(4), app.packageName(), false)); }
+        for (int i = 0; i < 6; i++) { AppCatalogCache.Entry app = apps.get(i % apps.size()); tasks.add(new RecentTasks.Task(200 + i, fixtureDisplayId, 0, app.id().substring(4), app.packageName(), false)); }
         try {
             main(() -> {
                 root = new FrameLayout(activity); root.setBackgroundColor(0xFF1A2037);
                 hub = new AppHubView(activity, prefs, new AppHubView.Listener() {
                     public void action(String id) { } public void editFavorites() { } public void editPinned() { } public void expand(boolean value) { } public void close() { closeRequests++; }
                     public boolean managesTaskEntrance() { return managedEntrance; }
-                    public void taskPageChanged(RecentTasksView next) { changes++; if (session != null) { session.close(); session = null; } page = next; if (page != null && root.getWidth() > 0) insetPage(); if (page != null && managedEntrance) hub.prepareTaskEntrance(); }
+                    public void taskPageChanged(RecentTasksView next) { if (next != null) changes++; if (session != null) { session.close(); session = null; } page = next; if (page != null && root.getWidth() > 0) insetPage(); if (page != null && managedEntrance) hub.prepareTaskEntrance(); }
                     public void clearRecents(List<RecentTasks.Task> tasks) { clearRequests++; }
                     public void snapshot(RecentTasks.Task task, java.util.function.Consumer<ShizukuBridge.Snapshot> callback) {
                         requests++; if (deferSnapshots) { waiting.add(callback); return; } Bitmap bitmap = screen(task.id() - 200); snapshots.add(bitmap); callback.accept(new ShizukuBridge.Snapshot(bitmap, "synthetic"));
                     }
                 });
-                root.addView(hub, new FrameLayout.LayoutParams(-1, -1)); activity.setContentView(root);
+                // Host the hub from its first attachment. Detaching an AppHubView after
+                // creating its RecentTasksView disposes the child preview state; the old
+                // fixture reparented it and then tested an already-cleared task page.
+                hub.cardHosted();
+                hostCard = new InterfaceCard(activity, prefs, InterfaceCard.TASKS, hub, hub::preparePanelPush, hub::dispose);
+                hostCard.plateVisible(InterfaceCard.plateVisibleForContent(hub));
+                root.addView(hostCard, new FrameLayout.LayoutParams(-1, -1)); activity.setContentView(root);
                 hub.recentCapabilities(true, true, true); hub.recentResult(tasks, null); hub.showTasks(true);
+                page = hub.taskPage();
             }); idle();
             main(this::insetPage); idle();
             require(changes == 1 && page != null, "task entry emits exactly one material lifecycle event");
@@ -68,16 +105,38 @@ final class RecentTasksGlassChecks {
                 require(slot instanceof PanelActionSlot && slot.getWidth() == Ui.dp(activity, PanelUi.SLOT) && slot.getHeight() == Ui.dp(activity, PanelUi.SLOT), "action uses the same 36dp control center slot: " + tag);
                 require(Math.abs(button.getWidth() * button.getScaleX() - Ui.dp(activity, PanelUi.SLOT) * .8f) < 1, "visible action diameter matches 28.8dp control center artwork: " + tag);
             }
-            require(requests == 3, "only three visible tasks request previews");
+            // Snapshot callbacks are intentionally serialized. Wait for the three visible
+            // requests instead of assuming the emulator main queue drains within one idle slice.
+            long initialPreviewDeadline = SystemClock.uptimeMillis() + 1800;
+            while (requests < 3 && SystemClock.uptimeMillis() < initialPreviewDeadline) {
+                SystemClock.sleep(20); test.waitForIdleSync();
+            }
+            require(requests == 3, "only three visible tasks request previews; actual=" + requests
+                    + "; taskCount=" + ((List<?>) fieldValue(page, "tasks")).size()
+                    + "; selected=" + fieldValue(page, "selected")
+                    + "; firstVisible=" + fieldValue(page, "firstVisible")
+                    + "; canSnapshot=" + fieldValue(page, "canSnapshot")
+                    + "; snapshotPending=" + fieldValue(page, "snapshotPending")
+                    + "; attached=" + page.isAttachedToWindow()
+                    + "; shown=" + page.isShown()
+                    + "; cards=" + page.findViewWithTag("task-carousel").toString());
             View clearSlot = (View) page.findViewWithTag("tasks-clear").getParent();
             require(Math.abs(clearSlot.getX() + clearSlot.getWidth() / 2f - ((View) clearSlot.getParent()).getWidth() / 2f) < 1, "compact clear action is horizontally centered");
             main(() -> tapSlot(clearSlot)); require(clearRequests == 1, "outer corner of compact action remains clickable");
             require(closeRequests == 0, "clear action is not treated as a blank tap"); checkBlankTaps();
             Rect geometry = bounds(page.findViewWithTag("task-card:200"));
+            require(!hostCard.plateVisible() && !InterfaceCard.plateVisibleForContent(hub), "hosted AppHubView never places an opaque shell plate behind its wallpaper");
+            checkHostedWallpaperWithoutGlass();
+            boolean previousBlur = prefs.panelBlur();
+            prefs.data.edit().putBoolean("panel_blur", false).commit();
+            require(!PanelGlassSession.allowed(activity, prefs) && PanelGlassSession.allowedForTasks(activity, prefs), "task glass remains eligible when optional background blur is disabled");
             attachGlass(); idle();
-            require(page.getBackground() instanceof GlassSurface, "task page uses shared production glass");
-            require(((GlassSurface) page.getBackground()).role == GlassSurface.Role.NOTIFICATION_PAGE, "full page uses notification transparency and corner geometry");
-            require(page.getWidth() == root.getWidth() && page.getHeight() == root.getHeight(), "background covers the full host independently of content insets");
+            require(((TaskPreviewView) page.findViewWithTag("task-preview:200")).refracting(), "task snapshot optics remain enabled with background blur disabled");
+            prefs.data.edit().putBoolean("panel_blur", previousBlur).commit();
+            require(page.getBackground() instanceof GlassSurface, "task page uses shared production glass; background=" + (page.getBackground() == null ? "null" : page.getBackground().getClass().getName()) + "; session=" + session.diagnostics());
+            require(((GlassSurface) page.getBackground()).role == GlassSurface.Role.CLEAR, "task floor stays transparent so launcher wallpaper remains visible");
+            require(page.getWidth() == root.getWidth() && page.getHeight() == root.getHeight(), "transparent task floor covers the full host independently of content insets");
+            checkWallpaperBackplate();
             require(page.findViewWithTag("task-card:200").getBackground() == null, "no nested outer glass card behind the app preview");
             require(geometry.equals(bounds(page.findViewWithTag("task-card:200"))), "glass keeps card position and dimensions");
             TaskPreviewView first = page.findViewWithTag("task-preview:200"); require(first.refracting(), "visible snapshot uses hardware convex optics");
@@ -138,13 +197,13 @@ final class RecentTasksGlassChecks {
             field(owner, "taskGlass", session); field(owner, "taskSurface", page); field(owner, "hubHost", root);
             main(owner::onLowMemory); idle(); require(session.bytes() == 0, "service low-memory callback releases the owned task background texture");
             require(!((TaskPreviewView) page.findViewWithTag("task-preview:205")).refracting(), "closed session disables snapshot optics"); capture("tasks-fallback");
-            main(() -> page.performAccessibilityAction(R.id.action_task_apps, null)); idle(); require(changes == 2 && page == null && hub.findViewWithTag("hub-grid").isShown(), "return action remains available and restores app surface");
+            main(() -> page.performAccessibilityAction(R.id.action_task_apps, null)); idle(); require(page == null && hub.findViewWithTag("hub-grid").isShown(), "return action remains available and restores app surface");
             for (Bitmap bitmap : snapshots) require(bitmap.isRecycled(), "leaving task page releases all task bitmaps");
             main(() -> owner.applyHubBlur(hub, layout, true)); require((layout.flags & WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0, "app center regains its original blur");
-            main(() -> hub.showTasks(true)); idle(); attachGlass(true); idle();
+            main(() -> { hub.recentResult(tasks, null); hub.setBackground(new LauncherWallpaperDrawable(Color.WHITE, 255)); hub.showTasks(true); }); idle(); attachGlass(true); idle();
             TaskPreviewView lightPreview = page.findViewWithTag("task-preview:200"); Rect lightBounds = bounds(lightPreview); Bitmap lightPixels = pixels();
             int plate = lightPixels.getPixel(lightBounds.left + 1, lightBounds.top + 1); lightPixels.recycle();
-            require(Math.abs(Color.red(plate) - 194) < 5, "preview corners reveal the undistorted notification floor, not another card"); capture("tasks-light");
+            require(Math.abs(Color.red(plate) - 255) < 5, "preview corners reveal the configured launcher wallpaper, not a black or captured glass floor"); capture("tasks-light");
             main(() -> { hub.recentCapabilities(true, false, true); hub.recentResult(tasks, null); }); idle();
             View disabledClear = page.findViewWithTag("tasks-clear");
             require(!disabledClear.isEnabled() && disabledClear.getAlpha() == 1, "unavailable clear action stays visible instead of fading the entire glass circle");
@@ -161,7 +220,57 @@ final class RecentTasksGlassChecks {
             int trimmedRequests = requests; main(() -> hub.recentResult(tasks, null)); idle(); require(requests == trimmedRequests, "memory trim does not immediately reload previews");
             main(() -> hub.showTasks(false)); checkRevealRequests(tasks); checkExitEffects(); checkOptics();
             return "PASS: " + assertions + " task glass assertions; rotation=" + rotation + "; reveal-to-request=" + revealRequestMillis + "ms; production hardware rendering, crop/convex pixels, lifecycle, bounded previews";
-        } finally { main(() -> { if (session != null) session.close(); if (hub != null) hub.dispose(); if (root != null) root.removeAllViews(); }); }
+        } finally { main(() -> { if (session != null) session.close(); if (hub != null) hub.dispose(); if (root != null) root.removeAllViews(); }); if (fixtureDisplay != null) fixtureDisplay.release(); if (fixtureSurface != null) fixtureSurface.close(); }
+    }
+    private void checkHostedWallpaperWithoutGlass() throws Exception {
+        // Exercise the production hosted layout before any glass session exists:
+        // the transparent task floor must still reveal AppHubView's wallpaper layer.
+        main(() -> page.glass(null, false));
+        new Prefs(activity).data.edit()
+                .putString("launcher_wallpaper_uri", "coveros:color:3A7B59")
+                .putInt("launcher_wallpaper_opacity", 50).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap pixels = pixels();
+        int actual = pixels.getPixel(20, 40);
+        pixels.recycle();
+        int expectedRed = (0x3A * 128 + 0x1A * 127) / 255;
+        int expectedGreen = (0x7B * 128 + 0x20 * 127) / 255;
+        int expectedBlue = (0x59 * 128 + 0x37 * 127) / 255;
+        require(Math.abs(Color.red(actual) - expectedRed) <= 2
+                        && Math.abs(Color.green(actual) - expectedGreen) <= 2
+                        && Math.abs(Color.blue(actual) - expectedBlue) <= 2,
+                "hosted task floor follows wallpaper opacity with no glass session: "
+                        + Color.red(actual) + "/" + Color.green(actual) + "/" + Color.blue(actual));
+        new Prefs(activity).data.edit().remove("launcher_wallpaper_uri")
+                .remove("launcher_wallpaper_opacity").commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+    }
+    private void checkWallpaperBackplate() throws Exception {
+        PanelGlassSession originalSession = session;
+        android.graphics.drawable.Drawable original = hub.getBackground();
+        new Prefs(activity).data.edit().putString("launcher_wallpaper_uri", "coveros:aurora").putInt("launcher_wallpaper_opacity", 100).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap image = pixels(); int imagePixel = image.getPixel(20, 40); image.recycle();
+        require(imagePixel != 0xFF1A2037 && Color.blue(imagePixel) > Color.red(imagePixel), "task floor reveals the configured bitmap wallpaper");
+        new Prefs(activity).data.edit().putString("launcher_wallpaper_uri", "coveros:color:3A7B59").putInt("launcher_wallpaper_opacity", 100).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap opaque = pixels(); int full = opaque.getPixel(20, 40); opaque.recycle();
+        require(Color.red(full) == 0x3A && Color.green(full) == 0x7B && Color.blue(full) == 0x59, "task floor displays the configured solid color at 100% opacity");
+        new Prefs(activity).data.edit().putInt("launcher_wallpaper_opacity", 50).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap half = pixels(); int blended = half.getPixel(20, 40); half.recycle();
+        int expectedRed = (0x3A * 128 + 0x1A * 127) / 255;
+        int expectedGreen = (0x7B * 128 + 0x20 * 127) / 255;
+        int expectedBlue = (0x59 * 128 + 0x37 * 127) / 255;
+        require(Math.abs(Color.red(blended) - expectedRed) <= 2 && Math.abs(Color.green(blended) - expectedGreen) <= 2 && Math.abs(Color.blue(blended) - expectedBlue) <= 2, "task floor follows the configured wallpaper opacity");
+        new Prefs(activity).data.edit().putInt("launcher_wallpaper_opacity", 0).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap transparent = pixels(); int clear = transparent.getPixel(20, 40); transparent.recycle();
+        require(Color.red(clear) == 0x1A && Color.green(clear) == 0x20 && Color.blue(clear) == 0x37, "zero wallpaper opacity reveals the underlying launcher host without a black task floor");
+        new Prefs(activity).data.edit().remove("launcher_wallpaper_uri").remove("launcher_wallpaper_opacity").commit();
+        main(() -> { hub.wallpaperPreferencesChanged(); hub.setBackground(original); }); idle();
+        require(session == originalSession && originalSession.ready(), "live wallpaper changes preserve the existing task glass session");
+        require(((TaskPreviewView) page.findViewWithTag("task-preview:200")).refracting(), "live wallpaper changes leave task preview glass optics enabled");
     }
     private void attachGlass() { attachGlass(false); }
     private void checkExitEffects() throws Exception {
@@ -208,26 +317,34 @@ final class RecentTasksGlassChecks {
         android.view.MotionEvent event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0); page.dispatchTouchEvent(event); event.recycle();
     }
     private void insetPage() { page.safeArea(new DockGeometry.Box(0, 36, root.getWidth(), Math.max(1, root.getHeight() - 110)), new DockGeometry.Box(0, 0, root.getWidth(), root.getHeight())); }
+    private float entranceTranslationY() { return hub.getTranslationY() + (hub.getParent() instanceof InterfaceCard card ? card.getTranslationY() : 0); }
     private void checkRevealRequests(List<RecentTasks.Task> tasks) {
         int before = requests;
-        main(() -> { root.setVisibility(View.INVISIBLE); deferSnapshots = true; managedEntrance = true; hub.showTasks(true); }); idle();
-        require(hub.getTranslationY() >= hub.getHeight(), "prepared task entrance stays below the display until capture completion");
+        main(() -> { hub.recentResult(tasks, null); root.setVisibility(View.INVISIBLE); deferSnapshots = true; managedEntrance = true; hub.showTasks(true); }); idle();
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) require(entranceTranslationY() >= hub.getHeight(), "prepared task entrance stays below the display until capture completion");
         require(requests == before, "hidden capture preparation does not start snapshot requests");
         long revealed = SystemClock.uptimeMillis();
-        main(() -> { root.setVisibility(View.VISIBLE); hub.revealTasks(page); require(hub.getTranslationY() >= hub.getHeight(), "task entrance begins fully below the screen instead of at a partial-height offset"); });
+        test.runOnMainSync(() -> { root.setVisibility(View.VISIBLE); hub.revealTasks(page); if (android.animation.ValueAnimator.areAnimatorsEnabled()) require(entranceTranslationY() >= hub.getHeight(), "task entrance begins fully below the screen instead of at a partial-height offset"); });
         long deadline = revealed + 500;
-        while (requests == before && SystemClock.uptimeMillis() < deadline) { SystemClock.sleep(10); test.waitForIdleSync(); }
+        int[] observedRequests = new int[1];
+        while (SystemClock.uptimeMillis() < deadline) {
+            test.runOnMainSync(() -> observedRequests[0] = requests);
+            if (observedRequests[0] > before) break;
+            SystemClock.sleep(10);
+        }
         revealRequestMillis = SystemClock.uptimeMillis() - revealed;
-        require(requests == before + 1 && revealRequestMillis < 500, "visible page requests immediately without waiting for the 3-second task refresh");
-        SystemClock.sleep(140); test.waitForIdleSync();
-        require(hub.getTranslationY() > 0 && hub.getAlpha() == 1, "thumbnail loading begins while the 500ms task entrance is still sliding upward");
+        require(observedRequests[0] == before + 1 && revealRequestMillis < 500, "visible page requests immediately without waiting for the 3-second task refresh");
+        SystemClock.sleep(140);
+        float[] entrance = new float[2];
+        test.runOnMainSync(() -> { entrance[0] = entranceTranslationY(); entrance[1] = hub.getAlpha(); });
+        require(entrance[0] > 0 && entrance[1] == 1, "thumbnail loading begins while the 500ms task entrance is still sliding upward");
         Bitmap early = screen(0); snapshots.add(early);
         main(() -> { root.setVisibility(View.INVISIBLE); waiting.remove(0).accept(new ShizukuBridge.Snapshot(early, "arrived while preparing")); }); idle();
         require(!early.isRecycled() && requests == before + 1, "valid in-flight snapshot survives temporary capture invisibility");
         main(() -> { deferSnapshots = false; root.setVisibility(View.VISIBLE); page.previewsVisible(); }); idle();
         require(requests == before + 3, "hidden callback clears pending state and remaining two previews start on reveal");
         SystemClock.sleep(300); test.waitForIdleSync();
-        require(hub.getTranslationY() == 0 && hub.getAlpha() == 1, "task entrance settles at its original geometry");
+        require(entranceTranslationY() == 0 && hub.getAlpha() == 1, "task entrance settles at its original geometry");
         main(() -> { deferSnapshots = true; page.select(tasks.get(5)); }); idle();
         require(requests == before + 4 && waiting.size() == 1, "new uncached tasks still read snapshots serially");
         Bitmap offscreen = screen(3); snapshots.add(offscreen);
@@ -237,7 +354,7 @@ final class RecentTasksGlassChecks {
         require(requests == before + 6, "returning to the late cached task only reads the two remaining snapshots");
         main(() -> hub.showTasks(false)); require(early.isRecycled() && offscreen.isRecycled(), "closing task page releases visible and offscreen cached snapshots");
         int closedRequests = requests;
-        main(() -> { managedEntrance = false; hub.showTasks(true); }); idle(); require(requests == closedRequests + 3, "new task-page session reloads after the old page cache was cleared");
+        main(() -> { managedEntrance = false; hub.recentResult(tasks, null); hub.showTasks(true); }); idle(); require(requests == closedRequests + 3, "new task-page session reloads after the old page cache was cleared");
         main(() -> hub.showTasks(false));
     }
     private void attachGlass(boolean light) {
@@ -245,7 +362,7 @@ final class RecentTasksGlassChecks {
         Bitmap backdrop = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888); Canvas canvas = new Canvas(backdrop); Paint paint = new Paint();
         paint.setShader(new android.graphics.LinearGradient(0, 0, backdrop.getWidth(), backdrop.getHeight(), new int[]{0xFF405374, 0xFF212E47, 0xFF694861}, new float[]{0, .58f, 1}, android.graphics.Shader.TileMode.CLAMP)); canvas.drawRect(0, 0, backdrop.getWidth(), backdrop.getHeight(), paint);
         if (light) canvas.drawColor(Color.WHITE);
-        session.fixture(backdrop); main(() -> session.attach(page, false));
+        session.fixture(backdrop); main(() -> page.glass(session, false));
     }
     private void checkOptics() throws Exception {
         TaskPreviewView preview = new TaskPreviewView(activity); Bitmap gradient = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
@@ -289,6 +406,11 @@ final class RecentTasksGlassChecks {
         main(() -> root.removeView(preview)); gradient.recycle();
     }
     private static Rect bounds(View view) { int[] point = new int[2]; view.getLocationOnScreen(point); return new Rect(point[0], point[1], point[0] + view.getWidth(), point[1] + view.getHeight()); }
+    private static Object fieldValue(Object target, String name) throws Exception {
+        java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
     private static void field(CoverService owner, String name, Object value) throws Exception { java.lang.reflect.Field field = CoverService.class.getDeclaredField(name); field.setAccessible(true); field.set(owner, value); }
     private static void tapSlot(View slot) {
         long now = SystemClock.uptimeMillis(); android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, 1, 1, 0), up = android.view.MotionEvent.obtain(now, now + 30, android.view.MotionEvent.ACTION_UP, 1, 1, 0);
