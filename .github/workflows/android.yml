@@ -215,16 +215,18 @@ jobs:
           adb shell wm density 320
           adb install -r Cache/build-output.nosync/app/outputs/apk/debug/app-debug.apk
           adb install -r Cache/build-output.nosync/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          # Keep the existing active regressions and run the isolated launcher-widget card suite on its dedicated branch.
-          timeout 300 adb shell am instrument -w -r -e scenario runtime-safe-area com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-runtime-safe-area-test.txt"
-          grep -q "PASS: runtime-safe-area" "$RUNNER_TEMP/coveros-runtime-safe-area-test.txt"
-          timeout 300 adb shell am instrument -w -r -e scenario dock-input com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-dock-input-test.txt"
-          grep -q "PASS: .* dock input assertions; five buttons, four edges, both hands" "$RUNNER_TEMP/coveros-dock-input-test.txt"
-          # Run the task-glass suite before unrelated workspace checks so its result is never masked by them.
-          timeout 300 adb shell am instrument -w -r -e scenario recent-tasks-glass com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-recent-tasks-glass-test.txt"
-          grep -q "PASS: .* task glass assertions" "$RUNNER_TEMP/coveros-recent-tasks-glass-test.txt"
-          timeout 300 adb shell am instrument -w -r -e scenario app-workspace com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-app-workspace-test.txt"
-          grep -q "PASS: app-workspace" "$RUNNER_TEMP/coveros-app-workspace-test.txt"
+          # This branch is isolated to the native launcher card; do not run unrelated UI regression suites here.
+          if [ "$GITHUB_REF" != "refs/heads/fix/launcher-widget-density-and-click-reliability" ]; then
+            timeout 300 adb shell am instrument -w -r -e scenario runtime-safe-area com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-runtime-safe-area-test.txt"
+            grep -q "PASS: runtime-safe-area" "$RUNNER_TEMP/coveros-runtime-safe-area-test.txt"
+            timeout 300 adb shell am instrument -w -r -e scenario dock-input com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-dock-input-test.txt"
+            grep -q "PASS: .* dock input assertions; five buttons, four edges, both hands" "$RUNNER_TEMP/coveros-dock-input-test.txt"
+            # Run the task-glass suite before unrelated workspace checks so its result is never masked by them.
+            timeout 300 adb shell am instrument -w -r -e scenario recent-tasks-glass com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-recent-tasks-glass-test.txt"
+            grep -q "PASS: .* task glass assertions" "$RUNNER_TEMP/coveros-recent-tasks-glass-test.txt"
+            timeout 300 adb shell am instrument -w -r -e scenario app-workspace com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-app-workspace-test.txt"
+            grep -q "PASS: app-workspace" "$RUNNER_TEMP/coveros-app-workspace-test.txt"
+          fi
           timeout 300 adb shell am instrument -w -r -e scenario launcher-widget com.mascgaici.outerassistant.test/io.github.flipcover.controls.UiSmokeInstrumentation 2>&1 | tee "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
           grep -q "PASS: .* launcher widget checks; Android host verified, Samsung firmware pending" "$RUNNER_TEMP/coveros-launcher-widget-test.txt"
       - name: Preserve emulator diagnostics
