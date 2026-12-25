@@ -87,12 +87,15 @@ final class RecentTasksGlassChecks {
                         requests++; if (deferSnapshots) { waiting.add(callback); return; } Bitmap bitmap = screen(task.id() - 200); snapshots.add(bitmap); callback.accept(new ShizukuBridge.Snapshot(bitmap, "synthetic"));
                     }
                 });
-                root.addView(hub, new FrameLayout.LayoutParams(-1, -1)); activity.setContentView(root);
-                hub.recentCapabilities(true, true, true); hub.recentResult(tasks, null); hub.showTasks(true);
-                root.removeView(hub); hub.cardHosted();
+                // Host the hub from its first attachment. Detaching an AppHubView after
+                // creating its RecentTasksView disposes the child preview state; the old
+                // fixture reparented it and then tested an already-cleared task page.
+                hub.cardHosted();
                 hostCard = new InterfaceCard(activity, prefs, InterfaceCard.TASKS, hub, hub::preparePanelPush, hub::dispose);
                 hostCard.plateVisible(InterfaceCard.plateVisibleForContent(hub));
-                root.addView(hostCard, new FrameLayout.LayoutParams(-1, -1)); page = hub.taskPage();
+                root.addView(hostCard, new FrameLayout.LayoutParams(-1, -1)); activity.setContentView(root);
+                hub.recentCapabilities(true, true, true); hub.recentResult(tasks, null); hub.showTasks(true);
+                page = hub.taskPage();
             }); idle();
             main(this::insetPage); idle();
             require(changes == 1 && page != null, "task entry emits exactly one material lifecycle event");
