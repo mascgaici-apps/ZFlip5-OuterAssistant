@@ -1,7 +1,15 @@
 pluginManagement {
-    // Resolve Kotlin plugin markers directly from the Plugin Portal before
-    // consulting Android/Maven repositories. AGP itself remains available
-    // from Google's Maven repository.
+    // Resolve the Android Gradle Plugin from its canonical Google Maven
+    // artifact directly. This avoids depending on the separate plugin-marker
+    // artifact during CI resolution; Kotlin plugins continue using their
+    // normal plugin-marker resolution from the Plugin Portal.
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == 'com.android.application') {
+                useModule("com.android.tools.build:gradle:${requested.version}")
+            }
+        }
+    }
     repositories { gradlePluginPortal(); google(); mavenCentral() }
 }
 dependencyResolutionManagement {

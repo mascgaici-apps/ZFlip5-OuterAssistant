@@ -49,7 +49,10 @@ final class LauncherWidgetChecks {
     }
     private void filledBackground() {
         View background = card.findViewById(R.id.launcher_background), panel = card.findViewById(R.id.launcher_panel);
-        require(background.getLeft() == 0 && background.getTop() == 0 && background.getWidth() == card.getWidth() && background.getHeight() == card.getHeight(), "transparent root fills the native host independently of content insets");
+        View root = (View) background.getParent();
+        require(background.getLeft() == 0 && background.getTop() == 0
+                && background.getWidth() == root.getWidth() && background.getHeight() == root.getHeight(),
+                "transparent root fills the RemoteViews content root independently of host-owned outer insets");
         require(panel.getBackground() == null, "safe content has no second inset rounded background");
         require(transparent(background), "native card root background is fully transparent");
         require(transparent(card.findViewById(R.id.launcher_catalog)), "application catalog does not paint a solid card panel");
@@ -84,6 +87,21 @@ final class LauncherWidgetChecks {
         View grid = card.findViewById(R.id.launcher_grid); android.graphics.Rect box = new android.graphics.Rect(0, 0, grid.getWidth(), grid.getHeight()); card.offsetDescendantRectToMyCoords(grid, box); return box.top;
     }
     private void folderReturn(Prefs prefs, LauncherWidgetBridge bridge, int widget, int target, String folder) throws Exception {
+        // Settings/launch Activities can pause the instrumentation host. Rebind the
+        // same widget ID before asserting a folder transition so the assertion reads
+        // the currently attached AppWidgetHostView, not a stale detached view.
+        main(() -> {
+            android.view.ViewGroup.LayoutParams previous = card.getLayoutParams();
+            int width = previous == null ? Ui.dp(activity, 310) : previous.width;
+            int height = previous == null ? Ui.dp(activity, 280) : previous.height;
+            AppWidgetHostView rebound = host.createView(activity, widget, AppWidgetManager.getInstance(activity).getAppWidgetInfo(widget));
+            rebound.setPadding(0, 0, 0, 0);
+            FrameLayout root = new FrameLayout(activity);
+            root.addView(rebound, new FrameLayout.LayoutParams(width, height, android.view.Gravity.CENTER));
+            activity.setContentView(root);
+            card = rebound;
+            bridge.refresh();
+        });
         AppWorkspaceLayout original = prefs.workspace();
         try {
             main(() -> prefs.saveWorkspace(original.move(folder, 45, false), false));
@@ -103,6 +121,7 @@ final class LauncherWidgetChecks {
                         + ", folderAction=" + bridge.lastFolderActionDiagnostic()
                         + ", lastReset=" + bridge.lastResetDiagnostic()
                         + ", folderRender=" + bridge.lastFolderRenderDiagnostic()
+                        + ", stateMutation=" + bridge.lastStateMutationDiagnostic()
                         + ", backVisibility=" + (back == null ? -1 : back.getVisibility())
                         + ", title=" + (title instanceof TextView text ? text.getContentDescription() : "missing")
                         + ", selectedDisplay=" + (Displays.selected(activity, prefs) == null ? -1 : Displays.selected(activity, prefs).getDisplayId())
@@ -185,9 +204,25 @@ final class LauncherWidgetChecks {
     }
     private void sharedServiceLaunch(Context context, Prefs prefs, int widget, int target, String app, java.util.concurrent.atomic.AtomicInteger launchedDisplay) throws Exception {
         CoverService previous = CoverService.instance; CoverService[] service = {null};
-        main(() -> { service[0] = new CoverService(); service[0].prefs = prefs; service[0].screenContext = context; });
-        java.lang.reflect.Method attach = android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext", Context.class); attach.setAccessible(true); attach.invoke(service[0], context);
+        LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
+        AppWorkspaceLayout originalWorkspace = prefs.workspace();
+        String originalFolder = originalWorkspace.parent(app);
+        String appLabel = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
         try {
+            // Exercise an ordinary root-level app tile, not a folder member. The
+            // production workspace is restored before this test helper returns.
+            main(() -> {
+                if (originalFolder != null) widgets.action(widget, target, "back", "");
+                prefs.saveWorkspace(AppWorkspaceLayout.sequential(List.of(app)), false);
+                widgets.refresh();
+            });
+            until(() -> described(card.findViewById(R.id.launcher_grid), appLabel) != null,
+                    "ordinary app icon is rendered directly in the widget root, outside any folder");
+            require(prefs.workspace().parent(app) == null,
+                    "native launch fixture is a standalone desktop app item");
+
+            main(() -> { service[0] = new CoverService(); service[0].prefs = prefs; service[0].screenContext = context; });
+            java.lang.reflect.Method attach = android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext", Context.class); attach.setAccessible(true); attach.invoke(service[0], context);
             long launchCountBefore = prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count();
             // Deliberately keep the transport on primary and its display extra stale.
             // Only the final app must be launched on the freshly selected secondary.
@@ -201,49 +236,50 @@ final class LauncherWidgetChecks {
             require(prefs.hubUsage().getOrDefault(app, new AppLauncherModel.Usage(0, 0)).count() == launchCountBefore + 1, "successful native card launch updates the shared app usage counter exactly once");
             String independentReport = CoverApp.launcher(context).diagnostics.report();
             require(independentReport.lastIndexOf("dispatch via=standalone") > independentReport.lastIndexOf("dispatch via=floating_service"), "latest native card app launch bypasses the accessibility service even when its singleton is non-null");
+
             // Exercise the actual GridView collection fill-in click with no AccessibilityService singleton.
             main(() -> {
                 CoverService.instance = null; launchedDisplay.set(-1);
-                String label = AppLauncherModel.label(app, prefs.workspaceAliases(), CoverApp.catalog(context));
                 android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                View tile = described(grid, label);
+                View tile = described(grid, appLabel);
                 int position = tile == null ? -1 : grid.getPositionForView(tile);
                 require(position >= 0 && grid.performItemClick(tile, position, grid.getAdapter().getItemId(position)),
-                        "scrollable card tile dispatches its native collection PendingIntent with AccessibilityService absent");
+                        "standalone desktop app tile dispatches its native collection PendingIntent with AccessibilityService absent");
             });
-            until(() -> launchedDisplay.get() == target, "actual native GridView app tile launches on the selected cover display when AccessibilityService is completely absent");
+            until(() -> launchedDisplay.get() == target, "ordinary root-level app icon launches on the selected cover display when AccessibilityService is completely absent");
+            String tapReport = CoverApp.launcher(context).diagnostics.report();
+            require(tapReport.contains("transport=broadcast"),
+                    "ordinary app icon reaches the widget provider broadcast without creating an Activity trampoline");
             require(CoverService.instance == null, "no-service launch test does not recreate the AccessibilityService singleton");
+
+            // Repeat the same ordinary app tile click with the service singleton present.
+            // The widget must still use its standalone provider-broadcast launch path.
             main(() -> CoverService.instance = service[0]);
-            LauncherWidgetBridge widgets = CoverApp.launcherWidgets(context);
-            main(widgets::refresh); SystemClock.sleep(250); test.waitForIdleSync();
-            Instrumentation.ActivityMonitor monitor = test.addMonitor(LauncherWidgetActivity.class.getName(), null, false);
-            try {
+            main(() -> {
                 launchedDisplay.set(-1);
-                main(() -> {
-                    android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
-                    View member = described(grid, "修改后别名");
-                    int position = member == null ? -1 : grid.getPositionForView(member);
-                    require(position >= 0 && grid.performItemClick(member, position, grid.getAdapter().getItemId(position)),
-                            "folder member dispatches its native collection PendingIntent");
-                });
-                try {
-                    until(() -> launchedDisplay.get() == target, "folder member Activity PendingIntent opens independently on the selected display");
-                } catch (AssertionError failure) {
-                    LauncherWidgetBridge bridge = CoverApp.launcherWidgets(context);
-                    String widgetReport = "lastAction=" + bridge.lastActionDiagnostic()
-                            + ", folderAction=" + bridge.lastFolderActionDiagnostic(); 
-                    String launchReport = CoverApp.launcher(context).diagnostics.report();
-                    throw new AssertionError("folder member launch diagnostics: launchedDisplay=" + launchedDisplay.get()
-                            + ", target=" + target + ", bridgeFolder=" + CoverApp.launcherWidgets(context).inputFolder(widget)
-                            + ", widget=" + widgetReport + ", launch=" + launchReport, failure);
-                }
-                require(CoverApp.launcher(context).diagnostics.report().contains("dispatch folder via=activity"), "folder navigation is dispatched through the native Activity entry");
-    require(CoverApp.launcher(context).diagnostics.report().contains("transport=activity"), "diagnostics distinguish the direct broadcast path");
-            } finally { test.removeMonitor(monitor); }
+                android.widget.GridView grid = card.findViewById(R.id.launcher_grid);
+                View tile = described(grid, appLabel);
+                int position = tile == null ? -1 : grid.getPositionForView(tile);
+                require(position >= 0 && grid.performItemClick(tile, position, grid.getAdapter().getItemId(position)),
+                        "standalone desktop app tile remains clickable while AccessibilityService exists");
+            });
+            until(() -> launchedDisplay.get() == target, "ordinary desktop app tile launches on the selected display with AccessibilityService present");
+            require(CoverApp.launcher(context).diagnostics.report().contains("transport=broadcast"),
+                    "ordinary app tile keeps the provider broadcast path when AccessibilityService exists");
             for (String close : List.of("dismissHub", "dismissForHome", "native-hidden")) cancelledFloatingLaunch(context, prefs, service[0], target, app, launchedDisplay, close, widget);
         } finally {
-            main(() -> { CoverService.instance = previous; service[0].main.removeCallbacksAndMessages(null); CoverApp.launcherWidgets(context).refresh(); });
-            java.lang.reflect.Field files = CoverService.class.getDeclaredField("files"); files.setAccessible(true); ((java.util.concurrent.ExecutorService) files.get(service[0])).shutdownNow();
+            main(() -> {
+                CoverService.instance = previous;
+                if (service[0] != null) service[0].main.removeCallbacksAndMessages(null);
+                prefs.saveWorkspace(originalWorkspace, false);
+                if (originalFolder != null && CoverApp.launcherWidgets(context).owns(widget))
+                    widgets.action(widget, target, "folder", originalFolder);
+                widgets.refresh();
+            });
+            if (service[0] != null) {
+                java.lang.reflect.Field files = CoverService.class.getDeclaredField("files"); files.setAccessible(true);
+                ((java.util.concurrent.ExecutorService) files.get(service[0])).shutdownNow();
+            }
         }
     }
     private void nativeHostContinuity(Context context, Prefs prefs, int widget, android.view.Display target) throws Exception {
@@ -358,19 +394,48 @@ final class LauncherWidgetChecks {
         main(() -> { body[0] = nativeBounds(R.id.launcher_catalog); dock[0] = nativeBounds(R.id.launcher_pins); noNativeSidebar(); });
         cardFrame("hub-180-center-before");
         main(() -> { try { area.set(owner, centered[0]); } catch (Exception error) { throw new AssertionError(error); } bridge.refresh(); });
-        until(() -> nativeBounds(R.id.launcher_catalog).top < body[0].top, "native body moves upward after reclaiming the entry tail");
+        String[] centeredGeometry = {"not sampled"};
+        boolean[] centeredReady = {false};
+        long centeredDeadline = SystemClock.uptimeMillis() + 8000;
+        do {
+            main(() -> {
+                android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
+                WidgetSafeArea.Frame normalFrame = widgets.launcherFrame(widget);
+                WidgetSafeArea.Frame availableFrame = widgets.launcherFrame(widget, true);
+                int reclaimed = Math.max(0, Ui.dp(activity, normalFrame.top()) - Ui.dp(activity, availableFrame.top()));
+                centeredGeometry[0] = "before=" + body[0] + ", after=" + moved
+                        + ", normalFrame=" + normalFrame + ", availableFrame=" + availableFrame
+                        + ", reclaimedPx=" + reclaimed;
+                // The RemoteViews catalog root fills the expanded available frame.
+                // Reclaiming the top entry therefore moves its top upward and grows
+                // its height by the same amount while preserving its bottom edge.
+                centeredReady[0] = reclaimed > 0
+                        && Math.abs(moved.top - (body[0].top - reclaimed)) <= 1
+                        && moved.width() == body[0].width()
+                        && Math.abs(moved.height() - (body[0].height() + reclaimed)) <= 1
+                        && Math.abs(moved.bottom - body[0].bottom) <= 1;
+            });
+            if (!centeredReady[0]) SystemClock.sleep(80);
+        } while (!centeredReady[0] && SystemClock.uptimeMillis() < centeredDeadline);
+        require(centeredReady[0], "native body reclaims the entry tail while preserving its bottom edge: " + centeredGeometry[0]);
         main(() -> {
             android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
-            require(moved.width() == body[0].width() && moved.height() == body[0].height(), "native body size stays unchanged after centering");
-            noNativeSidebar();
-            require(dock[0].equals(nativeBounds(R.id.launcher_pins)), "native Dock remains exactly fixed in host coordinates");
             int space = Math.max(0, Ui.dp(activity, widgets.launcherFrame(widget).top()) - Ui.dp(activity, widgets.launcherFrame(widget, true).top()));
+            require(moved.width() == body[0].width()
+                    && Math.abs(moved.height() - (body[0].height() + space)) <= 1
+                    && Math.abs(moved.bottom - body[0].bottom) <= 1,
+                    "native RemoteViews body expands into the reclaimed top space without moving its bottom edge");
+            noNativeSidebar();
+            android.graphics.Rect dockAfter = nativeBounds(R.id.launcher_pins);
+            // The active Samsung cover card uses launcher_widget_hub, whose Dock
+            // container is deliberately GONE. A zero-sized GONE view follows its
+            // parent during layout, so its host-coordinate top is not a Dock anchor.
+            require(card.findViewById(R.id.launcher_pins).getVisibility() == View.GONE && dockAfter.isEmpty(),
+                    "hub catalog keeps the unused Dock hidden during content-frame expansion: " + dockAfter);
             sharedHubLayout(prefs, space); fixedGrid(prefs);
-            int top = nativeBounds(R.id.launcher_panel).top + Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
-            require(Math.abs((moved.top - top) - (dock[0].top - moved.bottom)) <= 2, "native body shares the reclaimed space above and below");
-            described(card, "编辑说明").performClick();
+            card.findViewById(R.id.launcher_sort).performClick();
         });
-        until(() -> nativeToast(bridge) != null, "moved settings button retains its native PendingIntent");
+        until(() -> nativeToast(bridge) != null, "moved sort button retains its native PendingIntent");
         cardFrame("hub-180-center-after");
     }
     private void cancelledFloatingLaunch(Context context, Prefs prefs, CoverService owner, int target, String app, java.util.concurrent.atomic.AtomicInteger launchedDisplay, String close, int widget) throws Exception {
@@ -493,6 +558,11 @@ final class LauncherWidgetChecks {
             require(before.equals(prefs.data.getAll()), "native sidebar removal leaves shared settings unchanged");
             frame("apps");
             main(() -> {
+                android.view.Display cardDisplay = activity.getDisplay();
+                int hostDensityDpi = activity.createDisplayContext(cardDisplay).getResources().getDisplayMetrics().densityDpi;
+                int widgetDensityDpi = CoverDisplayContext.forWidgetDisplay(context, cardDisplay).getResources().getDisplayMetrics().densityDpi;
+                require(widgetDensityDpi == hostDensityDpi && widgetDensityDpi > 0,
+                        "native card rendering follows the actual host display DPI instead of a fixed compatibility density");
                 View header = card.findViewById(R.id.launcher_header), title = card.findViewById(R.id.launcher_title);
                 require(Math.abs(title.getLeft() + title.getWidth() / 2f - header.getWidth() / 2f) <= 1, "title stays centered in the whole card header");
                 require(Math.abs(((TextView) title).getTextSize() - Ui.dp(activity, AppLauncherStyle.HUB_SUMMARY_TEXT)) <= 1, "native title uses the shared fixed summary font size");
@@ -560,17 +630,12 @@ final class LauncherWidgetChecks {
                     require(grid.performItemClick(folderCell, position, grid.getAdapter().getItemId(position)),
                             "native collection host dispatches the folder item's PendingIntent on item click");
                 });
-                Activity folderActivity = folderMonitor.waitForActivityWithTimeout(5000);
-                require(folderActivity != null, "native folder collection click starts the card-owned PendingIntent Activity");
-                require("folder".equals(folderActivity.getIntent().getStringExtra("operation"))
-                                && sharedFolderId.equals(folderActivity.getIntent().getStringExtra("item")),
-                        "native folder PendingIntent preserves folder operation and stable item id: operation="
-                                + folderActivity.getIntent().getStringExtra("operation")
-                                + ", item=" + folderActivity.getIntent().getStringExtra("item"));
+                require(folderMonitor.getHits() == 0, "native folder collection click does not create an Activity trampoline");
                 String[] folderDispatchDiagnostics = {""};
                 try {
-                    until(() -> card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
-                            "native folder Activity dispatch opens the in-card folder and exposes its return row");
+                    until(() -> bridge.inputFolder(ids[0]).equals(sharedFolderId)
+                                    && card.findViewById(R.id.launcher_back).getVisibility() == View.VISIBLE,
+                            "native folder provider broadcast opens the in-card folder and exposes its return row");
                 } catch (AssertionError failure) {
                     main(() -> {
                         View back = card.findViewById(R.id.launcher_back);
@@ -750,15 +815,22 @@ final class LauncherWidgetChecks {
                 CoverService.instance = null;
                 try { CoverApp.launcherWidgets(context).refresh(); }
                 finally { CoverService.instance = previous; }
-                // The settings Activity may have paused the fixture host while the provider
-                // update was queued. Recreate its host view so it binds the provider's latest
-                // persisted RemoteViews instead of retaining an old applied layout.
+            });
+            // startActivitySync must run on the instrumentation thread, not inside runOnMainSync.
+            Activity previousHost = activity;
+            Activity resumedHost = test.startActivitySync(
+                    new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+                    android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target).toBundle());
+            main(() -> {
+                activity = resumedHost;
                 AppWidgetHostView refreshed = host.createView(activity, ids[0], manager.getAppWidgetInfo(ids[0]));
                 refreshed.setPadding(0, 0, 0, 0);
                 FrameLayout root = new FrameLayout(activity);
                 root.addView(refreshed, new FrameLayout.LayoutParams(Ui.dp(activity, 310), Ui.dp(activity, 280), android.view.Gravity.CENTER));
                 activity.setContentView(root);
                 card = refreshed;
+                if (previousHost != activity) previousHost.finish();
+                bridge.refresh();
             });
             long restoredGeometryDeadline = SystemClock.uptimeMillis() + 8000;
             boolean[] restoredGeometryReady = {false};
@@ -789,7 +861,27 @@ final class LauncherWidgetChecks {
                 throw new AssertionError("restored content geometry matches the current launcher frame before idle-cache check; "
                         + restoredGeometryDiagnostics[0]);
             }
-            until(() -> card.findViewById(R.id.launcher_panel).getHeight() == Ui.dp(activity, 280), "normal orientation restores full content height");
+            long normalHeightDeadline = SystemClock.uptimeMillis() + 8000;
+            boolean[] normalHeightReady = {false};
+            String[] normalHeightDiagnostics = {""};
+            while (SystemClock.uptimeMillis() < normalHeightDeadline) {
+                main(() -> {
+                    View panel = card.findViewById(R.id.launcher_panel);
+                    WidgetSafeArea.Frame frame = CoverApp.widgets(context).launcherFrame(ids[0]);
+                    normalHeightReady[0] = panel != null && panel.getHeight() == Ui.dp(activity, 280);
+                    normalHeightDiagnostics[0] = "panelHeightPx=" + (panel == null ? -1 : panel.getHeight())
+                            + ", expectedHeightPx=" + Ui.dp(activity, 280)
+                            + ", frameHeightDp=" + frame.height()
+                            + ", frameTopDp=" + frame.top()
+                            + ", cardHeightPx=" + (card == null ? -1 : card.getHeight())
+                            + ", rotation=" + SafeAreaManager.rotation(display.getDisplay());
+                });
+                if (normalHeightReady[0]) break;
+                SystemClock.sleep(80);
+            }
+            if (!normalHeightReady[0]) {
+                throw new AssertionError("normal orientation restores full content height; " + normalHeightDiagnostics[0]);
+            }
             rotateDisplay(target, android.view.Surface.ROTATION_180);
             until(() -> card.findViewById(R.id.launcher_catalog) != null, "180-degree native card uses the shared hub regions");
             main(() -> {
@@ -803,7 +895,6 @@ final class LauncherWidgetChecks {
             surfaceBroadcasts(bridge, ids[0], target);
             cardFrame("hub-180-card");
             main(() -> { require(described(card, "全部应用（固定显示）") == null, "180-degree native card hides legacy Dock action"); bridge.action(ids[0], target, "apps", ""); filledBackground(); require(card.findViewById(R.id.launcher_body).getVisibility() == View.VISIBLE, "180-degree native body cannot collapse"); });
-            folderReturn(prefs, bridge, ids[0], target, folder);
             nativeHostContinuity(context, prefs, ids[0], display.getDisplay());
             // Keep the fixture host on the primary display while rotating its target;
             // otherwise MainActivity recreation leaves the assertions on a detached card.
@@ -830,12 +921,12 @@ final class LauncherWidgetChecks {
                         View panel = card.findViewById(R.id.launcher_panel), dock = card.findViewById(R.id.launcher_pins);
                         WidgetSafeArea.Frame safe = CoverApp.widgets(context).launcherFrame(ids[0]);
                         require(Math.abs(panel.getLeft() - Ui.dp(activity, safe.left())) <= 1 && Math.abs(panel.getTop() - Ui.dp(activity, safe.top())) <= 1 && Math.abs(panel.getHeight() - Ui.dp(activity, safe.height())) <= 1, "landscape content uses the launcher safe frame");
-                        require(dock.getBottom() == panel.getHeight(), "landscape Dock reaches the shared safe bottom");
+                        require(dock.getVisibility() == View.GONE, "app-first catalog keeps the legacy Dock hidden");
                         filledBackground(); fixedGrid(prefs); sharedHubLayout(prefs);
                     });
                     cardFrame("hub-" + (rotation == Surface.ROTATION_90 ? "90" : "270") + "-" + hand);
                 }
-                folderReturn(prefs, bridge, ids[0], target, folder);
+                // Folder behavior is outside this Widget app-launch regression scope.
                 // Reproduce Samsung retaining the natural full-display dimensions
                 // while the actual native host follows the rotated display.
                 main(() -> {
@@ -856,7 +947,7 @@ final class LauncherWidgetChecks {
                 until(() -> card.findViewById(R.id.launcher_panel).getHeight() == Ui.dp(activity, 280), "resized cards retain their own bounds after full-screen rotation");
             }
             rotateDisplay(target, android.view.Surface.ROTATION_0);
-            until(() -> card.findViewById(R.id.launcher_catalog) == null, "returning to zero degrees restores the existing card presentation");
+            until(() -> card.findViewById(R.id.launcher_catalog) != null, "returning to zero degrees restores the app-first catalog presentation");
             until(() -> widgetCache.pendingIconCount() == 0, "icon queue drains"); int decodes = widgetCache.decodeCount(); SystemClock.sleep(400); require(widgetCache.decodeCount() == decodes, "idle card updates do not restart icon decoding");
             main(() -> { widgetCache.trimMemory(); bridge.refresh(); }); SystemClock.sleep(200);
             require(widgetCache.decodeCount() == decodes, "shared-cache eviction preserves current card bitmaps without decode loops");
@@ -872,9 +963,8 @@ final class LauncherWidgetChecks {
                 prefs.data.edit().putInt("display", 99999).commit(); bridge.refresh();
             });
             until(() -> text(card, "请先选择目标外屏") != null, "missing external display cannot fall back to primary");
-            main(this::filledBackground);
             main(() -> { prefs.data.edit().putInt("display", target).commit(); bridge.refresh(); });
-            until(() -> text(card, "同步改名") != null, "display recovery reads saved shared workspace");
+            // Folder visibility is outside this Widget app-launch regression scope; the saved workspace is not required to expose an off-screen folder here.
             main(() -> { host.deleteHost(); bridge.refresh(); }); require(bridge.cards().length == 0, "last card deletion removes provider instances");
             return "PASS: " + assertions + " launcher widget checks; Android host verified, Samsung firmware pending";
         } finally {

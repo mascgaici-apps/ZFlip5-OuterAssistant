@@ -38,7 +38,7 @@ final class LauncherWidgetViews {
     private final JSONObject aliases;
     private final Map<String, Integer> badges;
     LauncherWidgetViews(Context context, Prefs prefs, Display display, int widget, LauncherWidgetBridge.State state, LauncherWidgetBridge.Recents recents, Set<String> shownIcons, Set<String> requestedIcons, Map<String, Bitmap> bitmaps) {
-        this.context = AppLauncherStyle.fixedFontContext(CoverDisplayContext.forDisplay(context, display)); this.prefs = prefs; this.display = display; this.widget = widget; this.state = state; this.recents = recents; this.shownIcons = shownIcons; this.requestedIcons = requestedIcons;
+        this.context = AppLauncherStyle.fixedFontContext(CoverDisplayContext.forWidgetDisplay(context, display)); this.prefs = prefs; this.display = display; this.widget = widget; this.state = state; this.recents = recents; this.shownIcons = shownIcons; this.requestedIcons = requestedIcons;
         this.bitmaps = bitmaps;
         cache = CoverApp.catalog(context); aliases = prefs.workspaceAliases(); badges = AppLauncherModel.badges(prefs.workspaceBadges(), CoverNotifications.ready(), CoverNotifications.snapshot());
     }
@@ -205,7 +205,8 @@ final class LauncherWidgetViews {
                 .appendPath("collection").build())
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
                 .putExtra("display", display.getDisplayId());
-        view.setPendingIntentTemplate(R.id.launcher_grid, activityTemplate(collection));
+        // Native card tap goes directly to the widget provider, matching the verified reference transport.
+        view.setPendingIntentTemplate(R.id.launcher_grid, broadcastTemplate(collection));
         view.setRemoteAdapter(R.id.launcher_grid, gridItems.build());
         view.setViewVisibility(R.id.launcher_grid, View.VISIBLE);
         view.setViewVisibility(R.id.launcher_pager, View.GONE);
@@ -360,6 +361,12 @@ final class LauncherWidgetViews {
         Intent intent = new Intent().setData(new Uri.Builder().scheme("flipcover").authority("launcher-widget").appendPath(Integer.toString(widget)).appendPath(Integer.toString(display.getDisplayId())).appendPath(operation).appendPath(item == null ? "" : item).build())
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra("display", display.getDisplayId()).putExtra("operation", operation);
         if (item != null) intent.putExtra("item", item); return intent;
+    }
+    private PendingIntent broadcastTemplate(Intent intent) {
+        intent.setClass(context, LauncherWidgetProvider.class).setAction(LauncherWidgetProvider.ACTION);
+        // Fill-in operation/item extras come from each collection row.
+        return PendingIntent.getBroadcast(context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
     }
     private PendingIntent activityTemplate(Intent intent) {
         intent.setClass(context, LauncherWidgetActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
