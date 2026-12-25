@@ -427,10 +427,12 @@ final class LauncherWidgetChecks {
                     "native RemoteViews body expands into the reclaimed top space without moving its bottom edge");
             noNativeSidebar();
             android.graphics.Rect dockAfter = nativeBounds(R.id.launcher_pins);
-            require(dock[0].equals(dockAfter), "native Dock remains exactly fixed in host coordinates: before=" + dock[0] + ", after=" + dockAfter + ", body=" + moved + ", reclaimedPx=" + space);
+            // The active Samsung cover card uses launcher_widget_hub, whose Dock
+            // container is deliberately GONE. A zero-sized GONE view follows its
+            // parent during layout, so its host-coordinate top is not a Dock anchor.
+            require(card.findViewById(R.id.launcher_pins).getVisibility() == View.GONE && dockAfter.isEmpty(),
+                    "hub catalog keeps the unused Dock hidden during content-frame expansion: " + dockAfter);
             sharedHubLayout(prefs, space); fixedGrid(prefs);
-            int top = nativeBounds(R.id.launcher_panel).top + Ui.dp(activity, AppLauncherStyle.SURFACE_INSET);
-            require(Math.abs((moved.top - top) - (dock[0].top - moved.bottom)) <= 2, "native body shares the reclaimed space above and below");
             described(card, "编辑说明").performClick();
         });
         until(() -> nativeToast(bridge) != null, "moved settings button retains its native PendingIntent");
