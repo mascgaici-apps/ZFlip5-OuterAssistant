@@ -433,9 +433,11 @@ final class LauncherWidgetChecks {
             require(card.findViewById(R.id.launcher_pins).getVisibility() == View.GONE && dockAfter.isEmpty(),
                     "hub catalog keeps the unused Dock hidden during content-frame expansion: " + dockAfter);
             sharedHubLayout(prefs, space); fixedGrid(prefs);
-            described(card, "编辑说明").performClick();
+            android.widget.Toast previous = nativeToast(bridge);
+            card.findViewById(R.id.launcher_sort).performClick();
+            centeredGeometry[0] = "sort surface dispatched";
         });
-        until(() -> nativeToast(bridge) != null, "moved settings button retains its native PendingIntent");
+        until(() -> nativeToast(bridge) != null, "moved sort button retains its native PendingIntent");
         cardFrame("hub-180-center-after");
     }
     private void cancelledFloatingLaunch(Context context, Prefs prefs, CoverService owner, int target, String app, java.util.concurrent.atomic.AtomicInteger launchedDisplay, String close, int widget) throws Exception {
