@@ -421,7 +421,7 @@ jobs:
   release:
     name: Publish verified APK stable release
     needs: package
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && vars.ENABLE_STABLE_RELEASE_PUBLICATION == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
