@@ -391,7 +391,12 @@ final class LauncherWidgetChecks {
         main(() -> { body[0] = nativeBounds(R.id.launcher_catalog); dock[0] = nativeBounds(R.id.launcher_pins); noNativeSidebar(); });
         cardFrame("hub-180-center-before");
         main(() -> { try { area.set(owner, centered[0]); } catch (Exception error) { throw new AssertionError(error); } bridge.refresh(); });
-        until(() -> nativeBounds(R.id.launcher_catalog).top < body[0].top, "native body moves upward after reclaiming the entry tail");
+        until(() -> {
+            android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
+            return moved.top < body[0].top
+                    && moved.width() == body[0].width()
+                    && moved.height() == body[0].height();
+        }, "native body moves upward after reclaiming the entry tail while preserving its measured size");
         main(() -> {
             android.graphics.Rect moved = nativeBounds(R.id.launcher_catalog);
             require(moved.width() == body[0].width() && moved.height() == body[0].height(), "native body size stays unchanged after centering");
