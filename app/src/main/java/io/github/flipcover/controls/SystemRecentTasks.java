@@ -117,7 +117,9 @@ final class SystemRecentTasks {
         return new JSONObject().put("tasks", rows).put("complete", complete).put("removed", removed).put("retained", requestedCount - removed)
             .put("canOpen", available("android.permission.START_TASKS_FROM_RECENTS", "startActivityFromRecents", int.class, Bundle.class))
             .put("canClear", available("android.permission.REMOVE_TASKS", "removeTask", int.class))
-            .put("canSnapshot", available("android.permission.READ_FRAME_BUFFER", "getTaskSnapshot", int.class, boolean.class) || available("android.permission.READ_FRAME_BUFFER", "getTaskSnapshot", int.class, boolean.class, boolean.class));
+            .put("canSnapshot", available("android.permission.READ_FRAME_BUFFER", "takeTaskSnapshot", int.class, boolean.class)
+                || available("android.permission.READ_FRAME_BUFFER", "getTaskSnapshot", int.class, boolean.class)
+                || available("android.permission.READ_FRAME_BUFFER", "getTaskSnapshot", int.class, boolean.class, boolean.class));
     }
     JSONObject open(int display, String request) throws Exception {
         RecentTasks.Task expected = requested(display, request);
@@ -142,26 +144,40 @@ final class SystemRecentTasks {
         RecentTasks.Task current = read(display, true).stream().filter(task -> RecentTasks.sameTask(expected, task)).findFirst().orElseThrow(() -> new IllegalStateException("任务已改变"));
         Object snapshot = null;
         // One on-demand foreground snapshot. updateCache=true preserves the system's app-theme/secure rules.
-        if (current.visible() && available("android.permission.READ_FRAME_BUFFER", "takeTaskSnapshot", int.class, boolean.class)) snapshot = contract.getMethod("takeTaskSnapshot", int.class, boolean.class).invoke(service, expected.id(), true);
-        if (snapshot == null) snapshot = cachedSnapshot(expected.id(), true);
-        if (snapshot == null) snapshot = cachedSnapshot(expected.id(), false);
-        Bundle result = new Bundle(); result.putString("message", "暂无可用预览"); result.putBoolean("retryable", snapshot == null);
-        if (snapshot == null) return result;
+        boolean canTake = available("android.permission.READ_FRAME_BUFFER", "takeTaskSnapshot", int.class, boolean.class);
+        boolean canGet = available("android.permission.READ_FRAME_BUFFER", "getTaskSnapshot", int.class, boolean.class)
+            || available("android.permission.READ_FRAME_BUFFER", "getTaskSnapshot", int.class, boolean.class, boolean.class);
+        if (current.visible() && canTake) snapshot = contract.getMethod("takeTaskSnapshot", int.class, boolean.class).invoke(service, expected.id(), true);
+        if (snapshot == null && canGet) snapshot = cachedSnapshot(expected.id(), true);
+        if (snapshot == null && canGet) snapshot = cachedSnapshot(expected.id(), false);
+        Bundle result = new Bundle(); result.putBoolean("retryable", snapshot == null);
+        if (snapshot == null) {
+            String reason = !context.checkPermission("android.permission.READ_FRAME_BUFFER", Process.myPid(), Process.myUid()).equals(PackageManager.PERMISSION_GRANTED)
+                ? "缺少 READ_FRAME_BUFFER 权限"
+                : !current.visible() && !canGet ? "任务不在前台且系统无缓存快照接口"
+                : !canTake && !canGet ? "系统未提供任务快照接口"
+                : "系统未返回任务快照";
+            result.putString("message", reason);
+            return result;
+        }
+        result.putString("message", "快照已取得，正在读取画面");
         Class<?> type = Class.forName("android.window.TaskSnapshot");
         HardwareBuffer buffer = (HardwareBuffer) type.getMethod("getHardwareBuffer").invoke(snapshot);
         Bitmap wrapped = null, scaled = null, copy = null;
         try {
             ComponentName top = (ComponentName) type.getMethod("getTopActivityComponent").invoke(snapshot);
-            if (!Boolean.TRUE.equals(type.getMethod("isRealSnapshot").invoke(snapshot)) || top == null || !expected.packageName().equals(top.getPackageName()) || buffer == null) { result.putString("message", "系统未提供可用画面"); return result; }
-            if (buffer.getWidth() < 1 || buffer.getHeight() < 1 || (long) buffer.getWidth() * buffer.getHeight() > 8_000_000) return result;
+            if (!Boolean.TRUE.equals(type.getMethod("isRealSnapshot").invoke(snapshot))) { result.putString("message", "系统返回的是占位快照"); return result; }
+            if (top == null || !expected.packageName().equals(top.getPackageName())) { result.putString("message", "快照所属任务与请求不一致"); return result; }
+            if (buffer == null) { result.putString("message", "快照没有 HardwareBuffer"); return result; }
+            if (buffer.getWidth() < 1 || buffer.getHeight() < 1 || (long) buffer.getWidth() * buffer.getHeight() > 8_000_000) { result.putString("message", "快照尺寸无效或超过安全上限"); return result; }
             wrapped = Bitmap.wrapHardwareBuffer(buffer, (ColorSpace) type.getMethod("getColorSpace").invoke(snapshot));
-            if (wrapped == null) return result;
+            if (wrapped == null) { result.putString("message", "HardwareBuffer 无法转换为 Bitmap"); return result; }
             float scale = Math.min(1f, 256f / Math.max(wrapped.getWidth(), wrapped.getHeight()));
             scaled = Bitmap.createScaledBitmap(wrapped, Math.max(1, Math.round(wrapped.getWidth() * scale)), Math.max(1, Math.round(wrapped.getHeight() * scale)), true);
             copy = scaled.copy(Bitmap.Config.ARGB_8888, false);
             // Revalidate after the potentially slow snapshot read. Secure/system theme snapshots stay placeholders.
-            if (read(display, true).stream().noneMatch(task -> RecentTasks.sameTask(expected, task))) return result;
-            result.putParcelable("bitmap", copy); copy = null; result.putString("message", "上次画面");
+            if (read(display, true).stream().noneMatch(task -> RecentTasks.sameTask(expected, task))) { result.putString("message", "读取快照期间任务已改变"); return result; }
+            result.putParcelable("bitmap", copy); copy = null; result.putString("message", "快照画面读取成功");
             return result;
         } finally {
             if (copy != null) copy.recycle();
