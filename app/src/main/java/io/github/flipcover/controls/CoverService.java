@@ -1367,7 +1367,22 @@ public final class CoverService extends AccessibilityService implements DisplayM
         if (screenContext == null || windows == null) return;
         String blocked = PanelGlassSession.blockedReason(screenContext, prefs);
         if (blocked != null) {
-            if (hubCard != null) { hubCard.dropGlass("blocked:" + blocked); taskGlass = null; if (taskSurface != null) taskSurface.previewsVisible(); } else closeTaskGlass();
+            boolean preserveTaskGlass = "effect-disabled".equals(blocked)
+                    && hub != null && hub.showingTasks()
+                    && PanelGlassSession.allowedForTasks(screenContext, prefs);
+            if (hubCard != null && !preserveTaskGlass) {
+                PanelGlassSession cardGlass = hubCard.glass();
+                if (taskGlass != null && taskGlass != cardGlass) {
+                    lastTaskGlassDiagnostics = taskGlass.diagnostics();
+                    taskGlass.close();
+                }
+                hubCard.dropGlass("blocked:" + blocked);
+                taskGlass = null;
+                if (taskSurface != null) {
+                    taskSurface.glass(null, false);
+                    taskSurface.previewsVisible();
+                }
+            } else if (hubCard == null) closeTaskGlass();
             if (panelCard != null) { panelCard.dropGlass("blocked:" + blocked); panelGlass = null; }
             else if (panelGlass != null) { lastGlassDiagnostics = panelGlass.diagnostics(); panelGlass.close(); panelGlass = null; if (panelHost != null) panelHost.setVisibility(View.VISIBLE); }
         }
@@ -1573,13 +1588,83 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private void taskPageChanged(RecentTasksView page) {
         DockGeometry.Box area = taskFrame == null ? hubFrame : taskFrame;
         if (hubCard != null) {
-            taskSurface = page; if (page != null) { hubCard.contentSafeBounds(area); page.safeArea(hubCard.localArea(hubCard.contentArea(area)), hubCard.localFrame()); }
-            taskGlass = page == null ? null : hubCard.glass();
-            // The launcher is hosted inside InterfaceCard in the production path. Reuse
-            // that card's glass session for the task page and bind its preview lenses;
-            // otherwise RecentTasksView keeps its default black floor and plain cards.
-            if (page != null) page.glass(taskGlass, false);
-            if (page != null && hubCard.ready()) page.previewsVisible();
+            PanelGlassSession cardGlass = hubCard.glass();
+            if (page == null) {
+                // A task-only capture must not leak into the launcher after leaving Recents.
+                if (taskGlass != null && taskGlass != cardGlass) {
+                    lastTaskGlassDiagnostics = taskGlass.diagnostics();
+                    taskGlass.close();
+                }
+                taskGlass = null;
+                taskSurface = null;
+                // A card capture borrowed by Recents may remain while the page is open,
+                // even after the optional panel blur switch is turned off. Release it
+                // only after returning to the launcher surface.
+                if (cardGlass != null && !prefs.panelBlur()) hubCard.dropGlass("effect-disabled");
+                return;
+            }
+            taskSurface = page;
+            if (hubFrame != null) {
+                hubCard.contentSafeBounds(area);
+                page.safeArea(hubCard.localArea(hubCard.contentArea(area)), hubCard.localFrame());
+            }
+            if (cardGlass != null) {
+                if (taskGlass != null && taskGlass != cardGlass) {
+                    lastTaskGlassDiagnostics = taskGlass.diagnostics();
+                    taskGlass.close();
+                }
+                taskGlass = cardGlass;
+                page.glass(taskGlass, false);
+                if (hubCard.ready()) page.previewsVisible();
+                return;
+            }
+            // The app-center card may have been prepared while panel blur was disabled,
+            // so it has no glass session to lend to Recents. Create a task-scoped session
+            // instead of making task-card optics depend on the launcher blur preference.
+            if (taskGlass != null && taskGlass.active() && display != null && taskGlass.matches(display)) {
+                page.glass(taskGlass, false);
+                if (taskGlass.ready()) page.previewsVisible();
+                return;
+            }
+            if (taskGlass != null) {
+                lastTaskGlassDiagnostics = taskGlass.diagnostics();
+                taskGlass.close();
+                taskGlass = null;
+            }
+            Display selected = Displays.selected(this, prefs);
+            FrameLayout host = hubHost;
+            AppHubView owner = hub;
+            InterfaceCard card = hubCard;
+            if (selected != null && display != null && host != null && host.isAttachedToWindow()
+                    && selected.getDisplayId() == display.getDisplayId()
+                    && display.getDisplayId() != Display.DEFAULT_DISPLAY
+                    && display.getState() == Display.STATE_ON
+                    && PanelGlassSession.allowedForTasks(screenContext, prefs)) {
+                PanelGlassSession opening = new PanelGlassSession(screenContext, display);
+                opening.captureArea(new android.graphics.Rect(area.x(), area.y(), area.right(), area.bottom()));
+                taskGlass = opening;
+                page.glass(opening, false);
+                host.setVisibility(View.INVISIBLE);
+                refreshBlurState();
+                opening.capture(this,
+                        () -> taskGlass == opening && taskSurface == page && hub == owner && hubCard == card
+                                && hubHost == host && owner != null && owner.isAttachedToWindow() && !owner.closing()
+                                && display != null && opening.matches(display) && glassTargetSelected(opening)
+                                && display.getState() == Display.STATE_ON
+                                && PanelGlassSession.allowedForTasks(screenContext, prefs),
+                        () -> {
+                            if (hub == owner && hubHost == host && taskSurface == page) {
+                                host.setVisibility(View.VISIBLE);
+                                owner.revealTasks(page);
+                                page.previewsVisible();
+                            }
+                            lastTaskGlassDiagnostics = opening.diagnostics();
+                        });
+            } else {
+                page.glass(null, false);
+                if (host != null) host.setVisibility(View.VISIBLE);
+                if (owner != null) owner.revealTasks(page);
+            }
             return;
         }
         closeTaskGlass(); taskSurface = page;
