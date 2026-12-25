@@ -172,7 +172,7 @@ final class StatusBarView extends View {
         if (!prefs.statusItem("notifications")) { invalidate(); return; }
         HashSet<String> packages = new HashSet<>();
         for (android.service.notification.StatusBarNotification item : CoverNotifications.snapshot()) {
-            if (!packages.add(item.getPackageName()) || notificationIcons.size() >= 4) continue;
+            if (!packages.add(item.getPackageName())) continue;
             try {
                 android.graphics.drawable.Icon small = item.getNotification().getSmallIcon();
                 Drawable icon = small == null ? getContext().getPackageManager().getApplicationIcon(item.getPackageName()) : small.loadDrawable(getContext());
@@ -228,9 +228,14 @@ final class StatusBarView extends View {
         if (wifi && prefs.statusItem("wifi") && right - icon >= x) { right -= icon; drawIcon(canvas, wifiIcon, right, middle, icon); right -= gap; }
         if (prefs.statusItem("cellular") && Build.VERSION.SDK_INT >= 31) for (Cell cell : cells) {
             if (cell.level < 0 || right - Ui.dp(getContext(), 25) < x) continue;
-            right -= Ui.dp(getContext(), 20); float unit = Ui.dp(getContext(), 3);
-            for (int i = 0; i < 4; i++) { paint.setColor(i < cell.level ? foreground() : Ui.MUTED); canvas.drawRect(right + i * unit, middle + Ui.dp(getContext(), 6) - (i + 1) * unit, right + i * unit + unit * .65f, middle + Ui.dp(getContext(), 6), paint); }
-            paint.setColor(foreground()); paint.setTextSize(Ui.dp(getContext(), 6)); text(canvas, cell.type, right, middle - Ui.dp(getContext(), 6)); paint.setTextSize(Ui.dp(getContext(), 10)); right -= gap;
+            int cellSlotWidth = Ui.dp(getContext(), 20);
+            right -= cellSlotWidth;
+            float unit = Ui.dp(getContext(), 3);
+            paint.setTextSize(Ui.dp(getContext(), 6));
+            float cellContentWidth = Math.max(unit * 3.65f, paint.measureText(cell.type));
+            float cellX = right + cellSlotWidth - cellContentWidth;
+            for (int i = 0; i < 4; i++) { paint.setColor(i < cell.level ? foreground() : Ui.MUTED); canvas.drawRect(cellX + i * unit, middle + Ui.dp(getContext(), 6) - (i + 1) * unit, cellX + i * unit + unit * .65f, middle + Ui.dp(getContext(), 6), paint); }
+            paint.setColor(foreground()); text(canvas, cell.type, cellX, middle - Ui.dp(getContext(), 6)); paint.setTextSize(Ui.dp(getContext(), 10)); right -= gap;
         }
         if (alarm && prefs.statusItem("alarm") && right - icon > x) { right -= icon; drawIcon(canvas, alarmIcon, right, middle, icon); right -= gap; }
         int vpnSize = Ui.dp(getContext(), 16);
