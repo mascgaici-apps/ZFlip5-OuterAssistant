@@ -126,6 +126,7 @@ final class RecentTasksGlassChecks {
             require(closeRequests == 0, "clear action is not treated as a blank tap"); checkBlankTaps();
             Rect geometry = bounds(page.findViewWithTag("task-card:200"));
             require(!hostCard.plateVisible() && !InterfaceCard.plateVisibleForContent(hub), "hosted AppHubView never places an opaque shell plate behind its wallpaper");
+            checkHostedWallpaperWithoutGlass();
             boolean previousBlur = prefs.panelBlur();
             prefs.data.edit().putBoolean("panel_blur", false).commit();
             require(!PanelGlassSession.allowed(activity, prefs) && PanelGlassSession.allowedForTasks(activity, prefs), "task glass remains eligible when optional background blur is disabled");
@@ -220,6 +221,29 @@ final class RecentTasksGlassChecks {
             main(() -> hub.showTasks(false)); checkRevealRequests(tasks); checkExitEffects(); checkOptics();
             return "PASS: " + assertions + " task glass assertions; rotation=" + rotation + "; reveal-to-request=" + revealRequestMillis + "ms; production hardware rendering, crop/convex pixels, lifecycle, bounded previews";
         } finally { main(() -> { if (session != null) session.close(); if (hub != null) hub.dispose(); if (root != null) root.removeAllViews(); }); if (fixtureDisplay != null) fixtureDisplay.release(); if (fixtureSurface != null) fixtureSurface.close(); }
+    }
+    private void checkHostedWallpaperWithoutGlass() throws Exception {
+        // Exercise the production hosted layout before any glass session exists:
+        // the transparent task floor must still reveal AppHubView's wallpaper layer.
+        main(() -> page.glass(null, false));
+        new Prefs(activity).data.edit()
+                .putString("launcher_wallpaper_uri", "coveros:color:3A7B59")
+                .putInt("launcher_wallpaper_opacity", 50).commit();
+        main(hub::wallpaperPreferencesChanged); idle();
+        Bitmap pixels = pixels();
+        int actual = pixels.getPixel(20, 40);
+        pixels.recycle();
+        int expectedRed = (0x3A * 128 + 0x1A * 127) / 255;
+        int expectedGreen = (0x7B * 128 + 0x20 * 127) / 255;
+        int expectedBlue = (0x59 * 128 + 0x37 * 127) / 255;
+        require(Math.abs(Color.red(actual) - expectedRed) <= 2
+                        && Math.abs(Color.green(actual) - expectedGreen) <= 2
+                        && Math.abs(Color.blue(actual) - expectedBlue) <= 2,
+                "hosted task floor follows wallpaper opacity with no glass session: "
+                        + Color.red(actual) + "/" + Color.green(actual) + "/" + Color.blue(actual));
+        new Prefs(activity).data.edit().remove("launcher_wallpaper_uri")
+                .remove("launcher_wallpaper_opacity").commit();
+        main(hub::wallpaperPreferencesChanged); idle();
     }
     private void checkWallpaperBackplate() throws Exception {
         PanelGlassSession originalSession = session;
