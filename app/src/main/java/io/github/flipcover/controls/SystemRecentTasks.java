@@ -152,7 +152,7 @@ final class SystemRecentTasks {
         if (snapshot == null && canGet) snapshot = cachedSnapshot(expected.id(), false);
         Bundle result = new Bundle(); result.putBoolean("retryable", snapshot == null);
         if (snapshot == null) {
-            String reason = !context.checkPermission("android.permission.READ_FRAME_BUFFER", Process.myPid(), Process.myUid()).equals(PackageManager.PERMISSION_GRANTED)
+            String reason = context.checkPermission("android.permission.READ_FRAME_BUFFER", Process.myPid(), Process.myUid()) != PackageManager.PERMISSION_GRANTED
                 ? "缺少 READ_FRAME_BUFFER 权限"
                 : !current.visible() && !canGet ? "任务不在前台且系统无缓存快照接口"
                 : !canTake && !canGet ? "系统未提供任务快照接口"
