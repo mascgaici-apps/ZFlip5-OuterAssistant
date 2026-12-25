@@ -14,8 +14,8 @@ export function validateReleaseTag(tag, identity, previousCodes) {
 }
 
 export function previousVersionCodes(currentTag, command = git) {
-  const tags = command(['tag', '--list', 'v*']).split('\n').filter(tag => /^v\d+\.\d+\.\d+$/.test(tag) && tag !== currentTag);
-  const history = command(['log', '--all', '--format=', '--name-only', '--', 'dist/update-release']);
+  const tags = command(['tag', '--merged', 'HEAD', '--list', 'v*']).split('\n').filter(tag => /^v\d+\.\d+\.\d+$/.test(tag) && tag !== currentTag);
+  const history = command(['log', 'HEAD', '--format=', '--name-only', '--', 'dist/update-release']);
   const recorded = [...history.matchAll(/^dist\/update-release\/(\d+)\/catalog\.json$/gm)].map(match => Number(match[1]));
   return [...recorded, ...tags.map(ref => {
     const match = command(['show', `${ref}:app/build.gradle`]).match(/versionCode\s+(\d+)/);
@@ -45,7 +45,8 @@ async function preflight() {
   const tag = process.env.GITHUB_REF_NAME;
   if (process.env.GITHUB_REF_TYPE !== 'tag') throw new Error('Cloud packaging requires a version tag');
   validateReleaseTag(tag, identity, previousVersionCodes(tag));
-  execFileSync('git', ['merge-base', '--is-ancestor', 'HEAD', 'origin/main'], { cwd: projectRoot });
+  execFileSync('git', ['merge-base', '--is-ancestor', 'origin/stable/0.4.1-baseline', 'HEAD'], { cwd: projectRoot });
+  execFileSync('git', ['merge-base', '--is-ancestor', 'HEAD', 'origin/stable/0.4.2-consolidated-candidate'], { cwd: projectRoot });
   if (git(['status', '--porcelain'])) throw new Error('Cloud packaging requires a clean tagged checkout');
   const existing = releaseByTag(process.env.GITHUB_REPOSITORY, tag);
   if (existing && !existing.draft) throw new Error('This version is already published; do not rebuild or replace its assets');
@@ -70,7 +71,7 @@ async function publish() {
   let release = releaseByTag(repository, tag);
   if (release && !release.draft) throw new Error('Published release assets cannot be replaced');
   if (!release) {
-    gh(['release', 'create', tag, '--repo', repository, '--verify-tag', '--draft', '--prerelease', '--latest=false', '--title', `${identity.versionName} · 云端构建`, '--notes-file', path.join(directory, 'RELEASE.md')]);
+    gh(['release', 'create', tag, '--repo', repository, '--verify-tag', '--draft', '--title', `${identity.versionName} · ZFlip5-OuterAssistant 正式版`, '--notes-file', path.join(directory, 'RELEASE.md')]);
     release = releaseByTag(repository, tag);
   }
   // A failed upload leaves a draft. Resume only when every existing asset is an
@@ -90,11 +91,11 @@ async function publish() {
       gh(['release', 'download', tag, '--repo', repository, '--pattern', file, '--dir', comparison]);
       if (await sha256(path.join(comparison, file)) !== await sha256(path.join(directory, file))) throw new Error('Uploaded asset differs; draft retained');
     }
-    gh(['release', 'edit', tag, '--repo', repository, '--draft=false', '--prerelease', '--latest=false']);
+    gh(['release', 'edit', tag, '--repo', repository, '--draft=false', '--prerelease=false', '--latest']);
     release = releaseByTag(repository, tag);
-    if (!release || release.draft || !release.prerelease || release.assets.length !== files.length) throw new Error('GitHub did not confirm the complete prerelease');
-    if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, `Published [${tag}](${release.html_url}) as a prerelease.\n\nAPK SHA-256: \`${catalog.sha256}\`\n\nSamsung device acceptance and existing update-server publication have not been performed.\n`);
-    console.log(JSON.stringify({ tag, url: release.html_url, status: 'published', prerelease: true }));
+    if (!release || release.draft || release.prerelease || release.assets.length !== files.length) throw new Error('GitHub did not confirm the complete stable release');
+    if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, `Published [${tag}](${release.html_url}) as a stable release.\n\nAPK SHA-256: \`${catalog.sha256}\`\n\nSamsung device acceptance and existing update-server publication have not been performed.\n`);
+    console.log(JSON.stringify({ tag, url: release.html_url, status: 'published', prerelease: false }));
   } finally { await fs.rm(comparison, { recursive: true, force: true }); }
 }
 
