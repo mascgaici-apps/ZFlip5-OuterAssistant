@@ -206,7 +206,7 @@ public final class CoverService extends AccessibilityService implements DisplayM
     private final Runnable restoreFromLauncherCard = () -> {
         int target = pendingLauncherDisplay; pendingLauncherDisplay = -1;
         if (instance != this || prefs == null || !prefs.enabled() || target <= 0) return;
-        Display selected = Displays.selected(this, prefs);
+        Display selected = Displays.selected(screenContext, prefs);
         if (selected == null || selected.getDisplayId() != target || selected.getState() != Display.STATE_ON || getSystemService(KeyguardManager.class).isKeyguardLocked() || !CoverApp.launcherWidgets(this).visible(target)) return;
         lastLauncherRecovery = android.os.SystemClock.elapsedRealtime() / 1000 + "s · 应用中心卡片可见 · 屏幕 " + target;
         reconcile(false);
