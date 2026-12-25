@@ -362,7 +362,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-      - name: Validate new version and main ancestry
+      - name: Validate new version and stable-branch ancestry
         id: identity
         run: node tools/project/cloud-release.mjs preflight
         env:
@@ -419,7 +419,7 @@ jobs:
           retention-days: 14
 
   release:
-    name: Publish verified APK prerelease
+    name: Publish verified APK stable release
     needs: package
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
