@@ -193,7 +193,6 @@ final class LauncherWidgetViews {
         view.setViewVisibility(R.id.launcher_empty, layout.size() == 0 ? View.VISIBLE : View.GONE);
         float cellHeightPx = Math.max(44f * density, gridHeightPx / 5f);
         float cellWidthPx = widthPx / columns;
-        float cellWidth = width / columns, cellHeight = cellHeightPx / density;
         view.setInt(R.id.launcher_grid, "setNumColumns", columns);
         view.setInt(R.id.launcher_grid, "setStretchMode", android.widget.GridView.STRETCH_COLUMN_WIDTH);
         view.setInt(R.id.launcher_grid, "setVerticalSpacing", 0);
